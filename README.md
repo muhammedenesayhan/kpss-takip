@@ -1,149 +1,178 @@
-# Türkiye Geneli KPSS Ortaöğretim (P94 & Lise) Kamu İlanları Otomatik Takip Sistemi
+# Kamu Fırsat / KPSS Ortaöğretim Kamu İlanları Takip Sistemi
 
-Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) tüm kadroları ayıklayan ve her gün saat **09.00'da (`Europe/Istanbul`)** HTML + düz metin e-posta raporu gönderen modüler otomasyon sistemi ve web yönetim paneli.
+Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
+
+> **Sürüm & Mimari Durumu:** Proje, mevcut çalışan `v1.0.0` Python tabanını koruyarak üretim sınıfı **PostgreSQL + Alembic + Yedekleme** altyapısına (Aşama 1) yükseltilmiştir. İlerleyen aşamalarda `/api/v1` mobil API, Firebase Cloud Messaging (FCM) ve Kotlin + Jetpack Compose Android uygulaması eklenecektir.
 
 ---
 
-## 1. Sistem Mimarisi
+## 1. Proje Yapısı
 
 ```text
 kpss-takip/
+├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
+├── alembic/
+│   ├── env.py                       # DATABASE_URL + app.db.Base.metadata bağlantısı
+│   └── versions/
+│       └── 0001_initial_baseline.py # 5 çekirdek tablo + indeksler + self-FK baseline
 ├── app/
-│   ├── config.py              # .env (gizli) + config/settings.yaml yapılandırma yöneticisi
-│   ├── db.py                  # SQLAlchemy 2.0 (SQLite WAL veya PostgreSQL) bağlantısı
-│   ├── models.py              # Listing, ProcessedDocument, ScanRun, SourceStatus, EmailLog
-│   ├── schemas.py             # Standart RawListing / RawPosition veri modelleri
-│   ├── utils.py               # Türkçe karakter (İ/I) normalizasyonu, 81 il, tarih, PDF, robots.txt HTTP istemcisi
-│   ├── classifier.py          # KPSS P94 / Lise / KPSS'siz filtreleme, P3-P93 dışlama, 18 alan çıkarımı
-│   ├── dedup.py               # Kaynak içi ve kaynaklar arası mükerrer ilan birleştirme
-│   ├── notifier.py            # Günlük A..F kategorili HTML + metin e-posta oluşturucu & Gmail/SMTP gönderici
-│   ├── pipeline.py            # 11 adımlı tarama, doğrulama, iptal algılama ve raporlama orkestratörü
-│   ├── scheduler.py           # APScheduler (09.00 Europe/Istanbul) + sunucu yeniden başlatma telafisi
-│   ├── main.py                # FastAPI mobil uyumlu Web Yönetim Paneli + /healthz
-│   ├── scrapers/
-│   │   ├── kariyerkapisi.py   # Cumhurbaşkanlığı Kariyer Kapısı Kamu İşe Alım API (alt kadro & il kontenjanlı)
-│   │   ├── iskur.py           # İŞKUR e-Şube Kamu + Ortaöğretim Açık İş İlanları (81 il)
-│   │   ├── resmigazete.py     # T.C. Resmî Gazete Çeşitli İlanlar (PDF/HTML + İptal İlanı algılama)
-│   │   ├── osym.py            # ÖSYM KPSS Merkezi Yerleştirme & Tercih Kılavuzları (Tablo-1)
-│   │   ├── generic_official.py# 55 doğrulanmış bakanlık, EGM, Jandarma, MSB, Adalet, Sağlık, üniversite, valilik, belediye
-│   │   ├── ilangovtr.py       # Basın İlan Kurumu (robots.txt ve erişim kısıtlarına tam uyumlu)
-│   │   └── news_discovery.py  # İlan keşif & canlı resmî kaynak (*.gov.tr/*.edu.tr/*.bel.tr) doğrulayıcı
-│   └── templates/             # E-posta (email_daily.html) ve Web Paneli şablonları
-├── config/
-│   ├── settings.yaml          # Alıcı e-posta, saat (09:00), hatırlatma eşikleri, isteğe bağlı kişisel profil
-│   └── sources_generic.yaml   # 55 doğrulanmış resmî kamu kurumu duyuru kaynağı (kolayca genişletilebilir)
-├── deploy/systemd/            # Linux VPS 7/24 systemd servis birimi (Restart=always)
-├── tests/test_system.py       # Birim ve entegrasyon testleri (pytest)
-├── Dockerfile                 # Bulut / Docker dağıtım imajı (TZ=Europe/Istanbul)
-├── docker-compose.yml         # Tek komutla kalıcı diskli 7/24 kurulum
-├── railway.toml               # Railway bulut dağıtım tanımı
-├── render.yaml                # Render bulut dağıtım tanımı
-├── .env.example               # Gizli ortam değişkenleri şablonu
-└── cli.py                     # Komut satırı yönetim aracı
+│   ├── config.py                    # Ortam ayarları + APP_ENV=production fail-closed koruması
+│   ├── db.py                        # SQLAlchemy 2.0 (PostgreSQL havuz + SQLite dev/test)
+│   ├── models.py                    # Listing, ProcessedDocument, ScanRun, SourceStatus, EmailLog
+│   ├── schemas.py                   # Standart RawListing / RawPosition modelleri
+│   ├── utils.py                     # Türkçe normalizasyon, 81 il, tarih, PDF, robots.txt HTTP istemcisi
+│   ├── classifier.py                # KPSS P94 / Lise / KPSS'siz filtreleme ve P3/P93 dışlama
+│   ├── dedup.py                     # Kaynak içi ve kaynaklar arası mükerrer ilan tekilleştirme
+│   ├── pipeline.py                  # Tarama, doğrulama, iptal algılama orkestratörü
+│   ├── scheduler.py                 # APScheduler (09.00 Europe/Istanbul)
+│   ├── main.py                      # FastAPI web yönetim paneli + /healthz
+│   ├── scrapers/                    # Kariyer Kapısı, İŞKUR, Resmî Gazete, ÖSYM, 55 kurum, keşif
+│   └── templates/                   # Web yönetim paneli HTML şablonları
+├── scripts/
+│   ├── migrate_sqlite_to_pg.py      # SQLite -> PostgreSQL idempotent aktarım + doğrulama aracı
+│   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
+│   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
+├── docs/
+│   ├── DATABASE_SETUP.md            # Yerel/üretim PostgreSQL ve Alembic kurulum rehberi
+│   ├── DATABASE_MIGRATION.md        # SQLite -> PostgreSQL veri aktarım ve doğrulama rehberi
+│   ├── DATABASE_BACKUP_RESTORE.md   # Yedekleme, şifreleme, saklama (14-30 gün) ve geri yükleme
+│   └── GITHUB_WORKFLOW.md           # Branch düzeni, commit kuralları, CI ve Secrets politikası
+├── .github/workflows/
+│   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile otomatik test iş akışı
+│   └── daily_scan.yml               # Günlük 09.00 TR taraması (PostgreSQL zorunlu, SQLite cache yok)
+├── tests/
+│   ├── test_system.py               # Sınıflandırma, tekilleştirme ve web paneli regresyon testleri
+│   └── test_database_stage1.py      # PostgreSQL, Alembic, aktarım, FK, UTF-8 ve yedek/geri yükleme testleri
+├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
+├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
+├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
+└── cli.py                           # Komut satırı yönetim aracı
 ```
 
 ---
 
-## 2. %100 Ücretsiz 7/24 Kurulum: Telegram Bot + GitHub Actions (Önerilen)
+## 2. Yerel Kurulum (Windows & Linux)
 
-Kredi kartı gerekmeden, bilgisayarınız kapalıyken de her gün **09.00 (`Europe/Istanbul`)**'da telefonunuza Telegram bildirimi gelmesi için 3 adımlık kurulum:
-
-### Adım 1 — 30 Saniyede Telegram Botu ve Chat ID Alma
-1. Telegram'da arama çubuğuna **`@BotFather`** yazın ve sohbeti başlatın.
-2. `/newbot` yazın &rarr; Botunuza bir isim (ör. `KPSS İlan Takip`) ve `bot` ile biten kullanıcı adı (ör. `kpss_ilan_takip_bot`) verin.
-3. `@BotFather` size **`1234567890:AAF...`** şeklinde bir **`TELEGRAM_BOT_TOKEN`** verecek; bunu kopyalayın.
-4. Yeni oluşturduğunuz botun linkine tıklayıp **`BAŞLAT (Start)`** düğmesine basın *(bot size mesaj atabilmesi için ilk mesajı sizin başlatmanız gerekir)*.
-5. Kendi **`TELEGRAM_CHAT_ID`** numaranızı öğrenmek için Telegram'da **`@userinfobot`** (veya **`@raw_data_bot`**) sohbetini başlatın; ekranda çıkan **`Id`** sayısını (ör. `987654321`) kopyalayın.
-
-### Adım 2 — GitHub Deposu Oluşturma ve Secret Ekleme
-1. [github.com](https://github.com) üzerinde **Private (Özel)** bir depo oluşturun (ör. `kpss-takip`) ve bu klasördeki dosyaları yükleyin.
-2. Depoda **Settings &rarr; Secrets and variables &rarr; Actions &rarr; New repository secret** yoluna gidip şu iki gizli anahtarı ekleyin:
-   - `TELEGRAM_BOT_TOKEN` &rarr; `@BotFather`'dan aldığınız token
-   - `TELEGRAM_CHAT_ID` &rarr; Kendi sayısal Chat ID'niz
-3. *(İsteğe bağlı)* Aynı anda e-posta da almak isterseniz `SMTP_USER`, `SMTP_PASSWORD` ve `MAIL_TO` secret'larını ekleyebilirsiniz.
-
-### Adım 3 — İlk Canlı Testi Başlatma
-1. GitHub deponuzda üst menüden **Actions** sekmesine tıklayın.
-2. Sol taraftan **Gunluk KPSS Ortaogretim Kamu Ilanlari (09.00 TR)** iş akışını seçin.
-3. Sağ üstteki **Run workflow** düğmesine basıp önce `test` (bağlantı testi), ardından `full` (gerçek tarama + günlük rapor) ile anında telefonunuzda bildirimi doğrulayın!
-
-Bundan sonra bilgisayarınız kapalı olsa bile her sabah **09.00** civarında telefonunuza otomatik bildirim gelecektir.
-
----
-
-## 2B. İsteğe Bağlı Yerel Çalıştırma ve Gmail E-posta Bağlantısı
-
-### Adım 1 — Gmail Uygulama Şifresi Alma (İsteğe Bağlı)
-Gmail hesabınızın normal şifresini **kullanmayınız**. Google hesabınızda:
-1. **Google Hesabım &rarr; Güvenlik** sayfasına gidin ve **2 Adımlı Doğrulama**'nın açık olduğundan emin olun.
-2. Arama kutusuna **Uygulama Şifreleri (App Passwords)** yazın.
-3. Uygulama adına `KPSS İlan Takip` yazıp **Oluştur**'a tıklayın.
-4. Ekranda çıkan **16 haneli şifreyi** kopyalayın.
-
-### Adım 2 — `.env` Dosyasını Oluşturma
-Proje klasöründeki `.env.example` dosyasını `.env` adıyla kopyalayıp kendi bilgilerinizle doldurun:
-
-```ini
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURITY=starttls
-SMTP_USER=gonderici.hesabiniz@gmail.com
-SMTP_PASSWORD=abcdabcdabcdabcd
-
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=guclu-panel-sifreniz
-
-DATABASE_URL=sqlite:///data/kpss.db
-RUN_SCHEDULER=true
-CATCH_UP_MISSED_RUN=true
-```
-
-### Adım 3 — Alıcı E-posta Adresini Tanımlama
-`config/settings.yaml` dosyasındaki `notification.recipients` alanına raporun gelmesini istediğiniz e-posta adresinizi yazın (veya `.env` içine `MAIL_TO=sizin.adresiniz@gmail.com` ekleyin):
-
-```yaml
-notification:
-  recipients:
-    - sizin.adresiniz@gmail.com
-```
-
-### Adım 4 — Çalıştırma ve Test Komutları
+### 2.1 Bağımlılıkları Kurma
 
 ```powershell
-# Bağımlılıkları kurun
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
 
-# Birim ve entegrasyon testlerini çalıştırın
+### 2.2 Ortam Değişkenlerini Ayarlama (`.env`)
+
+`.env.example` dosyasını `.env` adıyla kopyalayın (`.env` dosyası `.gitignore` içindedir ve asla GitHub'a yüklenmez):
+
+```ini
+APP_ENV=development
+DATABASE_URL=postgresql+psycopg://postgres:PAROLA@127.0.0.1:5432/kpss_dev
+DB_POOL_SIZE=5
+DB_MAX_OVERFLOW=10
+DB_POOL_TIMEOUT=30
+DB_POOL_RECYCLE=1800
+BACKUP_DIR=backups
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=guclu-bir-sifre
+RUN_SCHEDULER=false
+CATCH_UP_MISSED_RUN=false
+```
+
+> **Üretim Davranışı (`APP_ENV=production`):**
+> - `DATABASE_URL` eksikse veya `sqlite://...` gösteriyorsa uygulama **başlamadan `DatabaseConfigurationError` ile durur**; SQLite'a sessizce geri dönüş yapılmaz.
+> - Üretimde `Base.metadata.create_all()` kapalıdır; tüm şema güncellemeleri yalnızca **Alembic** ile yapılır.
+
+Ayrıntılı PostgreSQL kurulumu (Docker Compose, Windows yerel kurulum ve bulut PostgreSQL) için: [docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md)
+
+---
+
+## 3. Alembic Veritabanı Migrasyon Komutları
+
+Alembic, hedef veritabanı adresini `DATABASE_URL` ortam değişkeninden okur (`alembic.ini` içine parola yazılmaz):
+
+```powershell
+# Şemayı en güncel sürüme yükselt (0001_initial_baseline ve sonrası)
+alembic upgrade head
+
+# Son migrasyonu bir adım geri al
+alembic downgrade -1
+
+# Model değişikliklerinden otomatik yeni migrasyon oluştur
+alembic revision --autogenerate -m "description"
+
+# Veritabanındaki mevcut migrasyon sürümünü göster
+alembic current
+
+# Tüm migrasyon geçmişini listele
+alembic history
+```
+
+Ek olarak model ve veritabanı arasında şema farkı olmadığını doğrulamak için `alembic check` kullanılabilir.
+
+---
+
+## 4. SQLite → PostgreSQL Veri Aktarımı
+
+Mevcut `data/kpss.db` verilerini kaynak dosyaya dokunmadan PostgreSQL'e aktarmak ve ön/son bütünlüğü doğrulamak için:
+
+```powershell
+# 1) Hedef PostgreSQL şemasını oluştur
+alembic upgrade head
+
+# 2) İdempotent veri aktarımını ve doğrulamayı çalıştır (önce backups/ altına SHA-256 yedek alır)
+python scripts/migrate_sqlite_to_pg.py --sqlite data/kpss.db --pg-url $env:DATABASE_URL --backup-dir backups
+
+# 3) Yalnızca salt okunur doğrulama karşılaştırması yap
+python scripts/migrate_sqlite_to_pg.py --sqlite data/kpss.db --pg-url $env:DATABASE_URL --verify-only
+```
+
+Ayrıntılı tablo karşılaştırması ve geri dönüş adımları için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md)
+
+---
+
+## 5. PostgreSQL Yedekleme ve Geri Yükleme
+
+```powershell
+# Günlük özel biçimli (.dump) + SHA-256 yedek alma (14-30 gün saklama önerilir)
+python scripts/backup_pg.py --pg-url $env:DATABASE_URL --backup-dir backups --retention-days 14
+
+# Yedekten ayrı bir test veritabanına geri yükleme ve bütünlük doğrulaması
+python scripts/restore_pg.py backups/<yedek_dosyasi>.dump --target-pg-url "postgresql+psycopg://kullanici:parola@127.0.0.1:5432/kpss_restore_test"
+```
+
+> **Güvenlik:** Yedek dosyaları (`backups/`, `*.dump`, `*.sql`) `.gitignore` ile engellenmiştir ve asla GitHub'a gönderilmez. Şifreli saklama (`age` / `gpg`) ve zamanlanmış günlük yedek kurulumu için: [docs/DATABASE_BACKUP_RESTORE.md](docs/DATABASE_BACKUP_RESTORE.md)
+
+---
+
+## 6. Test Komutları
+
+```powershell
+# Tüm testler (SQLite + PostgreSQL + Alembic + Migrasyon + İdempotency + FK + UTF-8 + Yedek/Geri Yükleme + Eski Sistem Testleri)
+$env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
+$env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Canlı tarama yapın ve e-posta HTML önizlemesi üretin
-python cli.py --scan --preview-email
-
-# Canlı test e-postası gönderin
-python cli.py --send-email
-
-# Web yönetim panelini ve 09.00 otomatik zamanlayıcısını başlatın (http://localhost:8000)
-python cli.py --serve
+# Yalnızca çekirdek sınıflandırma/tekilleştirme/panel regresyon testleri
+python -m pytest tests/test_system.py -v
 ```
 
 ---
 
-## 3. 7/24 Bulut Sunucusu Seçenekleri ve Maliyet Karşılaştırması
+## 7. Git Branch Düzeni ve Güvenlik Kuralları
 
-Bilgisayarınız kapalıyken de sistemin her sabah **09.00 (`Europe/Istanbul`)**'da aksamadan çalışması ve yönetim paneline her yerden erişilebilmesi için başlıca bulut seçeneklerinin karşılaştırması:
+- **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan `main` üzerinde geliştirme yapılmaz.
+- **`develop`**: Özelliklerin entegrasyon dalı.
+- **`feature/*`**: Her aşama ayrı özellik dalında geliştirilir (ör. `feature/stage-1-database-infrastructure`).
+- `.env`, API anahtarları, Firebase servis hesapları, Android imzalama anahtarları ve veritabanı yedekleri asla GitHub'a gönderilmez.
+- GitHub Actions `daily_scan.yml` içinde SQLite cache kaldırılmıştır; üretim taraması yalnızca `secrets.DATABASE_URL` ile tanımlı PostgreSQL bağlantısıyla çalışır.
 
-| Platform | Önerilen Plan | Yaklaşık Aylık Maliyet | Kalıcı Veritabanı | 7/24 Kesintisiz Zamanlayıcı | Kurulum Kolaylığı | Değerlendirme |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. Linux VPS** *(Hetzner CX22 / Netcup / DigitalOcean)* | 2 vCPU, 4 GB RAM, 40 GB SSD | **~3.80 € – 4.50 € / ay** *(~140–170 TL)* | Tam yerel SSD (`SQLite` veya `PostgreSQL`) | **Tam 7/24** (`docker compose` / `systemd`, uyku modu yok) | Orta (10 dk SSH + `docker compose up -d`) | **En Ekonomik & En Güvenilir Uzun Vadeli Seçenek** |
-| **2. Railway** (`railway.toml` hazır) | Hobby Plan + 1 GB Volume | **~$5.00 / ay** *(sabit taban kredi dahil)* | Kalıcı Volume (`/app/data`) veya Railway Postgres | **Tam 7/24** (konteyner uyumaz, yeniden başlatmada otomatik devam) | **Çok Kolay** (GitHub bağla &rarr; Env gir &rarr; Deploy) | **Sunucu Yönetmek İstemeyenler İçin En Pratik Seçenek** |
-| **3. Render** (`render.yaml` hazır) | Starter Web Service + 1 GB Disk | **~$7.25 / ay** *($7 servis + $0.25 disk)* *(Not: Free plan 15 dk sonra uyuduğu için 09.00 zamanlayıcısına uygun değildir)* | Kalıcı Disk (`/app/data`) | Starter planda 7/24 | Çok Kolay | Kolay ama Railway ve VPS'ten daha pahalı |
-| **4. Google Cloud** | Cloud Run + Cloud Scheduler + Cloud SQL / GCE `e2-micro` | **$0 – $9 / ay** (`e2-micro` ABD bölgesinde Free Tier; TR/AB bölgesinde ~$7–9) | GCE diskinde kalıcı; Cloud Run'da harici DB gerekir | Evet (Cloud Scheduler veya GCE VM) | Orta–Zor (IAM, faturalama, ağ ayarları) | Kurumsal seviye ama başlangıç kurulumu karmaşık |
-| **5. AWS** | Lightsail ($5) veya EC2 `t4g.micro` | **$5.00 – $8.50 / ay** (12 ay yeni hesap ücretsiz katmanı sonrası) | Kalıcı EBS/Lightsail diski | Tam 7/24 | Orta–Zor | Lightsail $5 iyi bir alternatif, standart EC2 kurulumu daha zahmetli |
+Detaylı Git/CI kuralları için: [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
 
-### Başlangıç İçin Net Öneri
-- **En kolay kurulum (kod/sunucu bakımı olmadan 5 dakikada 7/24):** **Railway Hobby (~$5/ay)** — projedeki `railway.toml` ve `Dockerfile` ile doğrudan çalışır; `/app/data` dizinine bir Volume bağlayıp `.env` değişkenlerini girmeniz yeterlidir.
-- **En düşük maliyet + tam kontrol (7/24):** **Hetzner Cloud VPS (~3.8–4.5 €/ay, Ubuntu 24.04)** — sunucuya bağlanıp tek komutla ayağa kaldırabilirsiniz:
-  ```bash
-  docker compose up -d --build
-  ```
-  `restart: unless-stopped` ve `CATCH_UP_MISSED_RUN=true` sayesinde sunucu yeniden başlasa bile konteyner kendiliğinden açılır ve kaçırılmış 09.00 çalışması varsa otomatik telafi eder.
+---
+
+## 8. İlgili Proje Belgeleri
+
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) — Güncel proje durumu, doğrulanmış kayıt sayıları ve güvenlik risk takibi
+- [NEXT_STEPS.md](NEXT_STEPS.md) — Aşamalı geliştirme yol haritası
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Hedef Kamu Fırsat Android + FastAPI + PostgreSQL + FCM mimarisi
+- [CHANGELOG.md](CHANGELOG.md) — Sürüm geçmişi ve geri alma (rollback) kayıtları

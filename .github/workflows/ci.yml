@@ -1,0 +1,95 @@
+name: CI - Veritabani, Alembic ve Regresyon Testleri
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  test-backend-and-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kpss_ci
+          POSTGRES_PASSWORD: ci_only_test_password
+          POSTGRES_DB: kpss_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TZ: Europe/Istanbul
+      PYTHONIOENCODING: utf-8
+      APP_ENV: test
+      RUN_SCHEDULER: "false"
+      CATCH_UP_MISSED_RUN: "false"
+      TEST_POSTGRES_URL: postgresql+psycopg://kpss_ci:ci_only_test_password@127.0.0.1:5432/kpss_ci_test
+      TEST_POSTGRES_RESTORE_URL: postgresql+psycopg://kpss_ci:ci_only_test_password@127.0.0.1:5432/kpss_ci_restore_test
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Gizli dosya ve yedek sızıntı kontrolü
+        run: |
+          LEAKS=$(git ls-files | grep -E '(^\.env$|\.env\.|backups/|\.dump$|\.db$|\.sqlite|firebase.*\.json|service[-_]account.*\.json|google-services.*\.json|\.jks$|\.keystore$|\.pem$|\.key$)' | grep -v '^\.env\.example$' || true)
+          if [ -n "$LEAKS" ]; then
+            echo "::error::Repoda takip edilen gizli/yedek dosya tespit edildi:"
+            echo "$LEAKS"
+            exit 1
+          fi
+          echo "Gizli dosya kontrolü temiz."
+
+      - name: PostgreSQL istemci araçlarını (pg_dump / pg_restore) kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: İzole geri yükleme test veritabanını oluştur
+        env:
+          PGPASSWORD: ci_only_test_password
+        run: |
+          createdb -h 127.0.0.1 -p 5432 -U kpss_ci -E UTF8 kpss_ci_restore_test
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Bağımlılıkları yükle
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: PostgreSQL üzerinde Alembic upgrade / check / downgrade / re-upgrade testi
+        env:
+          DATABASE_URL: postgresql+psycopg://kpss_ci:ci_only_test_password@127.0.0.1:5432/kpss_ci_test
+        run: |
+          alembic upgrade head
+          alembic current
+          alembic history
+          alembic check
+          alembic downgrade -1
+          alembic upgrade head
+
+      - name: Tüm pytest testlerini çalıştır (SQLite + PostgreSQL + Migrasyon + Yedek/Geri Yükleme)
+        run: |
+          python -m pytest -v

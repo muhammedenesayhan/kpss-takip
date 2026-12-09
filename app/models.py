@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, Index
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -41,7 +41,12 @@ class Listing(Base):
     source: Mapped[str] = mapped_column(String(50), index=True)
     external_id: Mapped[str] = mapped_column(String(500))
     fingerprint: Mapped[str | None] = mapped_column(String(200), index=True)
-    duplicate_of: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    duplicate_of: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("listings.id", ondelete="SET NULL", name="fk_listings_duplicate_of_listings"),
+        nullable=True,
+        index=True,
+    )
 
     institution: Mapped[str] = mapped_column(String(500), default="")
     title: Mapped[str] = mapped_column(Text, default="")
