@@ -24,6 +24,8 @@ Başarısızlık durumunda:
 
 ## 2. Ayrı Test Veritabanına Geri Yükleme ve Doğrulama (`scripts/restore_pg.py`)
 
+> **Sürüm Eşleştirme Kuralı:** `pg_dump` ve `pg_restore` istemcisinin ana sürümü hedef PostgreSQL sunucu ana sürümüyle eşleşmelidir (ör. PostgreSQL 16 sunucusu için `postgresql-client-16` / `PG_BIN_DIR=/usr/lib/postgresql/16/bin`). PostgreSQL 17+ `pg_dump` ile üretilen dökümler `SET transaction_timeout = 0;` içerdiği için PostgreSQL 16 sunucusunda `--exit-on-error` ile geri yüklenirken hata verir.
+
 > **Altın Kural:** Yedek doğrulama testlerini **asla canlı üretim veritabanı üzerinde yapmayın**. Daima `kpss_restore_test` gibi ayrı, izole bir test veritabanı kullanın.
 
 ```powershell

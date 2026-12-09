@@ -57,10 +57,14 @@ jobs:
           fi
           echo "Gizli dosya kontrolü temiz."
 
-      - name: PostgreSQL istemci araçlarını (pg_dump / pg_restore) kur
+      - name: PostgreSQL 16 istemci araçlarını (pg_dump / pg_restore) kur
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client
+          sudo apt-get install -y --no-install-recommends postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          echo "PG_BIN_DIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/16/bin/pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_restore --version
 
       - name: İzole geri yükleme test veritabanını oluştur
         env:
