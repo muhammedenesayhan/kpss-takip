@@ -1,7 +1,9 @@
 """Uygulama yapılandırması.
 
-- Gizli bilgiler (.env): SMTP kimlik bilgileri, panel şifresi, DATABASE_URL
-- Genel ayarlar (config/settings.yaml): alıcı e-posta adresleri, zamanlama, tarama ayarları
+- Gizli bilgiler (.env / ortam değişkenleri): DATABASE_URL, ADMIN_PASSWORD vb.
+- Genel ayarlar (config/settings.yaml): zamanlama, tarama ayarları, bildirim tercihleri
+- Üretim ortamında (APP_ENV=production) PostgreSQL DATABASE_URL zorunludur;
+  SQLite'a sessizce geri dönüş yapılmaz.
 """
 from __future__ import annotations
 
@@ -13,18 +15,35 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from dotenv import load_dotenv
+from sqlalchemy.engine.url import make_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_DIR = Path(os.getenv("KPSS_CONFIG_DIR", BASE_DIR / "config"))
 DATA_DIR = Path(os.getenv("KPSS_DATA_DIR", BASE_DIR / "data"))
+DEFAULT_BACKUP_DIR = Path(os.getenv("BACKUP_DIR", BASE_DIR / "backups"))
 
 load_dotenv(BASE_DIR / ".env")
+
+PRODUCTION_ENVS = {"production", "prod"}
+
+
+class DatabaseConfigurationError(RuntimeError):
+    """Veritabanı yapılandırması eksik, geçersiz veya üretim politikasına aykırı."""
 
 
 def _bool(v: str | None, default: bool = False) -> bool:
     if v is None or v == "":
         return default
     return v.strip().lower() in {"1", "true", "yes", "evet", "on"}
+
+
+def _int(v: str | None, default: int, *, minimum: int | None = None) -> int:
+    if v is None or v.strip() == "":
+        return default
+    val = int(v.strip())
+    if minimum is not None and val < minimum:
+        raise ValueError(f"Değer en az {minimum} olmalıdır (verilen: {val})")
+    return val
 
 
 def _load_yaml(path: Path) -> dict:
@@ -34,9 +53,89 @@ def _load_yaml(path: Path) -> dict:
         return yaml.safe_load(f) or {}
 
 
+def mask_database_url(url: str) -> str:
+    """Parolayı gizleyerek güvenli bir veritabanı bağlantı özeti döndürür."""
+    if not url:
+        return "<empty>"
+    try:
+        return make_url(url).render_as_string(hide_password=True)
+    except Exception:
+        return "<invalid-database-url>"
+
+
+def resolve_database_url(
+    raw_url: str | None,
+    *,
+    app_env: str = "development",
+    data_dir: Path | None = None,
+    base_dir: Path | None = None,
+) -> str:
+    """Ortam kurallarına göre DATABASE_URL değerini doğrular ve normalize eder.
+
+    - APP_ENV=production ise DATABASE_URL boş olamaz ve SQLite olamaz (fail-closed).
+    - postgres:// ve postgresql:// önekleri SQLAlchemy 2 + psycopg3 için
+      postgresql+psycopg:// biçimine dönüştürülür.
+    - Geliştirme/test ortamlarında DATABASE_URL boşsa yerel SQLite kullanılır.
+    """
+    env_name = (app_env or "development").strip().lower()
+    is_prod = env_name in PRODUCTION_ENVS
+    db_url = (raw_url or "").strip()
+
+    if is_prod:
+        if not db_url:
+            raise DatabaseConfigurationError(
+                "Üretim ortamında (APP_ENV=production) DATABASE_URL ortam değişkeni zorunludur. "
+                "SQLite veritabanına otomatik geri dönüş güvenlik ve veri kalıcılığı nedeniyle kapalıdır."
+            )
+        if db_url.lower().startswith("sqlite"):
+            raise DatabaseConfigurationError(
+                "Üretim ortamında (APP_ENV=production) SQLite kullanılamaz. "
+                "Lütfen geçerli bir PostgreSQL DATABASE_URL (postgresql+psycopg://...) tanımlayın."
+            )
+
+    if not db_url:
+        target_data_dir = data_dir or DATA_DIR
+        target_data_dir.mkdir(parents=True, exist_ok=True)
+        db_url = f"sqlite:///{(target_data_dir / 'kpss.db').as_posix()}"
+
+    if db_url.startswith("postgres://"):
+        db_url = "postgresql+psycopg://" + db_url[len("postgres://"):]
+    elif db_url.startswith("postgresql://"):
+        db_url = "postgresql+psycopg://" + db_url[len("postgresql://"):]
+
+    if db_url.startswith("sqlite:///") and db_url != "sqlite:///:memory:":
+        p = Path(db_url[len("sqlite:///"):])
+        if not p.is_absolute():
+            p = ((base_dir or BASE_DIR) / p).resolve()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        db_url = f"sqlite:///{p.as_posix()}"
+
+    try:
+        parsed = make_url(db_url)
+    except Exception as exc:
+        raise DatabaseConfigurationError(
+            "DATABASE_URL biçimi geçersiz; bağlantı dizesini kontrol edin."
+        ) from exc
+
+    if is_prod:
+        if not parsed.drivername.startswith("postgresql"):
+            raise DatabaseConfigurationError(
+                f"Üretim ortamında yalnızca PostgreSQL desteklenir (algılanan sürücü: {parsed.drivername})."
+            )
+        if not parsed.host or not parsed.database:
+            raise DatabaseConfigurationError(
+                f"Üretim PostgreSQL DATABASE_URL içinde host ve veritabanı adı zorunludur: {mask_database_url(db_url)}"
+            )
+
+    return db_url
+
+
 @dataclass
 class Settings:
-    # gizli / ortam
+    # ortam & çalışma modu
+    app_env: str = "development"
+
+    # gizli / ortam (eski bildirim alanları geriye dönük uyumluluk için korunur)
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_security: str = "starttls"
@@ -46,7 +145,19 @@ class Settings:
     telegram_chat_ids: list[str] = field(default_factory=list)
     admin_username: str = "admin"
     admin_password: str = ""
+
+    # veritabanı ve bağlantı havuzu
     database_url: str = ""
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_timeout: int = 30
+    db_pool_recycle: int = 1800
+    db_connect_timeout: int = 10
+    db_echo: bool = False
+    auto_create_tables: bool = True
+    backup_dir: str = str(DEFAULT_BACKUP_DIR)
+
+    # zamanlayıcı & loglama
     run_scheduler: bool = True
     catch_up_missed_run: bool = True
     log_level: str = "INFO"
@@ -72,13 +183,33 @@ class Settings:
     sources_enabled: dict = field(default_factory=dict)
 
     @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() in PRODUCTION_ENVS
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith("postgresql")
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+    @property
+    def masked_database_url(self) -> str:
+        return mask_database_url(self.database_url)
+
+    @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
 
     @property
     def email_configured(self) -> bool:
-        return bool(self.smtp_user and self.smtp_password and self.recipients
-                    and not any("example.com" in r for r in self.recipients))
+        return bool(
+            self.smtp_user
+            and self.smtp_password
+            and self.recipients
+            and not any("example.com" in r for r in self.recipients)
+        )
 
     @property
     def telegram_configured(self) -> bool:
@@ -96,28 +227,31 @@ def get_settings() -> Settings:
     scan = y.get("scan", {}) or {}
     rem = y.get("reminders", {}) or {}
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    db_url = os.getenv("DATABASE_URL", "").strip() or f"sqlite:///{(DATA_DIR / 'kpss.db').as_posix()}"
-    if db_url.startswith("sqlite:///"):
-        # göreli sqlite yolunu proje köküne göre çöz, klasörü oluştur
-        p = Path(db_url[len("sqlite:///"):])
-        if not p.is_absolute():
-            p = (BASE_DIR / p).resolve()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        db_url = f"sqlite:///{p.as_posix()}"
-    if db_url.startswith("postgres://"):
-        db_url = "postgresql+psycopg://" + db_url[len("postgres://"):]
-    elif db_url.startswith("postgresql://"):
-        db_url = "postgresql+psycopg://" + db_url[len("postgresql://"):]
+    app_env = os.getenv("APP_ENV", "development").strip().lower() or "development"
+    is_prod = app_env in PRODUCTION_ENVS
+
+    db_url = resolve_database_url(
+        os.getenv("DATABASE_URL"),
+        app_env=app_env,
+        data_dir=DATA_DIR,
+        base_dir=BASE_DIR,
+    )
+
+    # Üretimde otomatik create_all() kesinlikle kapalıdır; Alembic kullanılır.
+    auto_create_tables = False if is_prod else _bool(os.getenv("AUTO_CREATE_TABLES"), True)
 
     recipients_env = os.getenv("MAIL_TO", "").strip()
-    recipients = [r.strip() for r in recipients_env.split(",") if r.strip()] if recipients_env \
+    recipients = (
+        [r.strip() for r in recipients_env.split(",") if r.strip()]
+        if recipients_env
         else [str(r).strip() for r in (notif.get("recipients") or []) if str(r).strip()]
+    )
 
     tg_chat_env = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     tg_chat_ids = [c.strip() for c in tg_chat_env.split(",") if c.strip()]
 
     return Settings(
+        app_env=app_env,
         smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_security=os.getenv("SMTP_SECURITY", "starttls").lower(),
@@ -128,6 +262,14 @@ def get_settings() -> Settings:
         admin_username=os.getenv("ADMIN_USERNAME", "admin"),
         admin_password=os.getenv("ADMIN_PASSWORD", ""),
         database_url=db_url,
+        db_pool_size=_int(os.getenv("DB_POOL_SIZE"), 5, minimum=1),
+        db_max_overflow=_int(os.getenv("DB_MAX_OVERFLOW"), 10, minimum=0),
+        db_pool_timeout=_int(os.getenv("DB_POOL_TIMEOUT"), 30, minimum=1),
+        db_pool_recycle=_int(os.getenv("DB_POOL_RECYCLE"), 1800, minimum=60),
+        db_connect_timeout=_int(os.getenv("DB_CONNECT_TIMEOUT"), 10, minimum=1),
+        db_echo=_bool(os.getenv("DB_ECHO"), False),
+        auto_create_tables=auto_create_tables,
+        backup_dir=os.getenv("BACKUP_DIR", str(DEFAULT_BACKUP_DIR)).strip() or str(DEFAULT_BACKUP_DIR),
         run_scheduler=_bool(os.getenv("RUN_SCHEDULER"), True),
         catch_up_missed_run=_bool(os.getenv("CATCH_UP_MISSED_RUN"), True),
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),

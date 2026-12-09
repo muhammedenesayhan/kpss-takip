@@ -4,31 +4,19 @@ services:
     runtime: docker
     plan: starter
     healthCheckPath: /healthz
-    disk:
-      name: kpss-data
-      mountPath: /app/data
-      sizeGB: 1
     envVars:
+      - key: APP_ENV
+        value: production
       - key: TZ_NAME
         value: Europe/Istanbul
+      - key: DATABASE_URL
+        sync: false
       - key: RUN_SCHEDULER
-        value: "true"
+        value: "false"
       - key: CATCH_UP_MISSED_RUN
-        value: "true"
+        value: "false"
       - key: KPSS_DATA_DIR
         value: /app/data
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_SECURITY
-        value: starttls
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: MAIL_TO
-        sync: false
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD

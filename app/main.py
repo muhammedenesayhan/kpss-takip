@@ -1,83 +1,74 @@
-"""FastAPI Web Yönetim Paneli ve Otomasyon Servisi."""
+"""Kamu Fırsat FastAPI Backend Ana Uygulama Giriş Noktası.
+
+- REST API sürümleme temeli: /api/v1/*
+- Çekirdek uç noktalar: GET /, GET /health, GET /api/v1/health, GET /api/v1/health/database
+- Güvenlik katmanları: Rate Limiting (429 + Retry-After + X-RateLimit-*), HTTP güvenlik
+  başlıkları, hassas uçlarda Cache-Control: no-store, üretimde HSTS ve sertleştirilmiş CORS.
+- Swagger / ReDoc / OpenAPI üretim ortamında API_DOCS_ENABLED ile yapılandırılabilir.
+- Mevcut web yönetim paneli ve tarama zamanlayıcısı geriye dönük uyumlu biçimde korunur.
+"""
 from __future__ import annotations
 
 import logging
-import secrets
-import threading
+import re
+import time
+import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from pathlib import Path
-from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from fastapi import Depends, FastAPI, Query, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBasicCredentials
 
-from .config import get_settings
-from .db import init_db, session_scope
-from .models import (
-    ATTENTION,
-    ELIGIBLE,
-    ST_ACTIVE,
-    ST_CANCELLED,
-    ST_EXPIRED,
-    ST_REMOVED,
-    ST_UPCOMING,
-    UNCERTAIN,
-    EmailLog,
-    Listing,
-    ScanRun,
-    SourceStatus,
-)
-from .notifier import (
-    build_daily_report_payload,
-    send_and_record_daily_report,
-    serialize_listing_for_report,
-)
-from .telegram_notifier import send_and_record_telegram_report
-from .pipeline import is_scan_running, run_full_scan
-from .scheduler import get_scheduler_info, start_scheduler, stop_scheduler
-from .utils import PROVINCES_81, tr_lower
-
-settings = get_settings()
-logging.basicConfig(
-    level=getattr(logging, settings.log_level, logging.INFO),
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+from app.api.v1.router import api_v1_router
+from app.core.config import ApiSettings, get_api_settings
+from app.core.database import init_db
+from app.core.exceptions import _error_payload, register_exception_handlers
+from app.core.logging import configure_logging, request_id_ctx
+from app.core.rate_limit import RateLimiter
+from app.scheduler import start_scheduler, stop_scheduler
+from app.schemas.common import ApiRootResponse
+from app.schemas.health import HealthResponse
+from app.services.health_service import HealthService
+from app.web.legacy_routes import (
+    legacy_router,
+    render_dashboard_html,
+    security as legacy_basic_security,
+    verify_admin,
 )
 
-TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-security = HTTPBasic(auto_error=False)
+logger = logging.getLogger(__name__)
+_SAFE_REQ_ID = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
 
 
-def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -> None:
-    cfg = get_settings()
-    if not cfg.admin_password:
-        return  # Yerel geliştirme: şifre boşsa açık
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Yönetim paneli girişi gerekli",
-            headers={"WWW-Authenticate": "Basic"},
-        )
-    ok_user = secrets.compare_digest(credentials.username.encode("utf-8"), cfg.admin_username.encode("utf-8"))
-    ok_pass = secrets.compare_digest(credentials.password.encode("utf-8"), cfg.admin_password.encode("utf-8"))
-    if not (ok_user and ok_pass):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Hatalı kullanıcı adı veya şifre",
-            headers={"WWW-Authenticate": "Basic"},
-        )
+def _prefers_html(request: Request) -> bool:
+    """Tarayıcı HTML isteği ile JSON/API istemcisini güvenle ayırır."""
+    accept = (request.headers.get("accept") or "").lower()
+    if not accept or "*/*" == accept.strip():
+        return False
+    if "text/html" in accept and "application/json" not in accept:
+        return True
+    return False
 
 
-def _utc_to_local_str(dt: datetime | None) -> str:
-    if dt is None:
-        return "Henüz yok"
-    cfg = get_settings()
-    aware = dt.replace(tzinfo=timezone.utc).astimezone(cfg.tz)
-    return aware.strftime("%d.%m.%Y %H:%M")
+def _apply_security_headers(response, *, path: str, api_prefix: str, is_production: bool) -> None:
+    """Tüm HTTP yanıtlarına standart güvenlik başlıklarını ekler."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+
+    sensitive_prefixes = (
+        f"{api_prefix}/auth",
+        f"{api_prefix}/users",
+        f"{api_prefix}/admin",
+    )
+    if path.startswith(sensitive_prefixes):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+
+    if is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
 
 @asynccontextmanager
@@ -90,280 +81,134 @@ async def lifespan(_: FastAPI):
         stop_scheduler()
 
 
-app = FastAPI(
-    title="KPSS Ortaöğretim Kamu İlanları Otomatik Takip Sistemi",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+def create_app(api_settings: ApiSettings | None = None) -> FastAPI:
+    """Yapılandırılabilir ve sertleştirilmiş FastAPI uygulama fabrikası."""
+    cfg = api_settings or get_api_settings()
+    configure_logging(cfg.log_level, json_format=cfg.log_json)
 
-
-@app.get("/healthz")
-def healthz() -> JSONResponse:
-    return JSONResponse({
-        "status": "ok",
-        "scan_running": is_scan_running(),
-        "scheduler": get_scheduler_info(),
-    })
-
-
-@app.get("/", response_class=HTMLResponse, dependencies=[Depends(verify_admin)])
-def dashboard(
-    request: Request,
-    view: str = Query("active"),
-    q: str = Query(""),
-    institution: str = Query(""),
-    city: str = Query(""),
-    kpss: str = Query(""),
-    msg: str = Query(""),
-):
-    cfg = get_settings()
-    now_local = datetime.now(cfg.tz)
-    today = now_local.date()
-    now_naive = now_local.replace(tzinfo=None)
-
-    with session_scope() as session:
-        all_rows = session.scalars(
-            select(Listing)
-            .where(Listing.duplicate_of.is_(None))
-            .order_by(Listing.end_date.asc().nulls_last(), Listing.first_seen_at.desc())
-        ).all()
-
-        # KPI sayaçları
-        kpis = {
-            "active": 0,
-            "new": 0,
-            "ongoing": 0,
-            "approaching": 0,
-            "nokpss": 0,
-            "attention": 0,
-            "past": 0,
-            "uncertain": 0,
-        }
-        institutions_set: set[str] = set()
-
-        for r in all_rows:
-            is_open = r.status in (ST_ACTIVE, ST_UPCOMING) and (r.end_date is None or r.end_date >= now_naive)
-            is_elig = r.eligibility in (ELIGIBLE, ATTENTION) and r.verified
-            if is_elig and r.institution:
-                institutions_set.add(r.institution)
-            if is_open and is_elig:
-                kpis["active"] += 1
-                if r.notified_new_at is None:
-                    kpis["new"] += 1
-                else:
-                    kpis["ongoing"] += 1
-                if r.end_date is not None and 0 <= (r.end_date.date() - today).days <= 3:
-                    kpis["approaching"] += 1
-                if r.kpss_required == "no":
-                    kpis["nokpss"] += 1
-                if r.eligibility == ATTENTION:
-                    kpis["attention"] += 1
-            elif r.eligibility in (ELIGIBLE, ATTENTION) and (not is_open or r.status in (ST_EXPIRED, ST_CANCELLED, ST_REMOVED)):
-                kpis["past"] += 1
-            elif r.eligibility == UNCERTAIN or (r.eligibility in (ELIGIBLE, ATTENTION) and not r.verified):
-                kpis["uncertain"] += 1
-
-        # Görünüm sekmesine göre filtrele
-        filtered: list[dict] = []
-        q_low = tr_lower(q.strip())
-        city_low = tr_lower(city.strip())
-
-        for r in all_rows:
-            is_open = r.status in (ST_ACTIVE, ST_UPCOMING) and (r.end_date is None or r.end_date >= now_naive)
-            is_elig = r.eligibility in (ELIGIBLE, ATTENTION) and r.verified
-
-            if view == "active" and not (is_open and is_elig):
-                continue
-            elif view == "new" and not (is_open and is_elig and r.notified_new_at is None):
-                continue
-            elif view == "ongoing" and not (is_open and is_elig and r.notified_new_at is not None):
-                continue
-            elif view == "approaching":
-                if not (is_open and is_elig and r.end_date is not None and 0 <= (r.end_date.date() - today).days <= 3):
-                    continue
-            elif view == "nokpss" and not (is_open and is_elig and r.kpss_required == "no"):
-                continue
-            elif view == "attention" and not (is_open and r.verified and r.eligibility == ATTENTION):
-                continue
-            elif view == "past":
-                if not (r.eligibility in (ELIGIBLE, ATTENTION) and (not is_open or r.status in (ST_EXPIRED, ST_CANCELLED, ST_REMOVED))):
-                    continue
-            elif view == "uncertain":
-                if not (r.eligibility == UNCERTAIN or (r.eligibility in (ELIGIBLE, ATTENTION) and not r.verified)):
-                    continue
-
-            if institution and r.institution != institution:
-                continue
-            if kpss == "p94" and r.kpss_required == "no":
-                continue
-            if kpss == "nokpss" and r.kpss_required != "no":
-                continue
-            if city_low:
-                loc_low = tr_lower(f"{r.locations} {r.institution} {r.title}")
-                if city_low not in loc_low and "türkiye geneli" not in loc_low:
-                    continue
-            if q_low:
-                hay = tr_lower(f"{r.institution} {r.title} {r.position_summary} {r.locations} {r.special_conditions}")
-                if q_low not in hay:
-                    continue
-
-            filtered.append(serialize_listing_for_report(r, today))
-
-        # Sistem durumu özetleri
-        last_run = session.scalars(select(ScanRun).order_by(ScanRun.id.desc()).limit(1)).first()
-        if last_run:
-            last_scan_info = {
-                "time_str": _utc_to_local_str(last_run.finished_at or last_run.started_at),
-                "summary": f"Durum: {last_run.status} • İncelenen: {last_run.found_count} • Uygun yeni: {last_run.new_eligible_count}",
-            }
-        else:
-            last_scan_info = {"time_str": "Henüz çalışmadı", "summary": "Şimdi Tara ile başlatabilirsiniz."}
-
-        last_ok_mail = session.scalars(
-            select(EmailLog).where(EmailLog.success.is_(True)).order_by(EmailLog.id.desc()).limit(1)
-        ).first()
-        if last_ok_mail:
-            last_email_info = {
-                "time_str": _utc_to_local_str(last_ok_mail.sent_at),
-                "summary": f"Alıcı: {last_ok_mail.recipients}",
-            }
-        else:
-            last_email_info = {"time_str": "Henüz gönderilmedi", "summary": "SMTP ayarlandığında otomatik gönderilir."}
-
-        src_rows = session.scalars(select(SourceStatus)).all()
-        source_counts = {
-            "ok": sum(1 for s in src_rows if s.last_status == "ok"),
-            "blocked": sum(1 for s in src_rows if s.last_status == "blocked"),
-            "error": sum(1 for s in src_rows if s.last_status == "error"),
-        }
-
-    return templates.TemplateResponse(
-        request,
-        "dashboard.html",
-        {
-            "items": filtered[:250],
-            "kpis": kpis,
-            "institutions": sorted(institutions_set),
-            "provinces": sorted(PROVINCES_81),
-            "filters": {"view": view, "q": q, "institution": institution, "city": city, "kpss": kpss},
-            "scheduler": get_scheduler_info(),
-            "scan_running": is_scan_running(),
-            "last_scan": last_scan_info,
-            "last_email": last_email_info,
-            "source_counts": source_counts,
-            "email_configured": cfg.email_configured,
-            "telegram_configured": cfg.telegram_configured,
-            "msg": msg,
-        },
+    application = FastAPI(
+        title=cfg.app_name,
+        description=(
+            "Kamu Fırsat Android uygulaması ve kamu personeli ilan takip altyapısı için "
+            "sürümlendirilmiş FastAPI REST API çekirdeği."
+        ),
+        version=cfg.app_version,
+        docs_url=cfg.docs_url,
+        redoc_url=cfg.redoc_url,
+        openapi_url=cfg.openapi_url,
+        lifespan=lifespan,
     )
 
+    rate_limiter = RateLimiter(cfg)
+    application.state.rate_limiter = rate_limiter
 
-@app.get("/listing/{listing_id}", response_class=HTMLResponse, dependencies=[Depends(verify_admin)])
-def listing_detail(request: Request, listing_id: int):
-    cfg = get_settings()
-    today = datetime.now(cfg.tz).date()
-    with session_scope() as session:
-        row = session.get(Listing, listing_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="İlan bulunamadı")
-        card = serialize_listing_for_report(row, today)
-        positions = row.positions
-        raw_text = row.raw_text
-    return templates.TemplateResponse(
-        request,
-        "listing_detail.html",
-        {"item": card, "positions": positions, "raw_text": raw_text, "msg": ""},
+    if cfg.cors_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=cfg.cors_origins,
+            allow_credentials=cfg.cors_allow_credentials,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        )
+
+    @application.middleware("http")
+    async def request_context_and_security_middleware(request: Request, call_next):
+        incoming = (request.headers.get("x-request-id") or "").strip()
+        req_id = incoming if _SAFE_REQ_ID.match(incoming) else uuid.uuid4().hex
+        token = request_id_ctx.set(req_id)
+        started = time.perf_counter()
+        try:
+            rl_decision = rate_limiter.evaluate(request)
+            if rl_decision is not None and not rl_decision.allowed:
+                response = JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content=_error_payload(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message="Çok fazla istek gönderildi. Lütfen kısa bir süre sonra tekrar deneyin.",
+                        request_id=req_id,
+                    ),
+                )
+                for h_key, h_val in rl_decision.headers().items():
+                    response.headers[h_key] = h_val
+            else:
+                response = await call_next(request)
+                if rl_decision is not None:
+                    for h_key, h_val in rl_decision.headers().items():
+                        response.headers[h_key] = h_val
+
+            elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            response.headers["X-Request-ID"] = req_id
+            response.headers["X-API-Version"] = "v1"
+            _apply_security_headers(
+                response,
+                path=request.url.path,
+                api_prefix=cfg.api_v1_prefix,
+                is_production=cfg.is_production,
+            )
+            logger.info(
+                "%s %s -> %s (%.2f ms)",
+                request.method,
+                request.url.path,
+                response.status_code,
+                elapsed_ms,
+            )
+            return response
+        finally:
+            request_id_ctx.reset(token)
+
+    register_exception_handlers(application)
+
+    # ---- Kök ve Uygulama Sağlık Uç Noktaları ----
+    @application.get(
+        "/",
+        response_model=ApiRootResponse,
+        tags=["System"],
+        summary="API Kök Durumu",
+        description=(
+            "API istemcileri için servisin ayakta olduğunu gösteren JSON yanıtı döndürür. "
+            "Tarayıcıdan (Accept: text/html) erişildiğinde mevcut yönetim panelini açar."
+        ),
     )
+    def root(
+        request: Request,
+        view: str = Query("active", include_in_schema=False),
+        q: str = Query("", include_in_schema=False),
+        institution: str = Query("", include_in_schema=False),
+        city: str = Query("", include_in_schema=False),
+        kpss: str = Query("", include_in_schema=False),
+        msg: str = Query("", include_in_schema=False),
+        credentials: HTTPBasicCredentials | None = Depends(legacy_basic_security),
+    ):
+        if _prefers_html(request):
+            verify_admin(credentials)
+            return render_dashboard_html(
+                request,
+                view=view,
+                q=q,
+                institution=institution,
+                city=city,
+                kpss=kpss,
+                msg=msg,
+            )
+        return HealthService(cfg).get_root_info()
 
-
-@app.get("/sources", response_class=HTMLResponse, dependencies=[Depends(verify_admin)])
-def sources_page(request: Request, msg: str = Query("")):
-    with session_scope() as session:
-        srcs = session.scalars(select(SourceStatus).order_by(SourceStatus.name.asc())).all()
-        src_list = [
-            {
-                "name": s.name,
-                "display_name": s.display_name or s.name,
-                "last_status": s.last_status,
-                "last_run_str": _utc_to_local_str(s.last_run_at),
-                "items_last_run": s.items_last_run,
-                "duration_ms": s.duration_ms,
-                "consecutive_failures": s.consecutive_failures,
-                "last_error": s.last_error,
-            }
-            for s in srcs
-        ]
-        runs = session.scalars(select(ScanRun).order_by(ScanRun.id.desc()).limit(15)).all()
-        run_list = [
-            {
-                "started_str": _utc_to_local_str(r.started_at),
-                "trigger": r.trigger,
-                "status": r.status,
-                "found_count": r.found_count,
-                "new_count": r.new_count,
-                "new_eligible_count": r.new_eligible_count,
-                "email_sent": r.email_sent,
-                "log": r.log,
-            }
-            for r in runs
-        ]
-        mails = session.scalars(select(EmailLog).order_by(EmailLog.id.desc()).limit(15)).all()
-        mail_list = [
-            {
-                "sent_str": _utc_to_local_str(m.sent_at),
-                "recipients": m.recipients,
-                "subject": m.subject,
-                "success": m.success,
-                "error": m.error,
-                "counts_json": m.counts_json,
-            }
-            for m in mails
-        ]
-    return templates.TemplateResponse(
-        request,
-        "sources.html",
-        {"sources": src_list, "runs": run_list, "emails": mail_list, "msg": msg},
+    @application.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["Health"],
+        summary="Uygulama Sağlık Kontrolü",
+        description="FastAPI uygulamasının çalıştığını doğrular; gizli bilgi döndürmez.",
     )
+    def app_health() -> HealthResponse:
+        return HealthService(cfg).get_app_health()
+
+    # ---- Sürümlendirilmiş REST API (/api/v1/*) ----
+    application.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
+
+    # ---- Mevcut Web Yönetim Paneli (Geriye Dönük Uyumlu, OpenAPI Dışı) ----
+    application.include_router(legacy_router)
+
+    return application
 
 
-@app.get("/email-preview", response_class=HTMLResponse, dependencies=[Depends(verify_admin)])
-def email_preview():
-    with session_scope() as session:
-        payload = build_daily_report_payload(session)
-    return HTMLResponse(payload["html_body"])
-
-
-@app.post("/actions/scan", dependencies=[Depends(verify_admin)])
-def trigger_manual_scan():
-    if is_scan_running():
-        text = "Tarama zaten devam ediyor; lütfen birkaç saniye sonra sayfayı yenileyin."
-    else:
-        threading.Thread(
-            target=lambda: run_full_scan(trigger="manual", send_email=False, send_telegram=False),
-            name="manual-scan",
-            daemon=True,
-        ).start()
-        text = "Canlı tarama arka planda başlatıldı. Sonuçlar 15-45 saniye içinde panele yansıyacaktır."
-    return RedirectResponse(url=f"/?msg={quote(text)}", status_code=303)
-
-
-@app.post("/actions/send-telegram", dependencies=[Depends(verify_admin)])
-def trigger_manual_telegram():
-    with session_scope() as session:
-        res = send_and_record_telegram_report(session, kind="telegram", mark_notified=False)
-    if res["sent"]:
-        text = f"Günlük rapor Telegram botundan başarıyla gönderildi ({res['chunks']} mesaj)."
-    else:
-        text = f"Telegram gönderilemedi: {res['error']}"
-    return RedirectResponse(url=f"/?msg={quote(text)}", status_code=303)
-
-
-@app.post("/actions/send-email", dependencies=[Depends(verify_admin)])
-def trigger_manual_email():
-    with session_scope() as session:
-        res = send_and_record_daily_report(session, kind="manual", mark_notified=False)
-    if res["sent"]:
-        text = f"Günlük rapor e-postası başarıyla gönderildi ({res['subject']})."
-    else:
-        text = f"E-posta gönderilemedi: {res['error']}"
-    return RedirectResponse(url=f"/?msg={quote(text)}", status_code=303)
+app = create_app()

@@ -1,0 +1,1 @@
+"""İş mantığı (Service) katmanı."""

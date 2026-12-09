@@ -25,6 +25,7 @@ from .models import (
     ST_UPCOMING,
     EmailLog,
     Listing,
+    utcnow_naive,
 )
 from .utils import BELIRTILMEMIS, format_dt_tr
 
@@ -308,7 +309,7 @@ def send_and_record_daily_report(
     payload = build_daily_report_payload(session)
     ok, err = send_smtp_email(payload["subject"], payload["html_body"], payload["text_body"])
 
-    now_utc = datetime.utcnow()
+    now_utc = utcnow_naive()
     log_row = EmailLog(
         sent_at=now_utc,
         kind=kind,
