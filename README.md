@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2.1** (sürümlendirilmiş `/api/v1` FastAPI backend temel mimarisi) tamamlanmıştır. İlerleyen aşamalarda kimlik doğrulama, ilan filtreleme API'si, FCM ve Android uygulaması eklenecektir.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2.1** (sürümlendirilmiş `/api/v1` FastAPI çekirdeği) ve **Aşama 2.2** (Argon2id kullanıcı kayıt, giriş/çıkış ve profil sistemi) tamamlanmıştır. İlerleyen alt aşamalarda JWT/RBAC (2.3), rate limiting/sertleştirme (2.4), ilan API'si (2.5), FCM ve Android uygulaması eklenecektir.
 
 ---
 
@@ -12,30 +12,35 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 kpss-takip/
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
 ├── alembic/
-│   ├── env.py                       # DATABASE_URL + app.db.Base.metadata bağlantısı
+│   ├── env.py                        # DATABASE_URL + app.db.Base.metadata bağlantısı
 │   └── versions/
-│       └── 0001_initial_baseline.py # 5 çekirdek tablo + indeksler + self-FK baseline
+│       ├── 0001_initial_baseline.py  # 5 çekirdek tablo + indeksler + self-FK baseline
+│       └── 0002_add_users_and_sessions.py # users + user_sessions (UUID, FK CASCADE, SHA-256 token_hash)
 ├── app/
-│   ├── main.py                      # FastAPI uygulama fabrikası (create_app), /, /health ve /api/v1 montajı
+│   ├── main.py                       # FastAPI uygulama fabrikası (create_app), /, /health ve /api/v1 montajı
 │   ├── core/
-│   │   ├── config.py                # Merkezi API yapılandırması (API_V1_PREFIX, API_DOCS_ENABLED, CORS)
-│   │   ├── database.py              # FastAPI Depends(get_db / get_db_engine) köprüsü (app.db üzerine)
-│   │   ├── exceptions.py            # Merkezi hata sınıfları ve güvenli JSON hata yakalayıcıları
-│   │   └── logging.py               # Merkezi loglama, request_id korelasyonu ve gizli bilgi maskeleme
+│   │   ├── config.py                 # Merkezi API yapılandırması (API_V1_PREFIX, API_DOCS_ENABLED, SESSION_TTL_HOURS)
+│   │   ├── database.py               # FastAPI Depends(get_db / get_db_engine) köprüsü (app.db üzerine)
+│   │   ├── exceptions.py             # Merkezi hata sınıfları (400/401/403/404/409/503) ve güvenli JSON yakalayıcılar
+│   │   ├── logging.py                # Merkezi loglama, request_id korelasyonu ve parola/token/Argon2 maskeleme
+│   │   └── security.py               # OWASP Argon2id parola hashleme, dummy timing koruması ve 256-bit oturum token'ı
 │   ├── api/
 │   │   └── v1/
-│   │       ├── router.py            # /api/v1 ana yönlendiricisi
+│   │       ├── dependencies.py       # Bearer sunucu oturumu doğrulama bağımlılığı (get_current_auth)
+│   │       ├── router.py             # /api/v1 ana yönlendiricisi
 │   │       └── endpoints/
-│   │           └── health.py        # GET /api/v1/health, GET /api/v1/health/database
+│   │           ├── health.py         # GET /api/v1/health, GET /api/v1/health/database
+│   │           ├── auth.py           # POST /api/v1/auth/register, /login, /logout, /logout-all
+│   │           └── users.py          # GET/PATCH /api/v1/users/me, POST /api/v1/users/me/password
 │   ├── schemas/
-│   │   ├── __init__.py              # RawListing/RawPosition (geriye dönük uyumlu) + Pydantic v2 şemaları
-│   │   ├── scraping.py              # Tarayıcı ham veri modelleri (RawListing, RawPosition)
-│   │   ├── common.py                # ApiRootResponse, ErrorResponse
-│   │   └── health.py                # HealthResponse, ApiV1HealthResponse, DatabaseHealthResponse
-│   ├── services/
-│   │   └── health_service.py        # Sağlık durumu iş mantığı katmanı
-│   ├── repositories/
-│   │   └── health_repository.py     # Veritabanı SELECT 1 sağlık sorgusu
+│   │   ├── __init__.py               # RawListing/RawPosition (geriye dönük uyumlu) + Pydantic v2 şemaları
+│   │   ├── scraping.py               # Tarayıcı ham veri modelleri (RawListing, RawPosition)
+│   │   ├── common.py                 # ApiRootResponse, ErrorResponse
+│   │   ├── health.py                 # HealthResponse, ApiV1HealthResponse, DatabaseHealthResponse
+│   │   ├── auth.py                   # Register/Login/Logout şemaları (extra="forbid")
+│   │   └── user.py                   # UserPublicResponse, profil ve parola değiştirme şemaları
+│   ├── services/                     # health_service.py, auth_service.py, user_service.py
+│   ├── repositories/                 # health_repository.py, user_repository.py, session_repository.py
 │   ├── web/
 │   │   └── legacy_routes.py         # Mevcut SSR yönetim paneli rotaları (API'den ayrılmış, OpenAPI dışı)
 │   ├── config.py                    # Aşama 1 ortam ayarları + APP_ENV=production fail-closed koruması
@@ -62,7 +67,8 @@ kpss-takip/
 ├── tests/
 │   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri
 │   ├── test_database_stage1.py      # Aşama 1 PostgreSQL, Alembic, aktarım ve yedek/geri yükleme testleri
-│   └── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
+│   ├── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
+│   └── test_user_auth_stage2_2.py   # Aşama 2.2 kullanıcı kayıt, Argon2id, oturum, profil ve maskeleme testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -99,6 +105,7 @@ API_V1_PREFIX=/api/v1
 API_DOCS_ENABLED=true
 CORS_ALLOWED_ORIGINS=
 LOG_JSON=false
+SESSION_TTL_HOURS=168
 
 BACKUP_DIR=backups
 ADMIN_USERNAME=admin
@@ -144,6 +151,13 @@ APP_ENV=production RUN_SCHEDULER=false API_DOCS_ENABLED=false \
 | `GET /health` | Uygulama canlılık kontrolü (`status: "ok"`) | Gizli bilgi içermez |
 | `GET /api/v1/health` | API v1 sürüm sağlık kontrolü | Tüm mobil uç noktalar `/api/v1/` altında sürümlenir |
 | `GET /api/v1/health/database` | PostgreSQL / aktif veritabanı `SELECT 1` kontrolü | Sağlıklıysa `200`, erişilemiyorsa `503`; parola/URL/host asla döndürmez |
+| `POST /api/v1/auth/register` | Yeni kullanıcı kaydı (`201 Created`) | E-posta normalize, Argon2id hash, tekrarlı e-posta `409`, `role="user"` sunucu atamalı |
+| `POST /api/v1/auth/login` | Kullanıcı girişi (`200 OK`) | Argon2id doğrulama, 256-bit sunucu oturum token'ı (DB'de SHA-256 özeti), pasif hesap `403` |
+| `POST /api/v1/auth/logout` | Mevcut oturumu sonlandır (`200 OK`) | `Authorization: Bearer <token>` ile tek oturumu iptal eder |
+| `POST /api/v1/auth/logout-all` | Tüm aktif oturumları sonlandır (`200 OK`) | Kullanıcının tüm cihaz oturumlarını iptal eder |
+| `GET /api/v1/users/me` | Oturum açmış kullanıcı profili (`200 OK`) | `password_hash` hariç güvenli profil alanları |
+| `PATCH /api/v1/users/me` | Güvenli profil güncelleme (`200 OK`) | Yalnızca `full_name`, `kpss_score_type`, `kpss_score`, `preferred_city` |
+| `POST /api/v1/users/me/password` | Parola değiştirme (`200 OK`) | Mevcut parolayı doğrular, Argon2id ile günceller ve diğer oturumları sonlandırır |
 | `GET /docs` | Swagger UI etkileşimli API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
 | `GET /redoc` | ReDoc API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
 | `GET /openapi.json` | OpenAPI 3.1 şeması | Geliştirmede açık; üretimde varsayılan kapalı |

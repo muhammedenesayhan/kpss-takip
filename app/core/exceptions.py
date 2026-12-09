@@ -28,12 +28,14 @@ class AppError(Exception):
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
         code: str = "APPLICATION_ERROR",
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.code = code
         self.details = details
+        self.headers = headers
 
 
 class BadRequestError(AppError):
@@ -46,12 +48,48 @@ class BadRequestError(AppError):
         )
 
 
+class UnauthorizedError(AppError):
+    def __init__(
+        self,
+        message: str = "Kimlik doğrulaması gerekli.",
+        details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="UNAUTHORIZED",
+            details=details,
+            headers=headers or {"WWW-Authenticate": "Bearer"},
+        )
+
+
+class ForbiddenError(AppError):
+    def __init__(self, message: str = "Bu işlem için yetkiniz bulunmamaktadır.", details: dict[str, Any] | None = None) -> None:
+        super().__init__(
+            message,
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN",
+            details=details,
+        )
+
+
 class NotFoundError(AppError):
     def __init__(self, message: str = "İstenen kaynak bulunamadı.", details: dict[str, Any] | None = None) -> None:
         super().__init__(
             message,
             status_code=status.HTTP_404_NOT_FOUND,
             code="NOT_FOUND",
+            details=details,
+        )
+
+
+class ConflictError(AppError):
+    def __init__(self, message: str = "Kaynak çakışması oluştu.", details: dict[str, Any] | None = None) -> None:
+        super().__init__(
+            message,
+            status_code=status.HTTP_409_CONFLICT,
+            code="CONFLICT",
             details=details,
         )
 
@@ -91,6 +129,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         logger.warning("Uygulama hatası [%s] (%d): %s", exc.code, exc.status_code, exc.message)
         return JSONResponse(
             status_code=exc.status_code,
+            headers=exc.headers,
             content=_error_payload(
                 code=exc.code,
                 message=exc.message,

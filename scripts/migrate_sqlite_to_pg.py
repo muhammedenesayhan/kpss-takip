@@ -588,8 +588,10 @@ def verify_migration(
                 if pg_texts.get(pk) != vals:
                     utf8_mismatches += 1
 
+        tables_match = set(sqlite_tables).issubset(set(pg_tables))
+
         all_ok = (
-            sqlite_tables == pg_tables
+            tables_match
             and all(v["match"] for v in row_counts.values())
             and all(v["match"] for v in pk_integrity.values())
             and all(
@@ -605,7 +607,7 @@ def verify_migration(
 
         return {
             "all_ok": all_ok,
-            "tables_match": sqlite_tables == pg_tables,
+            "tables_match": tables_match,
             "sqlite_tables": sqlite_tables,
             "postgres_tables": pg_tables,
             "row_counts": row_counts,

@@ -1,0 +1,104 @@
+"""Kimlik doğrulama (kayıt, giriş, çıkış) Pydantic v2 şemaları."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.core.security import normalize_email, validate_password_strength
+from app.schemas.user import (
+    KpssScoreType,
+    UserPublicResponse,
+    _normalize_optional_city,
+    _normalize_optional_kpss_type,
+)
+
+
+class RegisterRequest(BaseModel):
+    """POST /api/v1/auth/register kullanıcı kayıt şeması.
+
+    Mass-assignment koruması: role, is_active, is_verified gibi fazladan alanlar
+    extra="forbid" ile reddedilir; rol sunucu tarafından daima 'user' atanır.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(..., max_length=255)
+    password: str = Field(..., min_length=8, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=150)
+    kpss_score_type: KpssScoreType | None = Field(default=None)
+    kpss_score: float | None = Field(default=None, ge=0.0, le=100.0)
+    preferred_city: str | None = Field(default=None, max_length=80)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return normalize_email(v)
+        return v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _clean_full_name(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def _check_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+    @field_validator("kpss_score_type", mode="before")
+    @classmethod
+    def _clean_kpss_type(cls, v: object) -> object:
+        if isinstance(v, str):
+            return _normalize_optional_kpss_type(v)
+        return v
+
+    @field_validator("preferred_city", mode="before")
+    @classmethod
+    def _clean_city(cls, v: object) -> object:
+        if isinstance(v, str):
+            return _normalize_optional_city(v)
+        return v
+
+
+class RegisterResponse(BaseModel):
+    """POST /api/v1/auth/register yanıtı (201 Created)."""
+
+    message: str = "Kullanıcı kaydı başarıyla oluşturuldu."
+    user: UserPublicResponse
+
+
+class LoginRequest(BaseModel):
+    """POST /api/v1/auth/login giriş şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(..., max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return normalize_email(v)
+        return v
+
+
+class LoginResponse(BaseModel):
+    """POST /api/v1/auth/login yanıtı (sunucu oturum token'ı; JWT değildir)."""
+
+    access_token: str = Field(..., description="Kriptografik güvenli sunucu oturum anahtarı")
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+    user: UserPublicResponse
+
+
+class LogoutResponse(BaseModel):
+    """POST /api/v1/auth/logout ve /logout-all yanıtı."""
+
+    message: str
+    revoked_sessions: int = Field(..., ge=0)

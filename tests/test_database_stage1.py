@@ -354,10 +354,10 @@ def test_alembic_upgrade_downgrade_reupgrade_sqlite(tmp_path: Path):
         assert "alembic_version" in tables
         with eng.connect() as conn:
             rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-            assert rev == "0001_initial_baseline"
+            assert rev == "0002_add_users_and_sessions"
 
-        # Downgrade
-        command.downgrade(cfg, "-1")
+        # Downgrade tamamen base'e
+        command.downgrade(cfg, "base")
         tables_after_down = set(inspect(eng).get_table_names())
         for t in CORE_TABLES:
             assert t not in tables_after_down
@@ -390,8 +390,8 @@ def test_alembic_upgrade_downgrade_reupgrade_postgres():
             for fk in fks
         )
 
-        # Downgrade
-        command.downgrade(cfg, "-1")
+        # Downgrade tamamen base'e
+        command.downgrade(cfg, "base")
         tables_down = set(inspect(eng).get_table_names())
         for t in CORE_TABLES:
             assert t not in tables_down
@@ -611,7 +611,7 @@ def test_postgres_backup_and_restore_to_separate_db(tmp_path: Path):
     )
     assert res["ok"] is True
     assert res["expected_counts_match"] is True
-    assert res["alembic_revision"] == "0001_initial_baseline"
+    assert res["alembic_revision"] == "0002_add_users_and_sessions"
     assert res["fk_orphans"] == 0
     assert res["checksum"]["match"] is True
 

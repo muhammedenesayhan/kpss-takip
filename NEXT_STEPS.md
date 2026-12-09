@@ -20,31 +20,44 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 
 ---
 
-## Aşama 2.1 — FastAPI Backend Temel Mimarisi *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-2-fastapi-core`
-- [x] Modüler klasör yapısı: `app/core/` (`config.py`, `database.py`, `logging.py`, `exceptions.py`), `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`.
-- [x] API sürümleme temeli (`/api/v1/`) ve `X-Request-ID` / `X-API-Version` başlıkları.
-- [x] Çekirdek uç noktalar: `GET /`, `GET /health`, `GET /api/v1/health`, `GET /api/v1/health/database` (parola/URL sızdırmaz, `200`/`503`).
-- [x] Swagger (`/docs`, `/redoc`, `/openapi.json`) geliştirmede açık, üretimde varsayılan kapalı (`API_DOCS_ENABLED` ile yapılandırılabilir).
-- [x] Mevcut tarama, P94 sınıflandırma, zamanlayıcı, web paneli ve `cli.py` geriye dönük uyumluluğu korundu (`27/27 pytest PASSED`).
+## Aşama 2 — FastAPI Backend, Güvenlik ve Mobil API Katmanı (2.1–2.5 Alt Aşamaları)
+
+### Aşama 2.1 — FastAPI Backend Temel Mimarisi *(TAMAMLANDI)*
+**Branch:** `feature/stage-2-fastapi-core` (`3662829`, CI `#48324324741` yeşil)
+- [x] `app/core/` (`config.py`, `database.py`, `logging.py`, `exceptions.py`), `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`.
+- [x] `/api/v1/` sürümleme, `GET /`, `GET /health`, `GET /api/v1/health`, `GET /api/v1/health/database` (`200`/`503`, sıfır gizli bilgi) ve ortam duyarlı Swagger (`/docs`, `/redoc`, `/openapi.json`).
+
+### Aşama 2.2 — Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-2-user-auth`
+- [x] `users` & `user_sessions` modelleri ve `0002_add_users_and_sessions` Alembic migrasyonu (SQLite + PostgreSQL 16 `alembic check` 0 fark, `downgrade -1` mevcut 5 tabloyu korur).
+- [x] `app/core/security.py`: OWASP Argon2id hashleme, sabit zamanlı doğrulama, otomatik rehash, dummy timing koruması, güçlü parola politikası ve SHA-256 özetli 256-bit oturum token'ları.
+- [x] `/api/v1/auth/register`, `/login`, `/logout`, `/logout-all` ve `/api/v1/users/me` (`GET`/`PATCH`), `/api/v1/users/me/password` (mass-assignment korumalı).
+- [x] `401/403/409` hata sınıfları, genişletilmiş log maskeleme ve `34/34 pytest PASSED`.
+
+### Aşama 2.3 — JWT Access/Refresh Token Rotation ve RBAC Yönetim Yetkilendirmesi *(SIRADAKİ)*
+**Planlanan Branch:** `feature/stage-2-jwt-rbac`
+- Kısa ömürlü JWT access token + döndürülebilir (rotation) ve iptal edilebilir refresh token altyapısı (`refresh_tokens` / `user_sessions` entegrasyonu).
+- Rol tabanlı erişim kontrolü (RBAC: `user` vs. `admin`), yönetici uç noktaları ve güvenli token yenileme/iptal testleri.
+
+### Aşama 2.4 — İleri Güvenlik Sertleştirmesi, Rate Limiting ve Audit Logging
+**Planlanan Branch:** `feature/stage-2-security-hardening`
+- Üretimde boş/zayıf `ADMIN_PASSWORD` ile başlama engeli.
+- Rate limiting ve brute-force giriş koruması / hesap kilitleme politikası.
+- IDOR/BOLA çoklu kaynak sahiplik kontrolleri, gelişmiş CORS/güvenlik başlıkları ve hassas işlem audit logging.
+
+### Aşama 2.5 — İlan API'si (`/api/v1/listings`), Dağıtık Kilit, Eski Bildirim İzolasyonu ve P94 Kalkanı
+**Planlanan Branch:** `feature/stage-2-listings-api-and-locks`
+- `pipeline.py` için PostgreSQL dağıtık kilidi (`pg_try_advisory_lock`) ve eski Telegram/SMTP kodlarının tam izolasyonu.
+- Yeni Alembic migrasyonu: `listings` yapısal filtreleme alanları + veri kayıpsız backfill, kullanıcı tercih/favori/cihaz/bildirim tabloları (`push_deliveries` UNIQUE).
+- `/api/v1/listings` (81 il, kurum, KPSS türü, taban puan, arama, sayfalama, `updated_since`), `/api/v1/listings/{id}`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `DELETE /api/v1/devices/me` (KVKK) ve P94 geriye dönük uyumluluk regresyon kalkanı.
 
 ---
 
-## Sonraki Planlanan Aşamalar *(Kullanıcı Onayı Bekliyor)*
-
-### Aşama 2.2 — Güvenlik Sertleştirmesi, Kimlik Doğrulama, Dağıtık Kilit ve Şema Genişletme
-- Üretimde zorunlu `ADMIN_PASSWORD` koruması, JWT access/refresh token rotation + iptal, rate limiting, IDOR koruması ve audit logging.
-- `pipeline.py` için PostgreSQL dağıtık kilidi (`pg_try_advisory_lock`) ve eski Telegram/SMTP kodlarının tam izolasyonu.
-- Yeni Alembic migrasyonu (`0002_...`): `listings` yapısal filtreleme sütunları + backfill, çok kullanıcılı tablolar (`users`/`devices`, `preferences`, `bookmarks`, `push_deliveries` UNIQUE) ve P94 regresyon kalkanı.
-
-### Aşama 2.3 — İlan Listeleme, Filtreleme ve Kullanıcı Tercih REST API'si (`/api/v1/*`)
-- `/api/v1/listings` (81 il, kurum, KPSS türü, taban puan, arama, sayfalama, `updated_since` delta sync), `/api/v1/listings/{id}`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `/api/v1/preferences`, `/api/v1/devices/me` (`DELETE` KVKK veri silme).
-
-### Aşama 3 — Firebase Cloud Messaging (FCM) Push Bildirim Motoru
+## Aşama 3 — Firebase Cloud Messaging (FCM) Push Bildirim Motoru
 - `firebase-admin` SDK, `push_deliveries` claim-before-send, geçersiz token temizliği ve çoklu worker çift bildirim engelleme testleri.
 
-### Aşama 4 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room)
+## Aşama 4 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room)
 - Offline-first Room önbelleği, `/api/v1` Retrofit entegrasyonu, ilan listesi/detay/favori/ayarlar ekranları ve Google Play bağımsız bilgilendirme feragatnamesi.
 
-### Aşama 5 — Android FCM Push, Deep Link, Bulut Dağıtımı ve Yayın Hazırlığı
-- Canlı HTTPS bulut backend + yönetilen PostgreSQL + günlük yedek + Android FCM + Play Store politika doğrulaması (`v2.0.0`).
+## Aşama 5 — Android FCM Push, Deep Link, Bulut Dağıtımı ve Yayın Hazırlığı
+- Canlı HTTPS bulut backend + yönetilen PostgreSQL + günlük yedek + Android FCM + Play Store güncel politika doğrulaması (`v2.0.0`).

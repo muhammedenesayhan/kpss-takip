@@ -35,6 +35,17 @@ def _parse_csv(raw: str | None) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _parse_int(raw: str | None, default: int, *, minimum: int = 1, maximum: int | None = None) -> int:
+    if raw is None or raw.strip() == "":
+        return default
+    val = int(raw.strip())
+    if val < minimum:
+        raise ValueError(f"Değer en az {minimum} olmalıdır (verilen: {val})")
+    if maximum is not None and val > maximum:
+        raise ValueError(f"Değer en fazla {maximum} olabilir (verilen: {val})")
+    return val
+
+
 @dataclass(frozen=True)
 class ApiSettings:
     """FastAPI REST katmanı yapılandırması."""
@@ -48,6 +59,7 @@ class ApiSettings:
     cors_origins: list[str] = field(default_factory=list)
     log_level: str = "INFO"
     log_json: bool = False
+    session_ttl_hours: int = 168
 
     @property
     def is_production(self) -> bool:
@@ -97,6 +109,7 @@ def get_api_settings() -> ApiSettings:
         cors_origins=_parse_csv(os.getenv("CORS_ALLOWED_ORIGINS")),
         log_level=base.log_level,
         log_json=_parse_bool(os.getenv("LOG_JSON"), default=False),
+        session_ttl_hours=_parse_int(os.getenv("SESSION_TTL_HOURS"), default=168, minimum=1, maximum=2160),
     )
 
 

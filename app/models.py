@@ -2,12 +2,18 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+import uuid
+from datetime import date, datetime, timezone
+from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 # Uygunluk durumları
 ELIGIBLE = "eligible"        # Lise mezunu başvurabilir, özel şart yok/standart
@@ -155,3 +161,75 @@ class EmailLog(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     counts_json: Mapped[str] = mapped_column(Text, default="{}")
     report_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+
+
+# ---------------------------------------------------------------------------
+# Aşama 2.2 — Kullanıcılar ve Sunucu Oturumları (Mevcut 5 tabloya dokunulmaz)
+# ---------------------------------------------------------------------------
+
+ROLE_USER = "user"
+ROLE_ADMIN = "admin"
+ALLOWED_KPSS_SCORE_TYPES = ("P94", "P93", "P3", "NONE")
+
+
+class User(Base):
+    """Kamu Fırsat uygulama kullanıcısı."""
+
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    role: Mapped[str] = mapped_column(String(30), index=True, nullable=False, default=ROLE_USER)
+
+    kpss_score_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    kpss_score: Mapped[Decimal | None] = mapped_column(Numeric(precision=5, scale=2), nullable=True)
+    preferred_city: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    sessions: Mapped[list[UserSession]] = relationship(
+        "UserSession",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class UserSession(Base):
+    """Kriptografik rastgele oturum token'ı (yalnızca SHA-256 özeti saklanır)."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_user_sessions_user_id_users"),
+        index=True,
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+
+    is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    __table_args__ = (Index("ix_user_sessions_user_active", "user_id", "is_revoked"),)
+
+    user: Mapped[User] = relationship("User", back_populates="sessions")

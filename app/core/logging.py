@@ -14,16 +14,20 @@ from datetime import datetime, timezone
 
 request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 
-# Hassas kalıp maskeleme kuralları (parola/token sızıntısını önler)
+# Hassas kalıp maskeleme kuralları (parola/token/hash sızıntısını önler)
 _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # postgresql+psycopg://user:password@host veya postgres://user:password@host
     (re.compile(r"(postgres(?:ql)?(?:\+\w+)?://[^:\s/@]+:)([^@\s]+)(@)", re.IGNORECASE), r"\1***\3"),
+    # Argon2id / Argon2i / Argon2d parola hash'leri
+    (re.compile(r"\$argon2(?:id|i|d)\$[^\s'\",;]+", re.IGNORECASE), "***REDACTED_ARGON2_HASH***"),
+    # Kamu Fırsat sunucu oturum token'ları
+    (re.compile(r"\bkf_sess_[A-Za-z0-9_\-]{16,}\b"), "***REDACTED_SESSION_TOKEN***"),
     # Bearer <token>
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-+/=]+", re.IGNORECASE), r"\1***"),
     # Telegram bot token biçimi (1234567890:AA...)
     (re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{20,}\b"), "***REDACTED_TOKEN***"),
-    # password=..., secret=..., api_key=...
-    (re.compile(r"((?:password|passwd|secret|api[_-]?key|token)\s*[=:]\s*)([^\s,;'\"]+)", re.IGNORECASE), r"\1***"),
+    # password=..., secret=..., api_key=..., token=...
+    (re.compile(r"((?:password|passwd|password_hash|secret|api[_-]?key|token|access_token)\s*[=:]\s*)([^\s,;'\"]+)", re.IGNORECASE), r"\1***"),
 )
 
 
