@@ -4,6 +4,35 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 2.1: FastAPI Backend Temel Mimarisi (`feature/stage-2-fastapi-core`)
+
+### Eklenenler
+- **Çekirdek Altyapı (`app/core/`):**
+  - `app/core/config.py`: Aşama 1 `app/config.py` üzerine `ApiSettings` (`APP_NAME`, `APP_VERSION`, `API_V1_PREFIX`, üretimde varsayılan kapalı `API_DOCS_ENABLED`, `CORS_ALLOWED_ORIGINS`, `LOG_JSON`).
+  - `app/core/database.py`: FastAPI `Depends(get_db)` session ve `Depends(get_db_engine)` köprüsü.
+  - `app/core/logging.py`: Merkezi loglama, `X-Request-ID` korelasyonu ve parola/DSN/Bearer/bot-token otomatik maskeleme filtresi (`SecretMaskingFilter`).
+  - `app/core/exceptions.py`: `AppError` hiyerarşisi (`BadRequestError`, `NotFoundError`, `DatabaseUnavailableError`) ve güvenli global JSON hata yakalayıcıları.
+- **Sürümlendirilmiş REST API (`/api/v1/`) ve Katmanlı Mimari:**
+  - `app/api/v1/router.py` ve `app/api/v1/endpoints/health.py` (`GET /api/v1/health`, `GET /api/v1/health/database`).
+  - `app/schemas/` paketi (`common.py`, `health.py`, geriye dönük uyumlu `scraping.py` & `__init__.py`).
+  - `app/repositories/health_repository.py` ve `app/services/health_service.py`.
+- **Uygulama Uç Noktaları ve Swagger Yapılandırması (`app/main.py`):**
+  - `create_app()` fabrikası, `GET /` (API kök JSON + tarayıcı HTML geriye dönük uyumluluğu), `GET /health`, `/docs`, `/redoc`, `/openapi.json` (üretimde `API_DOCS_ENABLED` ile yapılandırılabilir).
+- **Testler (`tests/test_fastapi_core_stage2.py`):**
+  - 7 yeni test (başlatma, sağlık uçları, izole PostgreSQL sağlık testi, hatalı DB `503` + sıfır sızıntı, API sürümleme, geliştirme/üretim Swagger ayarları, merkezi hata yönetimi ve log maskeleme) — toplam **27/27 test** yeşil.
+
+### Değiştirilenler
+- **`app/schemas.py` &rarr; `app/schemas/scraping.py` + `app/schemas/__init__.py`:** Mevcut tüm `RawListing` / `RawPosition` importları kırılmadan paket yapısına geçirildi.
+- **`app/web/legacy_routes.py`:** Mevcut Jinja2 SSR yönetim paneli ve `/healthz` rotaları REST API'den ayrılıp OpenAPI şeması dışına (`include_in_schema=False`) alındı.
+- **`requirements.txt`, `.env.example`, `README.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`:** Pydantic v2 ve FastAPI çalıştırma/Swagger güvenlik talimatları eklendi.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 1 durumuna dönmek için: `git checkout feature/stage-1-database-infrastructure`
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`
+- Tek commit geri alma: `git revert <commit_hash>`
+
+---
+
 ## [Unreleased] — Aşama 1: PostgreSQL, Alembic ve Yedekleme Altyapısı (`feature/stage-1-database-infrastructure`)
 
 ### Eklenenler
@@ -20,9 +49,7 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
   - `pg_dump --format=custom` + `.sha256` üretimi + 14–30 gün saklama temizliği.
   - `pg_restore` ayrı test veritabanı geri yükleme doğrulaması ve dolu veritabanı üzerine yazma koruması.
 - **İzole CI Test İş Akışı (`.github/workflows/ci.yml`):**
-  - `postgres:16` servis konteyneri, `postgresql-client`, gizli dosya kontrolü, Alembic döngüsü ve tam `pytest -v` testi.
-- **Kapsamlı Test Paketi (`tests/test_database_stage1.py`):**
-  - 12 yeni Aşama 1 testi (mevcut 8 testle toplam 20/20 test geçer).
+  - `ubuntu-24.04`, `postgres:16` servis konteyneri, `postgresql-client-16`, gizli dosya kontrolü, Alembic döngüsü ve tam `pytest -v` testi.
 - **Dokümantasyon:**
   - `docs/DATABASE_SETUP.md`, `docs/DATABASE_MIGRATION.md`, `docs/DATABASE_BACKUP_RESTORE.md`, `docs/GITHUB_WORKFLOW.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `ARCHITECTURE.md`, `CHANGELOG.md`.
 
@@ -30,18 +57,6 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 - **`.github/workflows/daily_scan.yml`:** `data/kpss.db` için `actions/cache@v4` kullanımı tamamen kaldırıldı; `APP_ENV=production`, `secrets.DATABASE_URL` ön kontrolü ve `alembic upgrade head` zorunlu kılındı; eski Telegram/SMTP secret bağlamaları kaldırıldı.
 - **`.gitignore`:** `.env.*`, `backups/`, `*.dump`, `*.sql*`, Firebase servis hesapları, Android imzalama anahtarları ve `local.properties` kuralları eklendi.
 - **`Dockerfile`, `docker-compose.yml`, `render.yaml`, `.env.example`:** PostgreSQL 16 + Alembic üretim düzenine uyarlandı.
-
-### Geri Alma (Rollback) Adımları
-1. **Kod geri alma (kararlı `v1.0.0` sürümüne dönüş):**
-   ```powershell
-   git checkout v1.0.0
-   ```
-   *(veya dal üzerinde tek commit geri almak için `git revert <commit_hash>`)*
-2. **Veritabanı şeması geri alma:**
-   ```powershell
-   alembic downgrade -1
-   ```
-3. **Veri kurtarma:** Kaynak `data/kpss.db` aktarım boyunca hiç değiştirilmemiştir; PostgreSQL için alınan `.dump` yedeği `scripts/restore_pg.py` ile ayrı bir veritabanına geri yüklenebilir.
 
 ---
 

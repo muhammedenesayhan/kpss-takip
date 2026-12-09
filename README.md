@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Proje, mevcut çalışan `v1.0.0` Python tabanını koruyarak üretim sınıfı **PostgreSQL + Alembic + Yedekleme** altyapısına (Aşama 1) yükseltilmiştir. İlerleyen aşamalarda `/api/v1` mobil API, Firebase Cloud Messaging (FCM) ve Kotlin + Jetpack Compose Android uygulaması eklenecektir.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2.1** (sürümlendirilmiş `/api/v1` FastAPI backend temel mimarisi) tamamlanmıştır. İlerleyen aşamalarda kimlik doğrulama, ilan filtreleme API'si, FCM ve Android uygulaması eklenecektir.
 
 ---
 
@@ -16,16 +16,35 @@ kpss-takip/
 │   └── versions/
 │       └── 0001_initial_baseline.py # 5 çekirdek tablo + indeksler + self-FK baseline
 ├── app/
-│   ├── config.py                    # Ortam ayarları + APP_ENV=production fail-closed koruması
-│   ├── db.py                        # SQLAlchemy 2.0 (PostgreSQL havuz + SQLite dev/test)
+│   ├── main.py                      # FastAPI uygulama fabrikası (create_app), /, /health ve /api/v1 montajı
+│   ├── core/
+│   │   ├── config.py                # Merkezi API yapılandırması (API_V1_PREFIX, API_DOCS_ENABLED, CORS)
+│   │   ├── database.py              # FastAPI Depends(get_db / get_db_engine) köprüsü (app.db üzerine)
+│   │   ├── exceptions.py            # Merkezi hata sınıfları ve güvenli JSON hata yakalayıcıları
+│   │   └── logging.py               # Merkezi loglama, request_id korelasyonu ve gizli bilgi maskeleme
+│   ├── api/
+│   │   └── v1/
+│   │       ├── router.py            # /api/v1 ana yönlendiricisi
+│   │       └── endpoints/
+│   │           └── health.py        # GET /api/v1/health, GET /api/v1/health/database
+│   ├── schemas/
+│   │   ├── __init__.py              # RawListing/RawPosition (geriye dönük uyumlu) + Pydantic v2 şemaları
+│   │   ├── scraping.py              # Tarayıcı ham veri modelleri (RawListing, RawPosition)
+│   │   ├── common.py                # ApiRootResponse, ErrorResponse
+│   │   └── health.py                # HealthResponse, ApiV1HealthResponse, DatabaseHealthResponse
+│   ├── services/
+│   │   └── health_service.py        # Sağlık durumu iş mantığı katmanı
+│   ├── repositories/
+│   │   └── health_repository.py     # Veritabanı SELECT 1 sağlık sorgusu
+│   ├── web/
+│   │   └── legacy_routes.py         # Mevcut SSR yönetim paneli rotaları (API'den ayrılmış, OpenAPI dışı)
+│   ├── config.py                    # Aşama 1 ortam ayarları + APP_ENV=production fail-closed koruması
+│   ├── db.py                        # Aşama 1 SQLAlchemy 2.0 (PostgreSQL havuz + SQLite dev/test)
 │   ├── models.py                    # Listing, ProcessedDocument, ScanRun, SourceStatus, EmailLog
-│   ├── schemas.py                   # Standart RawListing / RawPosition modelleri
-│   ├── utils.py                     # Türkçe normalizasyon, 81 il, tarih, PDF, robots.txt HTTP istemcisi
 │   ├── classifier.py                # KPSS P94 / Lise / KPSS'siz filtreleme ve P3/P93 dışlama
 │   ├── dedup.py                     # Kaynak içi ve kaynaklar arası mükerrer ilan tekilleştirme
 │   ├── pipeline.py                  # Tarama, doğrulama, iptal algılama orkestratörü
 │   ├── scheduler.py                 # APScheduler (09.00 Europe/Istanbul)
-│   ├── main.py                      # FastAPI web yönetim paneli + /healthz
 │   ├── scrapers/                    # Kariyer Kapısı, İŞKUR, Resmî Gazete, ÖSYM, 55 kurum, keşif
 │   └── templates/                   # Web yönetim paneli HTML şablonları
 ├── scripts/
@@ -41,12 +60,13 @@ kpss-takip/
 │   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile otomatik test iş akışı
 │   └── daily_scan.yml               # Günlük 09.00 TR taraması (PostgreSQL zorunlu, SQLite cache yok)
 ├── tests/
-│   ├── test_system.py               # Sınıflandırma, tekilleştirme ve web paneli regresyon testleri
-│   └── test_database_stage1.py      # PostgreSQL, Alembic, aktarım, FK, UTF-8 ve yedek/geri yükleme testleri
+│   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri
+│   ├── test_database_stage1.py      # Aşama 1 PostgreSQL, Alembic, aktarım ve yedek/geri yükleme testleri
+│   └── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
-└── cli.py                           # Komut satırı yönetim aracı
+└── cli.py                           # Komut satırı yönetim aracı (geriye dönük uyumlu)
 ```
 
 ---
@@ -71,6 +91,15 @@ DB_POOL_SIZE=5
 DB_MAX_OVERFLOW=10
 DB_POOL_TIMEOUT=30
 DB_POOL_RECYCLE=1800
+
+# FastAPI REST API ayarları
+APP_NAME=Kamu Fırsat API (KPSS Ortaöğretim)
+APP_VERSION=2.0.0-alpha.1
+API_V1_PREFIX=/api/v1
+API_DOCS_ENABLED=true
+CORS_ALLOWED_ORIGINS=
+LOG_JSON=false
+
 BACKUP_DIR=backups
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=guclu-bir-sifre
@@ -82,11 +111,53 @@ CATCH_UP_MISSED_RUN=false
 > - `DATABASE_URL` eksikse veya `sqlite://...` gösteriyorsa uygulama **başlamadan `DatabaseConfigurationError` ile durur**; SQLite'a sessizce geri dönüş yapılmaz.
 > - Üretimde `Base.metadata.create_all()` kapalıdır; tüm şema güncellemeleri yalnızca **Alembic** ile yapılır.
 
-Ayrıntılı PostgreSQL kurulumu (Docker Compose, Windows yerel kurulum ve bulut PostgreSQL) için: [docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md)
+---
+
+## 3. FastAPI Sunucusunu Çalıştırma ve Uç Noktalar
+
+### 3.1 Geliştirme Sunucusu (Uvicorn)
+
+```powershell
+# Otomatik yenilemeli geliştirme modu
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# veya mevcut CLI ile (geriye dönük uyumlu)
+python cli.py --serve --host 127.0.0.1 --port 8000
+```
+
+### 3.2 Üretim Sunucusu (Örnek)
+
+```bash
+# Önce Alembic migrasyonlarını uygula
+alembic upgrade head
+
+# Ardından API sunucusunu (zamanlayıcı ayrı worker'da olacak şekilde) başlat
+APP_ENV=production RUN_SCHEDULER=false API_DOCS_ENABLED=false \
+  uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+```
+
+### 3.3 Mevcut Çekirdek API Uç Noktaları
+
+| Yöntem & Yol | Açıklama | Not |
+| :--- | :--- | :--- |
+| `GET /` | API'nin çalıştığını gösteren kök JSON yanıtı | Tarayıcı (`Accept: text/html`) isteklerinde mevcut yönetim panelini açar; panel `/dashboard` adresinde de erişilebilirdir |
+| `GET /health` | Uygulama canlılık kontrolü (`status: "ok"`) | Gizli bilgi içermez |
+| `GET /api/v1/health` | API v1 sürüm sağlık kontrolü | Tüm mobil uç noktalar `/api/v1/` altında sürümlenir |
+| `GET /api/v1/health/database` | PostgreSQL / aktif veritabanı `SELECT 1` kontrolü | Sağlıklıysa `200`, erişilemiyorsa `503`; parola/URL/host asla döndürmez |
+| `GET /docs` | Swagger UI etkileşimli API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
+| `GET /redoc` | ReDoc API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
+| `GET /openapi.json` | OpenAPI 3.1 şeması | Geliştirmede açık; üretimde varsayılan kapalı |
+| `GET /healthz` | Geriye dönük uyumlu Docker/Render sağlık ucu | OpenAPI şemasının dışında tutulur |
+
+### 3.4 Üretim Ortamında Swagger Güvenlik Ayarları
+
+- `APP_ENV=production` ayarlandığında `/docs`, `/redoc` ve `/openapi.json` **varsayılan olarak devre dışıdır** (`404` döner) ve API saldırı yüzeyini daraltır.
+- Üretimde dokümantasyonu geçici olarak açmanız gerekirse ortam değişkeni olarak `API_DOCS_ENABLED=true` tanımlayabilirsiniz; bu durumda `/docs`, `/redoc` ve `/openapi.json` yollarını ters vekil (Nginx/Caddy/Cloudflare Access) üzerinden **VPN / IP kısıtlaması veya ek kimlik doğrulaması** arkasına almanız zorunludur.
+- Tarayıcı erişimi gerekiyorsa `CORS_ALLOWED_ORIGINS` yalnızca güvenilir alan adlarıyla (ör. `https://panel.alanadiniz.com`) sınırlandırılmalıdır; wildcard (`*`) + credential kombinasyonu kullanılmaz.
 
 ---
 
-## 3. Alembic Veritabanı Migrasyon Komutları
+## 4. Alembic Veritabanı Migrasyon Komutları
 
 Alembic, hedef veritabanı adresini `DATABASE_URL` ortam değişkeninden okur (`alembic.ini` içine parola yazılmaz):
 
@@ -107,72 +178,47 @@ alembic current
 alembic history
 ```
 
-Ek olarak model ve veritabanı arasında şema farkı olmadığını doğrulamak için `alembic check` kullanılabilir.
+Ayrıntılar için: [docs/DATABASE_SETUP.md](docs/DATABASE_SETUP.md)
 
 ---
 
-## 4. SQLite → PostgreSQL Veri Aktarımı
-
-Mevcut `data/kpss.db` verilerini kaynak dosyaya dokunmadan PostgreSQL'e aktarmak ve ön/son bütünlüğü doğrulamak için:
+## 5. SQLite → PostgreSQL Veri Aktarımı ve Yedekleme
 
 ```powershell
-# 1) Hedef PostgreSQL şemasını oluştur
-alembic upgrade head
-
-# 2) İdempotent veri aktarımını ve doğrulamayı çalıştır (önce backups/ altına SHA-256 yedek alır)
+# SQLite -> PostgreSQL idempotent aktarım ve doğrulama
 python scripts/migrate_sqlite_to_pg.py --sqlite data/kpss.db --pg-url $env:DATABASE_URL --backup-dir backups
 
-# 3) Yalnızca salt okunur doğrulama karşılaştırması yap
-python scripts/migrate_sqlite_to_pg.py --sqlite data/kpss.db --pg-url $env:DATABASE_URL --verify-only
-```
-
-Ayrıntılı tablo karşılaştırması ve geri dönüş adımları için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md)
-
----
-
-## 5. PostgreSQL Yedekleme ve Geri Yükleme
-
-```powershell
 # Günlük özel biçimli (.dump) + SHA-256 yedek alma (14-30 gün saklama önerilir)
 python scripts/backup_pg.py --pg-url $env:DATABASE_URL --backup-dir backups --retention-days 14
 
-# Yedekten ayrı bir test veritabanına geri yükleme ve bütünlük doğrulaması
+# Ayrı test veritabanına geri yükleme ve doğrulama
 python scripts/restore_pg.py backups/<yedek_dosyasi>.dump --target-pg-url "postgresql+psycopg://kullanici:parola@127.0.0.1:5432/kpss_restore_test"
 ```
 
-> **Güvenlik:** Yedek dosyaları (`backups/`, `*.dump`, `*.sql`) `.gitignore` ile engellenmiştir ve asla GitHub'a gönderilmez. Şifreli saklama (`age` / `gpg`) ve zamanlanmış günlük yedek kurulumu için: [docs/DATABASE_BACKUP_RESTORE.md](docs/DATABASE_BACKUP_RESTORE.md)
+Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [docs/DATABASE_BACKUP_RESTORE.md](docs/DATABASE_BACKUP_RESTORE.md)
 
 ---
 
 ## 6. Test Komutları
 
+> **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
+
 ```powershell
-# Tüm testler (SQLite + PostgreSQL + Alembic + Migrasyon + İdempotency + FK + UTF-8 + Yedek/Geri Yükleme + Eski Sistem Testleri)
+# Tüm testler (Aşama 1 Veritabanı + Aşama 2.1 FastAPI + Mevcut Regresyon Testleri)
+$env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Yalnızca çekirdek sınıflandırma/tekilleştirme/panel regresyon testleri
-python -m pytest tests/test_system.py -v
+# Sadece Aşama 2.1 FastAPI temel mimari testleri
+python -m pytest tests/test_fastapi_core_stage2.py -v
 ```
 
 ---
 
-## 7. Git Branch Düzeni ve Güvenlik Kuralları
+## 7. Git Branch Düzeni ve İlgili Belgeler
 
-- **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan `main` üzerinde geliştirme yapılmaz.
-- **`develop`**: Özelliklerin entegrasyon dalı.
-- **`feature/*`**: Her aşama ayrı özellik dalında geliştirilir (ör. `feature/stage-1-database-infrastructure`).
-- `.env`, API anahtarları, Firebase servis hesapları, Android imzalama anahtarları ve veritabanı yedekleri asla GitHub'a gönderilmez.
-- GitHub Actions `daily_scan.yml` içinde SQLite cache kaldırılmıştır; üretim taraması yalnızca `secrets.DATABASE_URL` ile tanımlı PostgreSQL bağlantısıyla çalışır.
-
-Detaylı Git/CI kuralları için: [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
-
----
-
-## 8. İlgili Proje Belgeleri
-
-- [PROJECT_STATUS.md](PROJECT_STATUS.md) — Güncel proje durumu, doğrulanmış kayıt sayıları ve güvenlik risk takibi
-- [NEXT_STEPS.md](NEXT_STEPS.md) — Aşamalı geliştirme yol haritası
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Hedef Kamu Fırsat Android + FastAPI + PostgreSQL + FCM mimarisi
-- [CHANGELOG.md](CHANGELOG.md) — Sürüm geçmişi ve geri alma (rollback) kayıtları
+- **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
+- **`develop`**: Entegrasyon dalı.
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-database-infrastructure`, `feature/stage-2-fastapi-core`).
+- Belgeler: [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
