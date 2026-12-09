@@ -107,3 +107,18 @@ class PasswordChangeResponse(BaseModel):
 
     message: str
     revoked_other_sessions: int = Field(..., ge=0)
+
+
+class AccountDeleteRequest(BaseModel):
+    """DELETE /api/v1/users/me KVKK kalıcı hesap silme doğrulama şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+
+
+class AccountDeleteResponse(BaseModel):
+    """DELETE /api/v1/users/me kalıcı hesap silme başarı yanıtı."""
+
+    deleted: bool = True
+    message: str

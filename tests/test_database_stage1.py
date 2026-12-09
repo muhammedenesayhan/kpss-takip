@@ -354,7 +354,7 @@ def test_alembic_upgrade_downgrade_reupgrade_sqlite(tmp_path: Path):
         assert "alembic_version" in tables
         with eng.connect() as conn:
             rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-            assert rev == "0005_listings_structured_and_bookmarks"
+            assert rev == "0006_devices_and_push_deliveries"
 
         # Downgrade tamamen base'e
         command.downgrade(cfg, "base")
@@ -611,7 +611,7 @@ def test_postgres_backup_and_restore_to_separate_db(tmp_path: Path):
     )
     assert res["ok"] is True
     assert res["expected_counts_match"] is True
-    assert res["alembic_revision"] == "0005_listings_structured_and_bookmarks"
+    assert res["alembic_revision"] == "0006_devices_and_push_deliveries"
     assert res["fk_orphans"] == 0
     assert res["checksum"]["match"] is True
 

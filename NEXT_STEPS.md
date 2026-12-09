@@ -18,25 +18,26 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 - [x] `develop@bbe862b` — **`v2.0.0-alpha.2`** (CI `#48388144205` yeşil, `53/53` test, `0` uyarı).
 
 ### Aşama 3 (3.1–3.4) — Dağıtık Kilit, Yapısal İlan Şeması, Mobil REST API, Redis Rate Limit & Checkpoint *(TAMAMLANDI)*
-- [x] **Aşama 3.1:** `feature/stage-3-distributed-lock` (`18a7b6b`, CI `#48389825444`) — `pg_try_advisory_lock` + eski Telegram/SMTP izolasyonu (`57/57`).
-- [x] **Aşama 3.2:** `feature/stage-3-listings-schema-p94-shield` (`a2f22eb`, CI `#48393366476`) — Alembic `0005`, `user_bookmarks`, `user_preferences`, idempotent backfill ve P94 kalkanı (`66/66`).
-- [x] **Aşama 3.3:** `feature/stage-3-listings-and-bookmarks-api` (`b79f616`, CI `#48397981985`) — `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks*`, `/api/v1/preferences` (`72/72`).
-- [x] **Aşama 3.4:** `feature/stage-3-checkpoint` &rarr; `develop` (**`v2.0.0-alpha.3`**) — Opsiyonel atomik Lua `RedisSlidingWindowStore` + güvenli in-memory fallback + `rediss://` parola maskeleme, Aşama 3 E2E kapanış testleri (**78/78 PASSED, 0 uyarı**), Alembic `0001`–`0005` tam zincir ve OpenAPI 23-uç denetimi.
+- [x] `develop@4620aa6` — **`v2.0.0-alpha.3`** (CI `#48401643718` yeşil, `78/78` test, `0` uyarı).
 
 ---
 
-## Sıradaki Aşama — Aşama 4: Firebase Cloud Messaging (FCM), `push_deliveries` ve KVKK *(SIRADAKİ — Kullanıcı Onayı Bekliyor)*
+## Aşama 4 — Cihaz Kaydı, `push_deliveries`, FCM Motoru ve KVKK
 
-1. **Veritabanı Şeması ve Alembic `0006`:**
-   - `devices` tablosu (Android cihaz kaydı, FCM token SHA-256 / token yönetimi, aktiflik ve son görülme).
-   - `push_deliveries` tablosu ve `UNIQUE(device_id, listing_id, event_type, event_key)` kısıtı ile çoklu worker ortamında bile çift bildirim engeli.
-2. **Claim-Before-Send Bildirim Motoru & FCM Entegrasyonu:**
-   - Gönderim öncesi atomik teslimat kaydı oluşturma (`claim-before-send`), yeniden deneme (retry/backoff) ve geçersiz/iptal edilmiş FCM token temizliği.
-   - Firebase servis hesabı yalnızca gizli ortam değişkeni / dış yol üzerinden okunur; GitHub'a asla yüklenmez.
-3. **KVKK ve Cihaz Yaşam Döngüsü Uç Noktaları:**
-   - `POST /api/v1/devices/register` (JWT korumalı).
-   - `DELETE /api/v1/devices/me` (yalnızca cihaz/FCM token silme; kullanıcı hesabını silmeden bildirimleri durdurma) ve hesap silme süreci ayrımı.
-   - Şifre sıfırlama / e-posta doğrulama ve KVKK aydınlatma/veri saklama dokümantasyonu.
+### Aşama 4.1 — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-4-devices-and-kvkk`
+- [x] `devices` ve `push_deliveries` (hem `dedup_key` `UNIQUE` hem `uq_push_deliveries_event`, `ON DELETE CASCADE`) + Alembic `0006_devices_and_push_deliveries` (SQLite + PostgreSQL 16 `alembic check` = `0` fark).
+- [x] JWT + `Cache-Control: no-store` + IDOR korumalı `POST /api/v1/devices/register`, `PUT /api/v1/devices/fcm-token`, `GET /api/v1/devices`, `DELETE /api/v1/devices/me`, `DELETE /api/v1/users/me` (sıkı rate limit + Argon2id + CASCADE) ve `GET /api/v1/notifications`.
+- [x] `SecretMaskingFilter` içine PEM / Firebase `private_key` ve `fcm_token` maskeleme kuralları.
+- [x] `tests/test_devices_and_kvkk_stage4_1.py` (**88/88 pytest PASSED, 0 uyarı**, OpenAPI 28 yol, 0 gizli dosya).
+
+### Aşama 4.2 — Firebase Cloud Messaging (FCM) Gönderim Motoru & Claim-Before-Send Worker *(SIRADAKİ)*
+- `firebase-admin` SDK entegrasyonu (servis hesabı yalnızca güvenli ortam değişkeni/dış yoldan okunur, GitHub'a yüklenmez).
+- Atomik `claim-before-send` teslimat akışı (çoklu worker yarışında sıfır çift bildirim), kullanıcı filtre eşleştirmesi (`user_preferences`), retry/backoff ve geçersiz (`UNREGISTERED`) FCM token'larının otomatik pasife alınması.
+- Tarama hattı (`pipeline.py`) ile yeni ilan / son 3 gün / son 1 gün / iptal / günlük özet push tetikleme bağlantısı.
+
+### Aşama 4.3 — Aşama 4 Kapanış E2E Checkpoint ve `develop` Entegrasyonu (`v2.0.0-alpha.4`)
+- KVKK aydınlatma / veri saklama belgeleri, Aşama 4 E2E kapanış testleri, `develop` birleştirmesi ve `v2.0.0-alpha.4` etiketi.
 
 ---
 

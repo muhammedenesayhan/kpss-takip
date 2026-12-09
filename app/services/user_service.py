@@ -11,7 +11,8 @@ from app.core.exceptions import BadRequestError, UnauthorizedError
 from app.core.security import hash_password, verify_password
 from app.models import REVOKE_REASON_PASSWORD_CHANGED, User, UserSession
 from app.repositories.session_repository import SessionRepository
-from app.schemas.user import PasswordChangeRequest, UserProfileUpdateRequest
+from app.repositories.user_repository import UserRepository
+from app.schemas.user import AccountDeleteRequest, PasswordChangeRequest, UserProfileUpdateRequest
 from app.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ class UserService:
 
     def __init__(self, db: Session) -> None:
         self._db = db
+        self._users = UserRepository(db)
         self._sessions = SessionRepository(db)
         self._audit = AuditService(db)
 
@@ -103,3 +105,43 @@ class UserService:
             revoked_other,
         )
         return revoked_other
+
+    def delete_account(
+        self,
+        user: User,
+        payload: AccountDeleteRequest,
+        *,
+        ip_address: str | None = None,
+    ) -> None:
+        """KVKK kalıcı hesap silme (cihaz silmeden ayrı; Argon2id doğrulaması zorunlu).
+
+        1. Mevcut parola doğrulanır (hatalıysa 401 + denetim kaydı).
+        2. Önce security_audit_logs içine e-posta/parola/token içermeyen kalıcı
+           account_deleted denetim kaydı yazılır.
+        3. Ardından kullanıcı silinir; ON DELETE CASCADE ile user_sessions,
+           user_bookmarks, user_preferences, devices ve push_deliveries tamamen silinir.
+        """
+        if not verify_password(payload.current_password, user.password_hash):
+            self._audit.record(
+                event_type="account_deleted",
+                status="denied",
+                actor_user_id=str(user.id),
+                target_user_id=str(user.id),
+                ip_address=ip_address,
+                detail_safe="Hesap silme için parola doğrulaması başarısız.",
+            )
+            self._db.commit()
+            raise UnauthorizedError("Mevcut parola hatalı.")
+
+        user_id_str = str(user.id)
+        self._audit.record(
+            event_type="account_deleted",
+            status="success",
+            actor_user_id=user_id_str,
+            target_user_id=user_id_str,
+            ip_address=ip_address,
+            detail_safe="Kullanıcı kendi hesabını kalıcı olarak sildi.",
+        )
+        self._users.delete(user)
+        self._db.commit()
+        logger.info("Kullanıcı hesabı kalıcı olarak silindi (user_id=%s).", user_id_str)

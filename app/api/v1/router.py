@@ -9,12 +9,25 @@ Bağlı uç nokta grupları:
 - /api/v1/meta          (Aşama 3.3 81 İl, Kurumlar, Sayaçlar, Kaynak Özeti)
 - /api/v1/bookmarks/*   (Aşama 3.3 Favoriler — JWT + IDOR Korumalı)
 - /api/v1/preferences   (Aşama 3.3 Filtre & Bildirim Tercihleri — JWT)
+- /api/v1/devices/*     (Aşama 4.1 Android Cihaz Kaydı, FCM Token & KVKK Cihaz Silme — JWT)
+- /api/v1/notifications (Aşama 4.1 Uygulama İçi Bildirim Geçmişi — JWT)
 """
 from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import admin, auth, bookmarks, health, listings, meta, preferences, users
+from app.api.v1.endpoints import (
+    admin,
+    auth,
+    bookmarks,
+    devices,
+    health,
+    listings,
+    meta,
+    notifications,
+    preferences,
+    users,
+)
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(health.router)
@@ -25,3 +38,5 @@ api_v1_router.include_router(listings.router)
 api_v1_router.include_router(meta.router)
 api_v1_router.include_router(bookmarks.router)
 api_v1_router.include_router(preferences.router)
+api_v1_router.include_router(devices.router)
+api_v1_router.include_router(notifications.router)

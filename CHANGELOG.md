@@ -4,6 +4,30 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 4.1: Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si (`feature/stage-4-devices-and-kvkk`)
+
+### Eklenenler
+- **Veritabanı Modelleri ve Alembic `0006_devices_and_push_deliveries` (`app/models.py`, `alembic/versions/0006_devices_and_push_deliveries.py`):**
+  - `devices` tablosu (`Uuid` PK, `user_id` FK `ON DELETE CASCADE`, benzersiz `device_install_id`, `fcm_token`, SHA-256 `fcm_token_hash`, `ix_devices_user_active`).
+  - `push_deliveries` tablosu (`device_id`/`user_id`/`listing_id` `ON DELETE CASCADE`, `listing_id` `daily_digest` için nullable, deterministik benzersiz `dedup_key` `"{device_id}:{listing_id or 0}:{event_type}:{event_key}"`, `uq_push_deliveries_event` ve `ix_push_deliveries_user_claimed`).
+  - Hem SQLite hem PostgreSQL 16 üzerinde `alembic upgrade head` &rarr; `alembic check` (`0` fark) &rarr; `alembic downgrade -1` &rarr; `alembic upgrade head` doğrulandı.
+- **Cihaz, Bildirim Geçmişi ve KVKK Veri Silme API (`app/schemas/device.py`, `notification.py`, `user.py`, `app/repositories/device_repository.py`, `notification_repository.py`, `app/services/device_service.py`, `notification_service.py`, `user_service.py`, `app/api/v1/endpoints/devices.py`, `notifications.py`, `users.py`):**
+  - `POST /api/v1/devices/register` (`201`/`200` idempotent; cihaz el değiştirdiğinde önceki sahibin cihaz ve `push_deliveries` kayıtları temizlenir + `device_reassigned` audit; ham token dönmez).
+  - `PUT /api/v1/devices/fcm-token` (`200`, IDOR korumalı — başka kullanıcıda `403` + `idor_denied` audit).
+  - `GET /api/v1/devices` (`200`, ham `fcm_token` olmadan maskeli önizleme).
+  - `DELETE /api/v1/devices/me` (`200`, KVKK cihaz/push silme — hesap korunur, `device_deleted` audit).
+  - `DELETE /api/v1/users/me` (`200`, KVKK kalıcı hesap silme — Argon2id parola doğrulama + sıkı `5/dk` rate limit + önce kişisel verisiz `account_deleted` audit + `ON DELETE CASCADE` ile tüm çocuk tabloların temizlenmesi + eski JWT anında `401`).
+  - `GET /api/v1/notifications` (`200`, sayfalanmış kullanıcı bildirim geçmişi, dahili alan/hata sızıntısı yok).
+- **Güvenlik Sertleştirmesi ve Testler (`app/core/logging.py`, `app/core/rate_limit.py`, `app/main.py`, `tests/test_devices_and_kvkk_stage4_1.py`):**
+  - PEM / Firebase `private_key`, `private_key_id` ve `fcm_token` log maskeleme kuralları, `/api/v1/devices/*` & `/api/v1/notifications` `Cache-Control: no-store` ve `DELETE /api/v1/users/me` sıkı hız sınırı eklendi.
+  - 10 yeni kapsamlı SQLite + PostgreSQL 16 testi — **88/88 pytest PASSED, 0 uyarı**, OpenAPI 28 yol.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanı şemasını `0005_listings_structured_and_bookmarks` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 3 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.3` (kararlı üretim tabanı: `git checkout v1.0.0`).
+
+---
+
 ## [2.0.0-alpha.3] — 2026-12-09 (Aşama 3 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-3-checkpoint`)
 
 ### Eklenenler (Aşama 3.4)

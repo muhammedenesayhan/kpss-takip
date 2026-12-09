@@ -30,12 +30,28 @@ _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bkf_sess_[A-Za-z0-9_\-]{16,}\b"), "***REDACTED_SESSION_TOKEN***"),
     # Bearer <token>
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-+/=]+", re.IGNORECASE), r"\1***"),
-    # Telegram bot token biçimi (1234567890:AA...)
-    (re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{20,}\b"), "***REDACTED_TOKEN***"),
-    # password=..., secret=..., jwt_secret_key=..., refresh_token=..., token=...
+    # PEM / Firebase Service Account private key blokları (çok satırlı veya tek satırlı \n)
     (
         re.compile(
-            r"((?:password|passwd|password_hash|jwt_secret_key|secret_key|secret|api[_-]?key|refresh_token|access_token|token)\s*[=:]\s*)([^\s,;'\"]+)",
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+            re.IGNORECASE,
+        ),
+        "***REDACTED_PRIVATE_KEY***",
+    ),
+    # JSON biçimli Firebase / FCM / gizli alanlar ("fcm_token": "...", "private_key": "...", "private_key_id": "...")
+    (
+        re.compile(
+            r'("(?:private_key|private_key_id|fcm_token|firebase_credentials|firebase_service_account)"\s*:\s*")([^"]*)(")',
+            re.IGNORECASE,
+        ),
+        r"\1***\3",
+    ),
+    # Telegram bot token biçimi (1234567890:AA...)
+    (re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{20,}\b"), "***REDACTED_TOKEN***"),
+    # password=..., secret=..., jwt_secret_key=..., refresh_token=..., fcm_token=..., private_key=..., token=...
+    (
+        re.compile(
+            r"((?:password|passwd|password_hash|jwt_secret_key|secret_key|secret|api[_-]?key|refresh_token|access_token|fcm_token|private_key_id|private_key|token)\s*[=:]\s*)([^\s,;'\"]+)",
             re.IGNORECASE,
         ),
         r"\1***",

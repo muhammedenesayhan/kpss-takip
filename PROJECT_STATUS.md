@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md — Kamu Fırsat (Güncel Proje Durumu)
 
-**Son Güncelleme:** 09.12.2026 (`Europe/Istanbul`)  
+**Son Güncelleme:** 10.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Mevcut Python KPSS Takip Backend'i &rarr; Üretim PostgreSQL/FastAPI + Gelecek Android Uygulaması)  
-**Aktif Aşama:** **Aşama 3 (3.1–3.4) — Dağıtık Kilit, Yapısal İlan Şeması, İlan/Favori/Tercih REST API'si ve Redis Rate Limit Checkpoint (TAMAMLANDI — `develop@v2.0.0-alpha.3`, Aşama 4 Onayı Bekliyor)**
+**Aktif Aşama:** **Aşama 4.1 — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (Alembic `0006`) ve KVKK Veri Silme API'si (TAMAMLANDI — Kullanıcı Onayı Bekliyor)**
 
 ---
 
@@ -12,34 +12,34 @@
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
 | **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor)* |
-| **Entegrasyon Dalı (`develop`)** | **Aşama 3 Doğrulanmış Checkpoint:** Git tag **`v2.0.0-alpha.3`** *(önceki checkpoint: `v2.0.0-alpha.2`)* |
-| **Tamamlanan Aşama 3 Dalları** | `feature/stage-3-distributed-lock@18a7b6b` (CI `#48389825444`) · `feature/stage-3-listings-schema-p94-shield@a2f22eb` (CI `#48393366476`) · `feature/stage-3-listings-and-bookmarks-api@b79f616` (CI `#48397981985`) · `feature/stage-3-checkpoint` |
+| **Entegrasyon Dalı (`develop`)** | `develop@4620aa6` — Doğrulanmış Aşama 3 Checkpoint: **`v2.0.0-alpha.3`** (CI `#48401643718`, *onay öncesi merge yapılmadı*) |
+| **Aktif Aşama 4.1 Dalı** | `feature/stage-4-devices-and-kvkk` *(Aşama 3 `develop` tabanından dallandı)* |
 
 ---
 
-## 2. Aşama 3 (3.1–3.4) Kapsamında Tamamlanan Altyapı ve API Katmanı
+## 2. Aşama 4.1 Kapsamında Tamamlanan Altyapı ve API Katmanı
 
-1. **PostgreSQL Dağıtık Tarama Kilidi ve Eski Bildirim İzolasyonu (Aşama 3.1):**
-   - `app/core/locks.py`: Deterministik 64-bit anahtarla PostgreSQL `pg_try_advisory_lock` / `pg_advisory_unlock` (dedicated `AUTOCOMMIT` oturumu) + `pg_locks` durum sorgusu; yerel SQLite için `threading.Lock` fallback.
-   - `ENABLE_LEGACY_NOTIFICATIONS=false` (varsayılan) ile pipeline, scheduler, CLI ve eski web paneli aksiyonlarından dış Telegram/SMTP gönderimi yapısal olarak izole edildi.
-2. **Yapısal İlan Şeması (`0005`), Backfill ve P94 Kalkanı (Aşama 3.2):**
-   - `alembic/versions/0005_listings_structured_and_bookmarks.py`: `listings` tablosuna 6 eklemeli yapısal sütun (`provinces_json`, `kpss_codes_json`, `education_levels_json`, `min_score_numeric`, `has_special_conditions`, `updated_at`), `user_bookmarks` (`UNIQUE(user_id, listing_id)`, `ON DELETE CASCADE`) ve `user_preferences` (`ON DELETE CASCADE`).
-   - `app/services/listing_enrichment.py` ve idempotent `scripts/backfill_listings_structured.py`; P3/P93/A Grubu/2547 dışlama + P94/KPSS'siz lise koruma regresyon kalkanı.
-3. **Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si (Aşama 3.3):**
-   - `get_optional_auth` (başlık yoksa kamuya açık, geçersiz Bearer token'da `401`).
-   - `GET /api/v1/listings` (8 sekme, Türkçe 81 il + `TÜRKİYE GENELİ`, kurum, KPSS, `max_min_score`, `include_special`, `q`, Android delta sync `updated_since`, 3 sıralama, sayfalama, `disclaimer`), `GET /api/v1/listings/{listing_id}` ve `GET /api/v1/meta`.
-   - JWT + IDOR korumalı `GET/POST/PATCH/DELETE /api/v1/bookmarks*` ve doğrulamalı `GET/PUT /api/v1/preferences` (`Cache-Control: no-store`).
-4. **Opsiyonel Redis Rate Limit Adaptörü ve Aşama 3 Checkpoint'i (Aşama 3.4):**
-   - `app/core/rate_limit.py`: Mevcut `RateLimitStore` protokolüne uyumlu atomik Lua sliding-window `RedisSlidingWindowStore`, `build_rate_limit_store()` fabrikası ve Redis bağlantı/zaman aşımı hatalarında servisi çökertmeden hız sınırını koruyan yerel `InMemorySlidingWindowStore` fallback'i.
-   - `app/core/logging.py`: `redis://` ve `rediss://` URL parolalarını (`user:PASS@` ve `:PASS@`) otomatik maskeleyen kural eklendi.
-   - `alembic/env.py`: `fileConfig(..., disable_existing_loggers=False)` ile programatik migrasyon sonrasında uygulama logger'larının sessize alınması engellendi.
-   - `APP_VERSION` varsayılanı `2.0.0-alpha.3` olarak güncellendi; yeni şema/migrasyon gerekmedi (`0005_listings_structured_and_bookmarks`, `alembic check` = **`0` fark**).
+1. **Veritabanı Modelleri ve Alembic `0006_devices_and_push_deliveries` (`app/models.py`, `alembic/versions/0006_devices_and_push_deliveries.py`):**
+   - `devices` tablosu: `Uuid` PK, `user_id` (`ON DELETE CASCADE`), benzersiz `device_install_id`, `fcm_token` + `fcm_token_hash` (SHA-256), `platform`/`app_version`/`os_version`/`is_active` ve `ix_devices_user_active` bileşik indeksi.
+   - `push_deliveries` tablosu: `device_id`/`user_id`/`listing_id` (`ON DELETE CASCADE`, `listing_id` `daily_digest` için nullable), deterministik benzersiz `dedup_key` (`"{device_id}:{listing_id or 0}:{event_type}:{event_key}"`), `UNIQUE(device_id, listing_id, event_type, event_key)` (`uq_push_deliveries_event`) ve `ix_push_deliveries_user_claimed`. Hem `listing_id` dolu hem `listing_id=NULL` için çift bildirim engeli SQLite ve PostgreSQL 16 düzeyinde doğrulandı.
+   - `alembic upgrade head` &rarr; `alembic check` (`0` fark) &rarr; `alembic downgrade -1` &rarr; `alembic upgrade head` hem SQLite hem PostgreSQL 16 üzerinde doğrulandı.
+2. **Cihaz, Bildirim Geçmişi ve KVKK Veri Silme Uç Noktaları (`app/api/v1/endpoints/devices.py`, `notifications.py`, `users.py`):**
+   - `POST /api/v1/devices/register` (`201`/`200` idempotent; cihaz el değiştirdiğinde eski sahibin cihaz/push geçmişi temizlenir + `device_reassigned` audit; ham token dönmez).
+   - `PUT /api/v1/devices/fcm-token` (`200`, IDOR korumalı — başka kullanıcıda `403` + `idor_denied` audit).
+   - `GET /api/v1/devices` (`200`, yalnızca maskeli önizleme).
+   - `DELETE /api/v1/devices/me` (`200`, KVKK cihaz & push silme — kullanıcı hesabını ve oturumunu korur, `device_deleted` audit).
+   - `DELETE /api/v1/users/me` (`200`, KVKK kalıcı hesap silme — Argon2id parola doğrulama + sıkı `5/dk` hız sınırı + önce kişisel verisiz `account_deleted` audit + `ON DELETE CASCADE` ile tüm çocuk verilerin silinmesi + eski JWT anında `401`).
+   - `GET /api/v1/notifications` (`200`, sayfalanmış kullanıcı bildirim geçmişi; `fcm_token`, `fcm_message_id`, `dedup_key` ve dahili `error` sızdırmaz).
+3. **Güvenlik Sertleştirmesi (`app/core/logging.py`, `app/core/rate_limit.py`, `app/main.py`):**
+   - `SecretMaskingFilter` içine PEM / Firebase `private_key`, `private_key_id` ve `fcm_token` (key=value ve JSON) maskelemesi eklendi.
+   - `/api/v1/devices/*` ve `/api/v1/notifications` için `Cache-Control: no-store` ve `Pragma: no-cache`, `DELETE /api/v1/users/me` için sıkı `users_delete` hız sınırı eklendi.
 
 ---
 
 ## 3. Doğrulanmış Test ve Güvenlik Durumu
 
-- **`pytest -v` (Yerel Windows + İzole PostgreSQL 16 `kpss_test` + SQLite):** **`78 / 78 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`, `43.14s`):
+- **`pytest -v` (Yerel Windows + İzole PostgreSQL 16 `kpss_test` + SQLite):** **`88 / 88 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`, `91.94s`):
+  - `tests/test_devices_and_kvkk_stage4_1.py`: **10 / 10 PASSED**
   - `tests/test_database_stage1.py`: **12 / 12 PASSED**
   - `tests/test_distributed_lock_stage3_1.py`: **4 / 4 PASSED**
   - `tests/test_p94_shield_and_structured_stage3_2.py`: **9 / 9 PASSED**
@@ -51,8 +51,7 @@
   - `tests/test_security_hardening_stage2_4.py`: **7 / 7 PASSED**
   - `tests/test_stage2_e2e_checkpoint.py`: **5 / 5 PASSED**
   - `tests/test_system.py`: **8 / 8 PASSED**
-- **Alembic Tam Zincir (SQLite + PostgreSQL 16):** `0001` &rarr; `0005` (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark) doğrulandı.
-- **OpenAPI `/openapi.json` Denetimi:** 23 uç nokta, sürüm `2.0.0-alpha.3`, sıfır legacy SSR sızıntısı, sıfır `password_hash`/`token_hash` alanı.
+- **OpenAPI Şeması:** **28 yol**, yanıt şemalarında `password_hash`, `token_hash` ve ham `fcm_token` sızıntısı sıfır.
 - **Gizli Dosya Taraması (`git ls-files`):** `0` eşleşme (`SECRET_SCAN_CLEAN`).
 
 ---
@@ -63,8 +62,7 @@
 | :--- | :--- | :--- | :--- |
 | **P0** | **Eski Paylaşılan Telegram Bot Token'ı** | **`KAPATILDI (MANUEL DOĞRULANDI)`** | Kapatıldı |
 | **P0** | **Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu** | **`VERIFIED` (Aşama 3.1)** | Kapatıldı |
-| **P1** | **Yapısal İlan Şeması (`0005`), Backfill, P94 Kalkanı ve Mobil İlan/Favori/Tercih API'si** | **`VERIFIED` (Aşama 3.2–3.3)** | Kapatıldı |
-| **P1** | **Çoklu Worker Paylaşımlı Redis `RateLimitStore` Adaptörü ve Aşama 3 Checkpoint'i** | **`VERIFIED` (Aşama 3.4 — `v2.0.0-alpha.3`)** | Kapatıldı |
-| **P0 (MANUEL)** | **Canlı Bulut PostgreSQL Kurulumu, İlk Veri Aktarımı + Backfill ve Üretim Ortam Değişkenleri** | **`OPEN (MANUEL)`** | Canlı dağıtım öncesi |
-| **P0** | **`devices`, `push_deliveries` (`UNIQUE`) ve Claim-Before-Send Çift Bildirim Engeli (FCM)** | **`PLANNED`** | **Aşama 4** |
-| **P1** | **KVKK (`DELETE /api/v1/devices/me` ile Hesap Silme Ayrımı), Şifre Sıfırlama ve Google Play Uyumu** | **`PLANNED`** | Aşama 4–5 |
+| **P0** | **`devices` & `push_deliveries` (`UNIQUE` `dedup_key` + `event`) ve KVKK Veri Silme Ayrımı** | **`VERIFIED` (Aşama 4.1)** | Kapatıldı |
+| **P0** | **FCM Gönderim Motoru (`firebase-admin`) ve Claim-Before-Send Worker Entegrasyonu** | **`PLANNED`** | **Aşama 4.2** |
+| **P0 (MANUEL)** | **Canlı Bulut PostgreSQL, Firebase Servis Hesabı ve Üretim Ortam Değişkenleri** | **`OPEN (MANUEL)`** | Canlı dağıtım öncesi |
+| **P1** | **Aşama 4 Kapanış E2E Checkpoint (`develop` / `v2.0.0-alpha.4`) ve Android Uygulaması** | **`PLANNED`** | Aşama 4.3–5 |

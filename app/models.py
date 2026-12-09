@@ -276,6 +276,18 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    devices: Mapped[list[Device]] = relationship(
+        "Device",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    push_deliveries: Mapped[list[PushDelivery]] = relationship(
+        "PushDelivery",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class UserSession(Base):
@@ -394,3 +406,140 @@ class UserPreference(Base):
     )
 
     user: Mapped[User] = relationship("User", back_populates="preferences")
+
+
+# ---------------------------------------------------------------------------
+# Aşama 4.1 — Android Cihazları (devices) ve Push Teslimatları (push_deliveries)
+# ---------------------------------------------------------------------------
+
+PUSH_EVENT_NEW_LISTING = "new_listing"
+PUSH_EVENT_DAILY_DIGEST = "daily_digest"
+PUSH_EVENT_DEADLINE_3D = "deadline_3d"
+PUSH_EVENT_DEADLINE_1D = "deadline_1d"
+PUSH_EVENT_CANCELLED = "cancelled"
+ALLOWED_PUSH_EVENT_TYPES = (
+    PUSH_EVENT_NEW_LISTING,
+    PUSH_EVENT_DAILY_DIGEST,
+    PUSH_EVENT_DEADLINE_3D,
+    PUSH_EVENT_DEADLINE_1D,
+    PUSH_EVENT_CANCELLED,
+)
+
+PUSH_STATUS_CLAIMED = "claimed"
+PUSH_STATUS_SENT = "sent"
+PUSH_STATUS_FAILED = "failed"
+PUSH_STATUS_TOKEN_INVALID = "token_invalid"
+ALLOWED_PUSH_STATUSES = (
+    PUSH_STATUS_CLAIMED,
+    PUSH_STATUS_SENT,
+    PUSH_STATUS_FAILED,
+    PUSH_STATUS_TOKEN_INVALID,
+)
+
+
+def build_push_dedup_key(
+    device_id: uuid.UUID | str,
+    listing_id: int | None,
+    event_type: str,
+    event_key: str,
+) -> str:
+    """listing_id NULL olsa dahi PG ve SQLite üzerinde %100 benzersiz teslimat anahtarı üretir."""
+    return f"{device_id}:{listing_id or 0}:{event_type}:{event_key}"
+
+
+class Device(Base):
+    """Android istemcisinin kayıtlı cihaz ve FCM token bilgisi."""
+
+    __tablename__ = "devices"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_devices_user_id_users"),
+        index=True,
+        nullable=False,
+    )
+    device_install_id: Mapped[str] = mapped_column(
+        String(128), unique=True, index=True, nullable=False
+    )
+    fcm_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fcm_token_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False, default="android")
+    app_version: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    os_version: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, index=True, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+    __table_args__ = (Index("ix_devices_user_active", "user_id", "is_active"),)
+
+    user: Mapped[User] = relationship("User", back_populates="devices")
+    push_deliveries: Mapped[list[PushDelivery]] = relationship(
+        "PushDelivery",
+        back_populates="device",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class PushDelivery(Base):
+    """Çift bildirim engelleme (UNIQUE dedup_key + event) ve uygulama içi bildirim geçmişi."""
+
+    __tablename__ = "push_deliveries"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("devices.id", ondelete="CASCADE", name="fk_push_deliveries_device_id_devices"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_push_deliveries_user_id_users"),
+        index=True,
+        nullable=False,
+    )
+    listing_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("listings.id", ondelete="CASCADE", name="fk_push_deliveries_listing_id_listings"),
+        index=True,
+        nullable=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    event_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    dedup_key: Mapped[str] = mapped_column(String(180), unique=True, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    body: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    fcm_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(24), index=True, nullable=False, default=PUSH_STATUS_CLAIMED
+    )
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    error: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    claimed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "device_id",
+            "listing_id",
+            "event_type",
+            "event_key",
+            name="uq_push_deliveries_event",
+        ),
+        Index("ix_push_deliveries_user_claimed", "user_id", "claimed_at"),
+    )
+
+    device: Mapped[Device] = relationship("Device", back_populates="push_deliveries")
+    user: Mapped[User] = relationship("User", back_populates="push_deliveries")
+    listing: Mapped[Listing | None] = relationship("Listing")

@@ -52,8 +52,8 @@ from scripts.backfill_listings_structured import run_backfill
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0005_listings_structured_and_bookmarks"
-PREV_REV = "0004_security_hardening_and_audit_logs"
+HEAD_REV = "0006_devices_and_push_deliveries"
+PREV_REV = "0005_listings_structured_and_bookmarks"
 ALL_STAGE3_TABLES = {
     "listings",
     "processed_documents",
@@ -65,6 +65,8 @@ ALL_STAGE3_TABLES = {
     "security_audit_logs",
     "user_bookmarks",
     "user_preferences",
+    "devices",
+    "push_deliveries",
 }
 TEST_JWT_SECRET = "stage3-4-checkpoint-e2e-jwt-secret-key-99887766554433221100"
 _ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
