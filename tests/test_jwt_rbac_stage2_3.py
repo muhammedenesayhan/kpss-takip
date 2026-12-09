@@ -170,17 +170,19 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                     },
                 )
 
-            with Session(eng) as s:
-                s.add(
-                    Listing(
-                        uid="uid-preserve-0003",
-                        source="kariyerkapisi",
-                        external_id="p-0003",
-                        institution="TEST KURUMU",
-                        title="0003 Veri Koruma Testi",
-                    )
+                conn.execute(
+                    text(
+                        "INSERT INTO listings (uid, source, external_id, institution, title, positions_json, "
+                        "position_summary, total_count, locations, education_req, kpss_type, min_score, "
+                        "kpss_required, age_req, special_conditions, application_method, official_url, "
+                        "apply_url, discovered_via, status, eligibility, eligibility_reasons, verified, "
+                        "verification_note, content_hash, raw_text, first_seen_at, last_seen_at) "
+                        "VALUES ('uid-preserve-0003', 'kariyerkapisi', 'p-0003', 'TEST KURUMU', '0003 Veri Koruma Testi', "
+                        "'[]', '', '', '', '', '', '', 'unknown', '', '', '', '', '', '', 'belirsiz', "
+                        "'uncertain', '', :ver, '', '', '', :ts, :ts)"
+                    ),
+                    {"ver": False, "ts": now_param},
                 )
-                s.commit()
 
             # 0003'e yükselt
             command.upgrade(cfg, "0003_jwt_refresh_tokens_and_rbac")

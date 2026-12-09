@@ -4,6 +4,28 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 3.2: Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı (`feature/stage-3-listings-schema-p94-shield`)
+
+### Eklenenler
+- **Alembic `0005_listings_structured_and_bookmarks` (`app/models.py`, `alembic/versions/0005_listings_structured_and_bookmarks.py`):**
+  - `listings` tablosuna 6 eklemeli yapısal sütun eklendi: `provinces_json`, `kpss_codes_json`, `education_levels_json`, `min_score_numeric` (index), `has_special_conditions` (index) ve `updated_at` (`DateTime(timezone=True)`, index).
+  - `user_bookmarks` (`UNIQUE(user_id, listing_id)` `uq_user_bookmarks_user_listing`, `users.id` ve `listings.id` `ON DELETE CASCADE`) ve `user_preferences` (`users.id` PK/FK `ON DELETE CASCADE`) tabloları eklendi (`users.id` ile uyumlu `Uuid` tipi).
+  - Hem SQLite hem PostgreSQL 16 üzerinde `alembic upgrade head` &rarr; `alembic check` (`0` fark) &rarr; `alembic downgrade -1` &rarr; `alembic upgrade head` doğrulandı.
+- **Yapısal Alan Çıkarımı ve İdempotent Backfill (`app/services/listing_enrichment.py`, `app/pipeline.py`, `scripts/backfill_listings_structured.py`):**
+  - 81 il + `TÜRKİYE GENELİ` normalizasyonu, `kpss_codes` (`P94`/`P93`/`P3`/`NONE`), `education_levels` (`lise`/`onlisans`/`lisans`), `min_score_numeric` (`0–100`) ve `has_special_conditions` deterministik çıkarımı.
+  - `_upsert_listing` ve durum güncelleme akışlarına otomatik zenginleştirme + `updated_at` güncellemesi eklendi.
+  - Eski kayıtları silmeden ve eski sütunları değiştirmeden çalışan idempotent `scripts/backfill_listings_structured.py` CLI aracı eklendi.
+- **Geriye Dönük Uyumluluk & P94 Kalkanı (`scripts/migrate_sqlite_to_pg.py`, `tests/test_p94_shield_and_structured_stage3_2.py`):**
+  - `migrate_sqlite_to_pg.py` eski (`0001`) SQLite dosyalarını `0005` PostgreSQL hedefine güvenli varsayılanlarla aktaracak ve `Float` alanlarını dönüştürecek şekilde güncellendi.
+  - 9 yeni Aşama 3.2 testi (Alembic `0005`, `UNIQUE`/`CASCADE`, eski SQLite aktarımı, idempotent backfill, `_upsert_listing`, P94+Lise regresyon kalkanı, taban puan & 81 il normalizasyonu) — **66/66 pytest PASSED, 0 uyarı**.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanı şemasını `0004_security_hardening_and_audit_logs` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 3.1 kod tabanına dönmek için: `git checkout feature/stage-3-distributed-lock`
+- Aşama 2 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.2` (kararlı üretim tabanı: `git checkout v1.0.0`)
+
+---
+
 ## [Unreleased] — Aşama 3.1: Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu (`feature/stage-3-distributed-lock`)
 
 ### Eklenenler

@@ -39,7 +39,21 @@ python scripts/migrate_sqlite_to_pg.py `
   --backup-dir backups
 ```
 
-### Adım 3 — Yalnızca Doğrulama (Salt Okunur Karşılaştırma)
+### Adım 3 — Yapısal İlan Alanları İçin İdempotent Backfill (Aşama 3.2 / `0005+`)
+
+Eski (`0001`–`0004`) SQLite kaynağından `0005_listings_structured_and_bookmarks` ve sonrası PostgreSQL hedefine yapılan aktarımlarda `scripts/migrate_sqlite_to_pg.py`, kaynakta henüz bulunmayan yeni `NOT NULL` yapısal sütunları (`provinces_json`, `kpss_codes_json`, `education_levels_json`, `has_special_conditions`) güvenli varsayılanlarla (`"[]"`, `false`) doldurur.
+
+Aktarım doğrulandıktan sonra mevcut tüm ilanların yapısal filtre alanlarını (`provinces_json`, `kpss_codes_json`, `education_levels_json`, `min_score_numeric`, `has_special_conditions`, `updated_at`) doldurmak için idempotent backfill aracını çalıştırın:
+
+```powershell
+# Önce salt okunur önizleme (veritabanını değiştirmez)
+python scripts/backfill_listings_structured.py --database-url $env:DATABASE_URL --dry-run
+
+# Gerçek backfill (mevcut hiçbir kaydı silmez, eski sütunları değiştirmez; tekrar çalıştırılabilir)
+python scripts/backfill_listings_structured.py --database-url $env:DATABASE_URL
+```
+
+### Adım 4 — Yalnızca Doğrulama (Salt Okunur Karşılaştırma)
 
 ```powershell
 python scripts/migrate_sqlite_to_pg.py `

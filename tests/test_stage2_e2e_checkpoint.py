@@ -39,8 +39,8 @@ from app.models import ROLE_ADMIN, ROLE_USER, SecurityAuditLog, User
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REVISION = "0004_security_hardening_and_audit_logs"
-PREV_REVISION = "0003_jwt_refresh_tokens_and_rbac"
+HEAD_REVISION = "0005_listings_structured_and_bookmarks"
+PREV_REVISION = "0004_security_hardening_and_audit_logs"
 ALL_TABLES = {
     "listings",
     "processed_documents",
@@ -50,6 +50,8 @@ ALL_TABLES = {
     "users",
     "user_sessions",
     "security_audit_logs",
+    "user_bookmarks",
+    "user_preferences",
 }
 TEST_JWT_SECRET = "stage2-5-e2e-checkpoint-jwt-secret-key-998877665544332211"
 PROD_ADMIN_PASSWORD = "Stage25!ProdAdmin#StrongPassword99"

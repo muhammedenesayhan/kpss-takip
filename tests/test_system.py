@@ -264,24 +264,35 @@ def test_dedup_and_email_lifecycle():
         assert "yeni bir kamu personeli alım ilanı bulunamadı" in tg_chunks_day2[0]
 
 
-def test_web_endpoints(monkeypatch):
-    monkeypatch.setenv("RUN_SCHEDULER", "false")
+def test_web_endpoints(monkeypatch, tmp_path):
     from app.config import get_settings
+    from app.db import configure_database
+
+    iso_url = f"sqlite:///{(tmp_path / 'web_endpoints_test.db').as_posix()}"
+    monkeypatch.setenv("RUN_SCHEDULER", "false")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("DATABASE_URL", iso_url)
     get_settings.cache_clear()
+    configure_database(iso_url)
     from app.main import app
 
-    with TestClient(app) as client:
-        r = client.get("/healthz")
-        assert r.status_code == 200
-        assert r.json()["status"] == "ok"
+    try:
+        with TestClient(app) as client:
+            r = client.get("/healthz")
+            assert r.status_code == 200
+            assert r.json()["status"] == "ok"
 
-        r_dash = client.get("/")
-        assert r_dash.status_code == 200
-        assert "KPSS Ortaöğretim" in r_dash.text
+            r_dash = client.get("/")
+            assert r_dash.status_code == 200
+            assert "KPSS Ortaöğretim" in r_dash.text
 
-        r_src = client.get("/sources")
-        assert r_src.status_code == 200
+            r_src = client.get("/sources")
+            assert r_src.status_code == 200
 
-        r_prev = client.get("/email-preview")
-        assert r_prev.status_code == 200
-        assert "KPSS ORTAÖĞRETİM | Günlük Kamu İlanları" in r_prev.text
+            r_prev = client.get("/email-preview")
+            assert r_prev.status_code == 200
+            assert "KPSS ORTAÖĞRETİM | Günlük Kamu İlanları" in r_prev.text
+    finally:
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        get_settings.cache_clear()
+        configure_database()
