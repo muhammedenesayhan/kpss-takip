@@ -4,6 +4,94 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-alpha.3] — 2026-12-09 (Aşama 3 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-3-checkpoint`)
+
+### Eklenenler (Aşama 3.4)
+- **Opsiyonel Çoklu-Worker Redis Rate Limit Adaptörü (`app/core/rate_limit.py`, `app/core/config.py`, `app/main.py`, `requirements.txt`, `.env.example`):**
+  - `redis>=5.0` bağımlılığı eklendi; `RATE_LIMIT_REDIS_URL` (fallback `REDIS_URL`) ve `RATE_LIMIT_REDIS_PREFIX` (`kamu_firsat:rl`) ayarları tanımlandı.
+  - Mevcut `RateLimitStore` protokolüyle birebir uyumlu atomik Redis Lua sliding-window (`ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE`) implementasyonu `RedisSlidingWindowStore` ve `build_rate_limit_store()` fabrikası eklendi.
+  - Redis erişim/zaman aşımı hatalarında servis çökmeden ve hız sınırı kapanmadan yerel `InMemorySlidingWindowStore` fallback'ine düşülüp parolasız uyarı logu yazılır.
+- **Redis Parola Maskeleme ve Logger Güvenliği (`app/core/logging.py`, `alembic/env.py`):**
+  - `SecretMaskingFilter` ve `mask_sensitive_text()` içine `redis://` ve `rediss://` URL parolalarını (`user:PASS@` ve `:PASS@`) maskeleyen kural eklendi.
+  - `alembic/env.py` içinde `fileConfig(..., disable_existing_loggers=False)` uygulanarak programatik migrasyonlar sonrası uygulama logger'larının devre dışı kalması engellendi.
+- **Aşama 3 Kapanış E2E, Paylaşımlı Redis, Alembic Tam Zincir ve OpenAPI Testleri (`tests/test_stage3_e2e_checkpoint.py`):**
+  - SQLite ve izole PostgreSQL 16 üzerinde tam Aşama 3 yaşam döngüsü E2E testi (çift-bağlantı `DistributedScanLock` &rarr; `_upsert_listing` &rarr; backfill idempotency &rarr; `/api/v1/meta` &rarr; `/api/v1/listings` &rarr; `/api/v1/listings/{id}` &rarr; JWT &rarr; `/api/v1/bookmarks*` & `/api/v1/preferences` + IDOR &rarr; `ENABLE_LEGACY_NOTIFICATIONS=false` sıfır ağ çağrısı).
+  - İki ayrı `create_app()` worker örneğinin ortak Redis deposu üzerinden toplam limiti paylaştığı (`429`), Redis hatasında yerel fallback'in çalıştığı ve `rediss://` parolasının yanıt/loglarda maskelendiği doğrulandı.
+  - Alembic `0001`–`0005` tam zincir (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark) ve OpenAPI 23-uç denetimi doğrulandı (**78/78 pytest PASSED, 0 uyarı**).
+- **Sürüm ve Dokümantasyon Güncellemesi:**
+  - Varsayılan `APP_VERSION` etiketi `2.0.0-alpha.3` ile hizalandı (`app/core/config.py`, `app/schemas/health.py`, `.env.example`).
+  - `docs/API_V1_REFERENCE.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `CHANGELOG.md` ve `README.md` güncellendi.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 3.3 noktasına dönmek için: `git checkout feature/stage-3-listings-and-bookmarks-api` (Aşama 3.4'te şema/Alembic değişikliği yoktur).
+- Aşama 2 checkpoint'ine dönmek için: `alembic downgrade 0004_security_hardening_and_audit_logs` ve `git checkout v2.0.0-alpha.2`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 3.3] — Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si (`feature/stage-3-listings-and-bookmarks-api@b79f616`, `2.0.0-alpha.3` içinde)
+
+### Eklenenler
+- **Opsiyonel Bearer Doğrulama ve Başlık Koruması (`app/api/v1/dependencies.py`, `app/main.py`):**
+  - `get_optional_auth`: Başlık yoksa kamuya açık `None`, geçersiz/süresi dolmuş/iptal edilmiş Bearer token gönderilirse katı `401 Unauthorized`.
+  - `/api/v1/bookmarks/*` ve `/api/v1/preferences` uçlarına `Cache-Control: no-store` ve `Pragma: no-cache` eklendi.
+- **İlan Listeleme, Detay ve Meta API (`app/schemas/listing.py`, `app/repositories/listing_repository.py`, `app/services/listing_service.py`, `app/api/v1/endpoints/listings.py`, `meta.py`):**
+  - `GET /api/v1/listings`: `duplicate_of IS NULL` + `eligible`/`attention` (opsiyonel `include_uncertain`), 8 sekme, Türkçe duyarlı şehir (`include_nationwide`), kurum, KPSS, `max_min_score`, `include_special`, `q`, Android delta sync `updated_since` (`last_seen_at` fallback), 3 sıralama, sayfalama (`limit <= 50`), opsiyonel `is_bookmarked`, `days_remaining` ve bağımsız bilgilendirme `disclaimer`.
+  - `GET /api/v1/listings/{listing_id}`: Tüm detay alanları, `positions[]`, `official_source_notice`, `disclaimer`, opsiyonel `include_raw_text`; olmayan veya `not_job`/`ineligible` ID için `404`.
+  - `GET /api/v1/meta`: 81 il, KPSS türleri, aktif kurumlardan tekil liste, sekme sayaçları, dahili log sızdırmayan `last_scan`, `sources_summary` ve `disclaimer`.
+- **Favoriler ve Tercihler API (`app/schemas/bookmark.py`, `preference.py`, `app/repositories/bookmark_repository.py`, `preference_repository.py`, `app/services/bookmark_service.py`, `preference_service.py`, `app/api/v1/endpoints/bookmarks.py`, `preferences.py`):**
+  - JWT + IDOR korumalı `GET/POST/PATCH/DELETE /api/v1/bookmarks*` (`201`/`200`/`401`/`404`/`409`/`422`).
+  - JWT + tam doğrulamalı `GET/PUT /api/v1/preferences` (81 il/`TÜRKİYE GENELİ`, KPSS, puan 0–100, özet saati 0–23, IANA `ZoneInfo`, `extra="forbid"`).
+- **Testler ve Dokümantasyon (`tests/test_listings_bookmarks_preferences_stage3_3.py`, `docs/API_V1_REFERENCE.md`):**
+  - 6 yeni kapsamlı SQLite + PostgreSQL 16 testi — **72/72 pytest PASSED, 0 uyarı**, OpenAPI 23 yol, `alembic check` = `0` fark.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 3.2 noktasına dönmek için: `git checkout feature/stage-3-listings-schema-p94-shield` (bu aşamada şema/Alembic değişikliği yoktur).
+- Aşama 2 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.2` (kararlı üretim tabanı: `git checkout v1.0.0`)
+
+---
+
+## [Aşama 3.2] — Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı (`feature/stage-3-listings-schema-p94-shield@a2f22eb`, `2.0.0-alpha.3` içinde)
+
+### Eklenenler
+- **Alembic `0005_listings_structured_and_bookmarks` (`app/models.py`, `alembic/versions/0005_listings_structured_and_bookmarks.py`):**
+  - `listings` tablosuna 6 eklemeli yapısal sütun eklendi: `provinces_json`, `kpss_codes_json`, `education_levels_json`, `min_score_numeric` (index), `has_special_conditions` (index) ve `updated_at` (`DateTime(timezone=True)`, index).
+  - `user_bookmarks` (`UNIQUE(user_id, listing_id)` `uq_user_bookmarks_user_listing`, `users.id` ve `listings.id` `ON DELETE CASCADE`) ve `user_preferences` (`users.id` PK/FK `ON DELETE CASCADE`) tabloları eklendi (`users.id` ile uyumlu `Uuid` tipi).
+  - Hem SQLite hem PostgreSQL 16 üzerinde `alembic upgrade head` &rarr; `alembic check` (`0` fark) &rarr; `alembic downgrade -1` &rarr; `alembic upgrade head` doğrulandı.
+- **Yapısal Alan Çıkarımı ve İdempotent Backfill (`app/services/listing_enrichment.py`, `app/pipeline.py`, `scripts/backfill_listings_structured.py`):**
+  - 81 il + `TÜRKİYE GENELİ` normalizasyonu, `kpss_codes` (`P94`/`P93`/`P3`/`NONE`), `education_levels` (`lise`/`onlisans`/`lisans`), `min_score_numeric` (`0–100`) ve `has_special_conditions` deterministik çıkarımı.
+  - `_upsert_listing` ve durum güncelleme akışlarına otomatik zenginleştirme + `updated_at` güncellemesi eklendi.
+  - Eski kayıtları silmeden ve eski sütunları değiştirmeden çalışan idempotent `scripts/backfill_listings_structured.py` CLI aracı eklendi.
+- **Geriye Dönük Uyumluluk & P94 Kalkanı (`scripts/migrate_sqlite_to_pg.py`, `tests/test_p94_shield_and_structured_stage3_2.py`):**
+  - `migrate_sqlite_to_pg.py` eski (`0001`) SQLite dosyalarını `0005` PostgreSQL hedefine güvenli varsayılanlarla aktaracak ve `Float` alanlarını dönüştürecek şekilde güncellendi.
+  - 9 yeni Aşama 3.2 testi (Alembic `0005`, `UNIQUE`/`CASCADE`, eski SQLite aktarımı, idempotent backfill, `_upsert_listing`, P94+Lise regresyon kalkanı, taban puan & 81 il normalizasyonu) — **66/66 pytest PASSED, 0 uyarı**.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanı şemasını `0004_security_hardening_and_audit_logs` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 3.1 kod tabanına dönmek için: `git checkout feature/stage-3-distributed-lock`
+- Aşama 2 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.2` (kararlı üretim tabanı: `git checkout v1.0.0`)
+
+---
+
+## [Aşama 3.1] — Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu (`feature/stage-3-distributed-lock@18a7b6b`, `2.0.0-alpha.3` içinde)
+
+### Eklenenler
+- **PostgreSQL Dağıtık Tarama Kilidi (`app/core/locks.py`, `app/pipeline.py`):**
+  - Deterministik 64-bit anahtarla (`kamu_firsat:full_scan_lock`) `pg_try_advisory_lock` / `pg_advisory_unlock` (dedicated `AUTOCOMMIT` bağlantısı, `idle in transaction` oluşmaz) ve `pg_locks` çapraz bağlantı durum sorgusu.
+  - Yerel SQLite geliştirme/test için veritabanı URL + kilit adına bağlı thread-safe `threading.Lock` fallback.
+  - `run_full_scan()` kilit başka bir süreç/worker tarafından tutuluyorsa bloklamadan `status="skipped_locked"`, `already_running=True` döner; istisna durumunda da kilit `finally` bloğunda kesinlikle serbest bırakılır.
+- **Eski Telegram/SMTP Bildirimlerinin Yapısal İzolasyonu (`app/config.py`, `app/core/config.py`, `app/pipeline.py`, `app/notifier.py`, `app/telegram_notifier.py`, `app/scheduler.py`, `cli.py`, `app/web/legacy_routes.py`, `.env.example`):**
+  - `ENABLE_LEGACY_NOTIFICATIONS` ortam değişkeni eklendi (**varsayılan: `false`**).
+  - Kapalıyken pipeline, scheduler, CLI ve eski web paneli aksiyonları hiçbir dış SMTP/Telegram isteği yapmadan güvenli `legacy_notifications_disabled` yanıtı döndürür; rapor payload üreticileri ve `tests/test_system.py` korunur.
+- **Testler (`tests/test_distributed_lock_stage3_1.py`):**
+  - Gerçek çift bağlantılı PostgreSQL 16 advisory lock çakışma & istisna sonrası serbest bırakma, SQLite fallback ve tüm giriş noktalarında Telegram/SMTP izolasyonu testleri — **57/57 pytest PASSED, 0 uyarı**, `alembic check` = `0` fark.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 2 checkpoint'ine (`v2.0.0-alpha.2`) dönmek için: `git checkout v2.0.0-alpha.2` (bu aşamada şema/Alembic değişikliği yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`
+
+---
+
 ## [2.0.0-alpha.2] — 2026-12-09 (Aşama 2 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-2-checkpoint`)
 
 ### Eklenenler

@@ -20,6 +20,8 @@ request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # postgresql+psycopg://user:password@host veya postgres://user:password@host
     (re.compile(r"(postgres(?:ql)?(?:\+\w+)?://[^:\s/@]+:)([^@\s]+)(@)", re.IGNORECASE), r"\1***\3"),
+    # redis://user:password@host, redis://:password@host veya rediss://...
+    (re.compile(r"(rediss?://[^:\s/@]*:)([^@\s]+)(@)", re.IGNORECASE), r"\1***\3"),
     # Argon2id / Argon2i / Argon2d parola hash'leri
     (re.compile(r"\$argon2(?:id|i|d)\$[^\s'\",;]+", re.IGNORECASE), "***REDACTED_ARGON2_HASH***"),
     # JWT token'ları (imzalı veya alg=none 3 parçalı eyJ...)

@@ -25,7 +25,7 @@ from app.core.config import ApiSettings, get_api_settings
 from app.core.database import init_db
 from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
-from app.core.rate_limit import RateLimiter
+from app.core.rate_limit import RateLimiter, RateLimitStore, build_rate_limit_store
 from app.scheduler import start_scheduler, stop_scheduler
 from app.schemas.common import ApiRootResponse
 from app.schemas.health import HealthResponse
@@ -62,6 +62,8 @@ def _apply_security_headers(response, *, path: str, api_prefix: str, is_producti
         f"{api_prefix}/auth",
         f"{api_prefix}/users",
         f"{api_prefix}/admin",
+        f"{api_prefix}/bookmarks",
+        f"{api_prefix}/preferences",
     )
     if path.startswith(sensitive_prefixes):
         response.headers["Cache-Control"] = "no-store"
@@ -81,7 +83,11 @@ async def lifespan(_: FastAPI):
         stop_scheduler()
 
 
-def create_app(api_settings: ApiSettings | None = None) -> FastAPI:
+def create_app(
+    api_settings: ApiSettings | None = None,
+    *,
+    rate_limit_store: RateLimitStore | None = None,
+) -> FastAPI:
     """Yapılandırılabilir ve sertleştirilmiş FastAPI uygulama fabrikası."""
     cfg = api_settings or get_api_settings()
     configure_logging(cfg.log_level, json_format=cfg.log_json)
@@ -99,7 +105,9 @@ def create_app(api_settings: ApiSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    rate_limiter = RateLimiter(cfg)
+    store = rate_limit_store or build_rate_limit_store(cfg)
+    rate_limiter = RateLimiter(cfg, store=store)
+    application.state.rate_limit_store = store
     application.state.rate_limiter = rate_limiter
 
     if cfg.cors_origins:

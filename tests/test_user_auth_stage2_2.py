@@ -119,18 +119,22 @@ def test_alembic_0002_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
                 assert rev == "0002_add_users_and_sessions"
 
-            # Mevcut 5 tablodan listings'e veri koy -> downgrade -1 veriyi KORUMALI!
-            with Session(eng) as s:
-                s.add(
-                    Listing(
-                        uid="uid-preserve-during-0002-downgrade",
-                        source="kariyerkapisi",
-                        external_id="preserve-1",
-                        institution="TEST KURUMU",
-                        title="Mevcut Veri Koruma Testi",
-                    )
+            # Mevcut 5 tablodan listings'e 0001 şemasıyla veri koy -> downgrade -1 veriyi KORUMALI!
+            now_param = "2026-12-09 09:00:00"
+            with eng.begin() as conn:
+                conn.execute(
+                    text(
+                        "INSERT INTO listings (uid, source, external_id, institution, title, positions_json, "
+                        "position_summary, total_count, locations, education_req, kpss_type, min_score, "
+                        "kpss_required, age_req, special_conditions, application_method, official_url, "
+                        "apply_url, discovered_via, status, eligibility, eligibility_reasons, verified, "
+                        "verification_note, content_hash, raw_text, first_seen_at, last_seen_at) "
+                        "VALUES (:uid, 'kariyerkapisi', 'preserve-1', 'TEST KURUMU', 'Mevcut Veri Koruma Testi', "
+                        "'[]', '', '', '', '', '', '', 'unknown', '', '', '', '', '', '', 'belirsiz', "
+                        "'uncertain', '', :ver, '', '', '', :ts, :ts)"
+                    ),
+                    {"uid": "uid-preserve-during-0002-downgrade", "ver": False, "ts": now_param},
                 )
-                s.commit()
 
             # Downgrade -1 -> 0001_initial_baseline
             command.downgrade(cfg, "-1")

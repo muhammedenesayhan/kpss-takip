@@ -14,33 +14,33 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 ### Aşama 1 — GitHub + PostgreSQL + Alembic + Yedekleme Altyapısı *(TAMAMLANDI)*
 - [x] `feature/stage-1-database-infrastructure` (`df8ac5a`, CI `#48300817879` yeşil).
 
-### Aşama 2 — FastAPI Backend, Kimlik Doğrulama ve Güvenlik Katmanı *(TAMAMLANDI — `v2.0.0-alpha.2`)*
-- [x] **Aşama 2.1:** FastAPI temel mimari ve sağlık uçları (`feature/stage-2-fastapi-core@3662829`, CI `#48324324741`).
-- [x] **Aşama 2.2:** Kullanıcı kayıt, Argon2id parola güvenliği ve profil API'si (`feature/stage-2-user-auth@c701027`, CI `#48376182574`).
-- [x] **Aşama 2.3:** JWT access/refresh rotation, reuse detection ve RBAC (`feature/stage-2-jwt-rbac@88ef311`, CI `#48378968344`).
-- [x] **Aşama 2.4:** Rate limiting, brute-force hesap kilitleme, IDOR/BOLA, CORS/başlık/ADMIN_PASSWORD üretim sertleştirmesi ve `security_audit_logs` (`feature/stage-2-security-hardening@d35f463`, CI `#48381694706`).
-- [x] **Aşama 2.5:** Uçtan uca E2E checkpoint testleri, OpenAPI ve fail-closed denetimi, Python 3.12 deprecation temizliği (`0` uyarı), [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md), [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md), `develop` entegrasyonu ve **`v2.0.0-alpha.2`** etiketi.
+### Aşama 2 (2.1–2.5) — FastAPI Backend, Argon2id, JWT/RBAC, Güvenlik Sertleştirmesi & Checkpoint *(TAMAMLANDI)*
+- [x] `develop@bbe862b` — **`v2.0.0-alpha.2`** (CI `#48388144205` yeşil, `53/53` test, `0` uyarı).
+
+### Aşama 3 (3.1–3.4) — Dağıtık Kilit, Yapısal İlan Şeması, Mobil REST API, Redis Rate Limit & Checkpoint *(TAMAMLANDI)*
+- [x] **Aşama 3.1:** `feature/stage-3-distributed-lock` (`18a7b6b`, CI `#48389825444`) — `pg_try_advisory_lock` + eski Telegram/SMTP izolasyonu (`57/57`).
+- [x] **Aşama 3.2:** `feature/stage-3-listings-schema-p94-shield` (`a2f22eb`, CI `#48393366476`) — Alembic `0005`, `user_bookmarks`, `user_preferences`, idempotent backfill ve P94 kalkanı (`66/66`).
+- [x] **Aşama 3.3:** `feature/stage-3-listings-and-bookmarks-api` (`b79f616`, CI `#48397981985`) — `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks*`, `/api/v1/preferences` (`72/72`).
+- [x] **Aşama 3.4:** `feature/stage-3-checkpoint` &rarr; `develop` (**`v2.0.0-alpha.3`**) — Opsiyonel atomik Lua `RedisSlidingWindowStore` + güvenli in-memory fallback + `rediss://` parola maskeleme, Aşama 3 E2E kapanış testleri (**78/78 PASSED, 0 uyarı**), Alembic `0001`–`0005` tam zincir ve OpenAPI 23-uç denetimi.
 
 ---
 
-## Sıradaki Aşamalar (Aşama 3–5 Yol Haritası)
+## Sıradaki Aşama — Aşama 4: Firebase Cloud Messaging (FCM), `push_deliveries` ve KVKK *(SIRADAKİ — Kullanıcı Onayı Bekliyor)*
 
-### Aşama 3 — İlan Filtreleme REST API'si, Dağıtık Tarama Kilidi ve P94 Kalkanı *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-3-listings-api-and-locks`
-- PostgreSQL dağıtık tarama kilidi (`pg_try_advisory_lock`) ile çoklu worker / eşzamanlı tarama çakışmasının engellenmesi (mevcut `threading.Lock` yerine).
-- Eski Telegram/SMTP bildirim modüllerinin yeni mobil bildirim hattından yapısal olarak izole edilmesi.
-- `listings` tablosuna geriye dönük uyumlu yapısal KPSS/eğitim/şehir alanlarının eklenmesi (Alembic `0005` + veri silmeden backfill) ve P94 + Lise regresyon kalkanı.
-- Mobil REST API ilan uçları: `GET /api/v1/listings` (şehir, kurum, KPSS puan türü, KPSS'siz, son başvuru ve metin filtreleme + sayfalama), `GET /api/v1/listings/{id}`, `GET/POST/DELETE /api/v1/bookmarks/*`.
-- KVKK temel cihaz/veri uç hazırlığı (`DELETE /api/v1/devices/me` tasarım/tablo hazırlığı) ve çoklu worker ortamı için isteğe bağlı Redis `RateLimitStore` adaptörü.
+1. **Veritabanı Şeması ve Alembic `0006`:**
+   - `devices` tablosu (Android cihaz kaydı, FCM token SHA-256 / token yönetimi, aktiflik ve son görülme).
+   - `push_deliveries` tablosu ve `UNIQUE(device_id, listing_id, event_type, event_key)` kısıtı ile çoklu worker ortamında bile çift bildirim engeli.
+2. **Claim-Before-Send Bildirim Motoru & FCM Entegrasyonu:**
+   - Gönderim öncesi atomik teslimat kaydı oluşturma (`claim-before-send`), yeniden deneme (retry/backoff) ve geçersiz/iptal edilmiş FCM token temizliği.
+   - Firebase servis hesabı yalnızca gizli ortam değişkeni / dış yol üzerinden okunur; GitHub'a asla yüklenmez.
+3. **KVKK ve Cihaz Yaşam Döngüsü Uç Noktaları:**
+   - `POST /api/v1/devices/register` (JWT korumalı).
+   - `DELETE /api/v1/devices/me` (yalnızca cihaz/FCM token silme; kullanıcı hesabını silmeden bildirimleri durdurma) ve hesap silme süreci ayrımı.
+   - Şifre sıfırlama / e-posta doğrulama ve KVKK aydınlatma/veri saklama dokümantasyonu.
 
-### Aşama 4 — Firebase Cloud Messaging (FCM) ve Çift Bildirim Engelleme
-**Planlanan Branch:** `feature/stage-4-fcm-push-notifications`
-- `devices` ve `push_deliveries` tabloları (`UNIQUE(device_id, listing_id, event_type, event_key)`).
-- Claim-before-send tasarım deseni, yeniden deneme ve geçersiz FCM token temizliği, çoklu worker çift bildirim engelleme testleri.
-- KVKK `DELETE /api/v1/devices/me` (cihaz token silme) ile hesap silme süreçlerinin ayrıştırılması; şifre sıfırlama / e-posta doğrulama akışlarının değerlendirilmesi.
+---
 
-### Aşama 5 — Kamu Fırsat Android Uygulaması ve Canlı Bulut Yayını (`v2.0.0`)
-**Planlanan Branch:** `feature/stage-5-android-app`
-- Kotlin + Jetpack Compose + Room (offline-first önbellek) + Retrofit/OkHttp (single-flight JWT refresh `Authenticator`) + FCM push istemcisi.
-- Google Play *Government Apps* ve *User Data* politikalarına uygun bağımsız bilgilendirme feragatnamesi, her ilanda doğrulanmış resmî kaynak bağlantısı ve KVKK aydınlatma belgeleri.
-- Canlı bulut PostgreSQL + FastAPI sunucu dağıtımı, SQLite &rarr; canlı PG veri aktarımı, otomatik `pg_dump` yedeklemesi, kapsamlı son doğrulama ve kullanıcı onayıyla `main` merge + `v2.0.0` yayını.
+## Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room) ve Canlı Yayın (`v2.0.0`)
+
+- Offline-first Room önbelleği + `updated_since` delta sync, Retrofit/OkHttp single-flight JWT refresh (`Authenticator`), FCM bildirimleri ve Google Play *Government Apps* / *User Data* uyumu.
+- Canlı bulut PostgreSQL kurulumu, ilk SQLite&rarr;PostgreSQL aktarımı + backfill, üretim ortam değişkenleri ve açık kullanıcı onayıyla `main` merge + `v2.0.0` sürüm yayını.

@@ -35,10 +35,15 @@ def _get_test_pg_url() -> str:
 # 1. FastAPI Başlatma ve Kök / Health Uç Noktaları
 # ---------------------------------------------------------------------------
 
-def test_fastapi_startup_and_root_and_health_endpoints(monkeypatch):
+def test_fastapi_startup_and_root_and_health_endpoints(monkeypatch, tmp_path):
+    from app.db import configure_database
+
+    iso_url = f"sqlite:///{(tmp_path / 'fastapi_root_health.db').as_posix()}"
     monkeypatch.setenv("RUN_SCHEDULER", "false")
     monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("DATABASE_URL", iso_url)
     clear_settings_cache()
+    configure_database(iso_url)
     try:
         application = create_app()
         with TestClient(application) as client:
@@ -84,7 +89,9 @@ def test_fastapi_startup_and_root_and_health_endpoints(monkeypatch):
             assert r_dash.status_code == 200
             assert "text/html" in r_dash.headers["content-type"]
     finally:
+        monkeypatch.delenv("DATABASE_URL", raising=False)
         clear_settings_cache()
+        configure_database()
 
 
 # ---------------------------------------------------------------------------

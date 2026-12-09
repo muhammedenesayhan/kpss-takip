@@ -17,7 +17,11 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
-from app.config import get_settings
+from app.config import (
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+    get_settings,
+)
 from app.db import session_scope
 from app.models import (
     ATTENTION,
@@ -419,6 +423,9 @@ def trigger_manual_scan():
 
 @legacy_router.post("/actions/send-telegram", dependencies=[Depends(verify_admin)])
 def trigger_manual_telegram():
+    if not get_settings().enable_legacy_notifications:
+        text = f"Eski bildirim kanalları devre dışı ({LEGACY_NOTIFICATIONS_DISABLED_CODE}): {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"
+        return RedirectResponse(url=f"/dashboard?msg={quote(text)}", status_code=303)
     with session_scope() as session:
         res = send_and_record_telegram_report(session, kind="telegram", mark_notified=False)
     if res["sent"]:
@@ -430,6 +437,9 @@ def trigger_manual_telegram():
 
 @legacy_router.post("/actions/send-email", dependencies=[Depends(verify_admin)])
 def trigger_manual_email():
+    if not get_settings().enable_legacy_notifications:
+        text = f"Eski bildirim kanalları devre dışı ({LEGACY_NOTIFICATIONS_DISABLED_CODE}): {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"
+        return RedirectResponse(url=f"/dashboard?msg={quote(text)}", status_code=303)
     with session_scope() as session:
         res = send_and_record_daily_report(session, kind="manual", mark_notified=False)
     if res["sent"]:

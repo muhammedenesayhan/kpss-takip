@@ -27,7 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from sqlalchemy import Date, DateTime, Boolean, Integer, Table, inspect, select, text
+from sqlalchemy import Date, DateTime, Boolean, Float, Integer, Table, inspect, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 
@@ -191,10 +191,16 @@ def _convert_row_for_table(table: Table, raw_row: dict[str, Any]) -> dict[str, A
     for col in table.columns:
         name = col.name
         if name not in raw_row:
+            # Eski SQLite şemasında henüz bulunmayan yeni eklemeli NOT NULL sütunlar için güvenli varsayılan
+            if not col.nullable and col.default is not None and getattr(col.default, "is_scalar", False):
+                converted[name] = col.default.arg
             continue
         val = raw_row[name]
         if val is None:
-            converted[name] = None
+            if not col.nullable and col.default is not None and getattr(col.default, "is_scalar", False):
+                converted[name] = col.default.arg
+            else:
+                converted[name] = None
             continue
 
         col_type = col.type
@@ -206,6 +212,8 @@ def _convert_row_for_table(table: Table, raw_row: dict[str, Any]) -> dict[str, A
             converted[name] = _parse_date(val)
         elif isinstance(col_type, Integer):
             converted[name] = int(val)
+        elif isinstance(col_type, Float):
+            converted[name] = float(val)
         else:
             # Metin / JSON sütunları: UTF-8 string koru, NUL baytı varsa temizlemeden yakala
             s = str(val)

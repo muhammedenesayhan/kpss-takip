@@ -6,7 +6,20 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -98,12 +111,41 @@ class Listing(Base):
     reminder1_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    # Aşama 3.2 — Geriye dönük uyumlu yapısal filtreleme & delta sync alanları
+    provinces_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    kpss_codes_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    education_levels_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    min_score_numeric: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
+    has_special_conditions: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
     __table_args__ = (Index("ix_listing_elig_status", "eligibility", "status"),)
 
     @property
     def positions(self) -> list[dict]:
         try:
             return json.loads(self.positions_json or "[]")
+        except Exception:
+            return []
+
+    @property
+    def provinces(self) -> list[str]:
+        try:
+            return json.loads(self.provinces_json or "[]")
+        except Exception:
+            return []
+
+    @property
+    def kpss_codes(self) -> list[str]:
+        try:
+            return json.loads(self.kpss_codes_json or "[]")
+        except Exception:
+            return []
+
+    @property
+    def education_levels(self) -> list[str]:
+        try:
+            return json.loads(self.education_levels_json or "[]")
         except Exception:
             return []
 
@@ -221,6 +263,19 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    bookmarks: Mapped[list[UserBookmark]] = relationship(
+        "UserBookmark",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    preferences: Mapped[UserPreference | None] = relationship(
+        "UserPreference",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class UserSession(Base):
@@ -275,3 +330,67 @@ class SecurityAuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), index=True, nullable=False, default=_utcnow
     )
+
+
+# ---------------------------------------------------------------------------
+# Aşama 3.2 — Kullanıcı Favorileri (user_bookmarks) ve Tercihleri (user_preferences)
+# ---------------------------------------------------------------------------
+
+
+class UserBookmark(Base):
+    """Kullanıcının kaydettiği / favorilediği kamu ilanları."""
+
+    __tablename__ = "user_bookmarks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_user_bookmarks_user_id_users"),
+        index=True,
+        nullable=False,
+    )
+    listing_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("listings.id", ondelete="CASCADE", name="fk_user_bookmarks_listing_id_listings"),
+        index=True,
+        nullable=False,
+    )
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "listing_id", name="uq_user_bookmarks_user_listing"),
+    )
+
+    user: Mapped[User] = relationship("User", back_populates="bookmarks")
+    listing: Mapped[Listing] = relationship("Listing")
+
+
+class UserPreference(Base):
+    """Kullanıcının şehir, KPSS puan türü ve bildirim filtre tercihleri."""
+
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_user_preferences_user_id_users"),
+        primary_key=True,
+        nullable=False,
+    )
+    cities_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    kpss_types_json: Mapped[str] = mapped_column(Text, nullable=False, default='["P94", "NONE"]')
+    user_kpss_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    include_special_conditions: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_new_listings: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_deadline_3d: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_deadline_1d: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_cancellations: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    digest_hour: Mapped[int] = mapped_column(Integer, nullable=False, default=9)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Europe/Istanbul")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+    user: Mapped[User] = relationship("User", back_populates="preferences")

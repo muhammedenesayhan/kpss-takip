@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2 (2.1–2.5)** (`/api/v1` FastAPI çekirdeği, Argon2id, JWT access/refresh rotation & reuse detection, RBAC, rate limiting, brute-force kilitleme, IDOR/BOLA koruması, üretim sertleştirmesi, audit loglar ve E2E doğrulama) tamamlanarak `develop` üzerinde **`v2.0.0-alpha.2`** checkpoint'i oluşturulmuştur. Sıradaki aşama **Aşama 3** (ilan filtreleme API'si, `pg_advisory_lock` ve P94 kalkanı), ardından FCM ve Android uygulamasıdır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`) ve **Aşama 3 (3.1–3.4)** (`develop@v2.0.0-alpha.3`: PostgreSQL dağıtık tarama kilidi `pg_try_advisory_lock`, eski bildirim izolasyonu, yapısal ilan şeması `0005` + backfill + P94 kalkanı, `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `/api/v1/preferences` REST API'si ve opsiyonel Redis `RateLimitStore` adaptörü) tamamlanmıştır. Sıradaki adımlar FCM & `push_deliveries` / KVKK (Aşama 4) ve Android uygulaması + canlı yayındır (Aşama 5).
 
 ---
 
@@ -17,15 +17,17 @@ kpss-takip/
 │       ├── 0001_initial_baseline.py             # 5 çekirdek tablo + indeksler + self-FK baseline
 │       ├── 0002_add_users_and_sessions.py       # users + user_sessions (UUID, FK CASCADE, SHA-256 token_hash)
 │       ├── 0003_jwt_refresh_tokens_and_rbac.py  # jti, family_id, replaced_by_jti, revoked_reason
-│       └── 0004_security_hardening_and_audit_logs.py # failed_login_attempts, locked_until, security_audit_logs
+│       ├── 0004_security_hardening_and_audit_logs.py # failed_login_attempts, locked_until, security_audit_logs
+│       └── 0005_listings_structured_and_bookmarks.py # listings yapısal alanları, user_bookmarks, user_preferences
 ├── app/
 │   ├── main.py                       # FastAPI uygulama fabrikası (create_app), rate limit, güvenlik başlıkları, /api/v1
 │   ├── core/
 │   │   ├── config.py                 # Merkezi API & fail-closed JWT/ADMIN_PASSWORD/CORS + rate limit yapılandırması
 │   │   ├── database.py               # FastAPI Depends(get_db / get_db_engine) köprüsü (app.db üzerine)
 │   │   ├── exceptions.py             # Merkezi hata sınıfları (400/401/403/404/409/429/503) ve güvenli JSON yakalayıcılar
+│   │   ├── locks.py                  # PostgreSQL pg_try_advisory_lock dağıtık tarama kilidi + SQLite fallback
 │   │   ├── logging.py                # Merkezi loglama, request_id korelasyonu ve parola/JWT/Argon2/secret maskeleme
-│   │   ├── rate_limit.py             # Thread-safe sliding-window rate limiter + TRUSTED_PROXIES anti-spoofing
+│   │   ├── rate_limit.py             # Thread-safe sliding-window rate limiter (InMemory + opsiyonel Redis Lua + fallback)
 │   │   └── security.py               # OWASP Argon2id + PyJWT access/refresh üretimi & katı doğrulama
 │   ├── api/
 │   │   └── v1/
@@ -35,10 +37,14 @@ kpss-takip/
 │   │           ├── health.py         # GET /api/v1/health, GET /api/v1/health/database
 │   │           ├── auth.py           # POST /register, /login, /refresh, /logout, /logout-all; GET/DELETE /sessions
 │   │           ├── users.py          # GET/PATCH /api/v1/users/me, POST /api/v1/users/me/password
-│   │           └── admin.py          # GET /api/v1/admin/users[/{user_id}], PATCH .../role, PATCH .../status
-│   ├── schemas/                      # scraping, common, health, auth, user, admin Pydantic v2 şemaları
-│   ├── services/                     # health_service, auth_service, user_service, admin_service, audit_service
-│   ├── repositories/                 # health_repository, user_repository, session_repository, audit_repository
+│   │           ├── admin.py          # GET /api/v1/admin/users[/{user_id}], PATCH .../role, PATCH .../status
+│   │           ├── listings.py       # GET /api/v1/listings, GET /api/v1/listings/{listing_id}
+│   │           ├── meta.py           # GET /api/v1/meta (81 il, kurumlar, sayaçlar, kaynak özeti)
+│   │           ├── bookmarks.py      # GET/POST/PATCH/DELETE /api/v1/bookmarks* (JWT + IDOR korumalı)
+│   │           └── preferences.py    # GET/PUT /api/v1/preferences (JWT + 81 il/KPSS/ZoneInfo doğrulamalı)
+│   ├── schemas/                      # scraping, common, health, auth, user, admin, listing, bookmark, preference
+│   ├── services/                     # health, auth, user, admin, audit, listing_enrichment, listing, bookmark, preference
+│   ├── repositories/                 # health, user, session, audit, listing, bookmark, preference
 │   ├── web/
 │   │   └── legacy_routes.py         # Mevcut SSR yönetim paneli rotaları (API'den ayrılmış, OpenAPI dışı)
 │   ├── config.py                    # Aşama 1 ortam ayarları + APP_ENV=production fail-closed koruması
@@ -52,6 +58,7 @@ kpss-takip/
 │   └── templates/                   # Web yönetim paneli HTML şablonları
 ├── scripts/
 │   ├── migrate_sqlite_to_pg.py      # SQLite -> PostgreSQL idempotent aktarım + doğrulama aracı
+│   ├── backfill_listings_structured.py # Mevcut listings kayıtları için idempotent yapısal alan backfill aracı
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
 │   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
 ├── docs/
@@ -67,11 +74,15 @@ kpss-takip/
 ├── tests/
 │   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri
 │   ├── test_database_stage1.py      # Aşama 1 PostgreSQL, Alembic, aktarım ve yedek/geri yükleme testleri
+│   ├── test_distributed_lock_stage3_1.py # Aşama 3.1 PG16 advisory lock, SQLite fallback ve eski bildirim izolasyonu testleri
+│   ├── test_p94_shield_and_structured_stage3_2.py # Aşama 3.2 Alembic 0005, backfill, UNIQUE/CASCADE ve P94 kalkanı testleri
+│   ├── test_listings_bookmarks_preferences_stage3_3.py # Aşama 3.3 ilan filtreleme, meta, favoriler ve tercihler REST API testleri
 │   ├── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
 │   ├── test_user_auth_stage2_2.py   # Aşama 2.2 kullanıcı kayıt, Argon2id, oturum, profil ve maskeleme testleri
 │   ├── test_jwt_rbac_stage2_3.py    # Aşama 2.3 JWT access/refresh rotation, reuse detection ve RBAC admin testleri
 │   ├── test_security_hardening_stage2_4.py # Aşama 2.4 rate limit, brute-force, IDOR, CORS, başlıklar, ADMIN_PASSWORD ve audit log testleri
-│   └── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
+│   ├── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
+│   └── test_stage3_e2e_checkpoint.py       # Aşama 3.4 tam yaşam döngüsü E2E, paylaşımlı Redis rate limit ve Alembic 0001-0005 testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -103,10 +114,12 @@ DB_POOL_RECYCLE=1800
 
 # FastAPI REST API ayarları
 APP_NAME=Kamu Fırsat API (KPSS Ortaöğretim)
-APP_VERSION=2.0.0-alpha.2
+APP_VERSION=2.0.0-alpha.3
 API_V1_PREFIX=/api/v1
 API_DOCS_ENABLED=true
 CORS_ALLOWED_ORIGINS=
+RATE_LIMIT_REDIS_URL=
+RATE_LIMIT_REDIS_PREFIX=kamu_firsat:rl
 LOG_JSON=false
 JWT_SECRET_KEY=
 JWT_ALGORITHM=HS256
@@ -121,6 +134,7 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=guclu-bir-sifre
 RUN_SCHEDULER=false
 CATCH_UP_MISSED_RUN=false
+ENABLE_LEGACY_NOTIFICATIONS=false
 ```
 
 > **Üretim Davranışı (`APP_ENV=production`):**
@@ -170,6 +184,11 @@ APP_ENV=production RUN_SCHEDULER=false API_DOCS_ENABLED=false \
 | `GET /api/v1/users/me` | Oturum açmış kullanıcı profili (`200 OK`) | `password_hash` hariç güvenli profil alanları |
 | `PATCH /api/v1/users/me` | Güvenli profil güncelleme (`200 OK`) | Yalnızca `full_name`, `kpss_score_type`, `kpss_score`, `preferred_city` |
 | `POST /api/v1/users/me/password` | Parola değiştirme (`200 OK`) | Mevcut parolayı doğrular, Argon2id ile günceller ve diğer tüm oturum ailelerini sonlandırır |
+| `GET /api/v1/listings` | İlan listeleme ve filtreleme (`200 OK`) | Kamuya açık + opsiyonel Bearer (`is_bookmarked`); 8 sekme, 81 il, KPSS, puan, `q`, `updated_since` delta sync |
+| `GET /api/v1/listings/{listing_id}` | İlan detayı (`200 OK` / `404`) | Tüm 18 alan, `positions[]`, resmî kaynak bildirimi, opsiyonel `include_raw_text=true` |
+| `GET /api/v1/meta` | Uygulama meta verileri (`200 OK`) | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama ve kaynak özeti |
+| `GET/POST/PATCH/DELETE /api/v1/bookmarks*` | Kullanıcı favorileri (JWT + IDOR) | Kişisel favori ekleme (`201`/mükerrer `409`), not güncelleme, listeleme ve silme (`no-store`) |
+| `GET/PUT /api/v1/preferences` | Filtre & bildirim tercihleri (JWT) | 81 il/`TÜRKİYE GENELİ`, KPSS, puan, bildirim bayrakları, özet saati ve IANA zaman dilimi (`no-store`) |
 | `GET /api/v1/admin/users` | Kullanıcıları listele (`200 OK`, Admin) | RBAC `admin` zorunlu (`401`/`403`), sayfalanmış, `password_hash` hariç |
 | `GET /api/v1/admin/users/{user_id}` | Tekil kullanıcı detayı (`200 OK`, Admin) | RBAC `admin` zorunlu (normal kullanıcı `403`), `password_hash` hariç |
 | `PATCH /api/v1/admin/users/{user_id}/role` | Kullanıcı rolü güncelle (`200 OK`, Admin) | `user`/`admin`; yönetici kendi rolünü düşüremez (`400`) |
@@ -234,14 +253,14 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Mevcut Regresyon Testleri)
+# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Mevcut Regresyon Testleri — 78 test)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 2.5 uçtan uca E2E, OpenAPI ve fail-closed checkpoint testleri
-python -m pytest tests/test_stage2_e2e_checkpoint.py -v
+# Sadece Aşama 3.4 uçtan uca E2E, paylaşımlı Redis rate limit, Alembic 0001-0005 ve OpenAPI checkpoint testleri
+python -m pytest tests/test_stage3_e2e_checkpoint.py -v
 ```
 
 ---
@@ -249,6 +268,6 @@ python -m pytest tests/test_stage2_e2e_checkpoint.py -v
 ## 7. Git Branch Düzeni ve İlgili Belgeler
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
-- **`develop`**: Doğrulanmış entegrasyon dalı (`v2.0.0-alpha.2` Aşama 2 checkpoint'i).
-- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`).
+- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.3`** Aşama 3 checkpoint'i; önceki checkpoint: `v2.0.0-alpha.2`).
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`).
 - Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)

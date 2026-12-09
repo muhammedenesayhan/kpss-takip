@@ -1,6 +1,11 @@
 """Thread-safe sliding-window hız sınırlama (Rate Limiting) ve güvenilir IP çözümleme.
 
-- RateLimitStore soyutlaması ileride Redis / paylaşımlı mağazaya geçişi kolaylaştırır.
+- RateLimitStore protokolü hem yerel bellek içi (InMemorySlidingWindowStore) hem de
+  çoklu Uvicorn worker / konteyner ölçeği için atomik Redis Lua sliding-window
+  (RedisSlidingWindowStore) depolarını destekler.
+- Redis geçici olarak erişilemez olursa servisi çökertmeden ve hız sınırını kapatmadan
+  güvenli biçimde yerel InMemorySlidingWindowStore fallback'ine geçer; Redis parolaları
+  loglarda daima maskelenir.
 - X-Forwarded-For başlığı yalnızca yapılandırılmış TRUSTED_PROXIES listesinden gelen
   isteklerde dikkate alınır; güvenilmeyen istemcilerin IP spoofing denemeleri engellenir.
 - Sağlık kontrolü uçları (/health, /healthz, /api/v1/health, /api/v1/health/database)
@@ -9,17 +14,67 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import math
 import threading
 import time
+import uuid
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from fastapi import Request
 
 from app.core.config import ApiSettings
+from app.core.logging import mask_sensitive_text
+
+logger = logging.getLogger(__name__)
+
+_REDIS_SLIDING_WINDOW_LUA = """
+local key = KEYS[1]
+local now_ms = tonumber(ARGV[1])
+local window_ms = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local member = ARGV[4]
+
+local cutoff = now_ms - window_ms
+redis.call('ZREMRANGEBYSCORE', key, '-inf', cutoff)
+
+local count = redis.call('ZCARD', key)
+if count >= limit then
+    local oldest_pair = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+    local oldest_ms = now_ms
+    if oldest_pair and #oldest_pair >= 2 then
+        oldest_ms = tonumber(oldest_pair[2])
+    end
+    local retry_ms = (oldest_ms + window_ms) - now_ms
+    if retry_ms < 1000 then
+        retry_ms = 1000
+    end
+    return {0, 0, math.ceil(retry_ms / 1000)}
+end
+
+redis.call('ZADD', key, now_ms, member)
+redis.call('PEXPIRE', key, window_ms + 1000)
+
+local new_count = count + 1
+local remaining = limit - new_count
+if remaining < 0 then
+    remaining = 0
+end
+
+local oldest_pair = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local oldest_ms = now_ms
+if oldest_pair and #oldest_pair >= 2 then
+    oldest_ms = tonumber(oldest_pair[2])
+end
+local reset_ms = (oldest_ms + window_ms) - now_ms
+if reset_ms < 1000 then
+    reset_ms = 1000
+end
+return {1, remaining, math.ceil(reset_ms / 1000)}
+""".strip()
 
 
 @dataclass(frozen=True)
@@ -120,6 +175,129 @@ class InMemorySlidingWindowStore:
     def reset(self) -> None:
         with self._lock:
             self._buckets.clear()
+
+
+class RedisSlidingWindowStore:
+    """Çoklu worker / konteyner için atomik Redis Lua sliding-window hız sınırı deposu.
+
+    - Redis erişim/zaman aşımı hatalarında servisi çökertmez ve hız sınırını kapatmaz;
+      güvenli yerel InMemorySlidingWindowStore fallback'ine düşerek parolasız uyarı yazar.
+    - İstemci enjeksiyonu (client=...) ile Redis sunucusu gerektirmeyen deterministik
+      çoklu-worker testlerini destekler.
+    """
+
+    def __init__(
+        self,
+        redis_url: str = "",
+        *,
+        prefix: str = "kamu_firsat:rl",
+        client: Any | None = None,
+        fallback_store: InMemorySlidingWindowStore | None = None,
+        socket_timeout: float = 1.5,
+        socket_connect_timeout: float = 1.5,
+    ) -> None:
+        self._masked_url = mask_sensitive_text(redis_url) if redis_url else "<injected-client>"
+        self._prefix = (prefix or "kamu_firsat:rl").strip().rstrip(":") or "kamu_firsat:rl"
+        self._fallback = fallback_store or InMemorySlidingWindowStore()
+        self._fallback_count = 0
+
+        if client is not None:
+            self._client = client
+        elif redis_url:
+            import redis
+
+            self._client = redis.Redis.from_url(
+                redis_url,
+                decode_responses=True,
+                socket_timeout=socket_timeout,
+                socket_connect_timeout=socket_connect_timeout,
+            )
+        else:
+            raise ValueError("RedisSlidingWindowStore için redis_url veya client zorunludur.")
+
+    @property
+    def fallback_count(self) -> int:
+        return self._fallback_count
+
+    @property
+    def masked_url(self) -> str:
+        return self._masked_url
+
+    def _full_key(self, key: str) -> str:
+        return f"{self._prefix}:{key}"
+
+    def check_and_record(self, key: str, *, limit: int, window_seconds: int) -> RateLimitDecision:
+        now_wall = time.time()
+        now_ms = int(now_wall * 1000)
+        window_ms = int(window_seconds * 1000)
+        member = f"{now_ms}:{uuid.uuid4().hex}"
+        full_key = self._full_key(key)
+
+        try:
+            raw_result = self._client.eval(
+                _REDIS_SLIDING_WINDOW_LUA,
+                1,
+                full_key,
+                now_ms,
+                window_ms,
+                int(limit),
+                member,
+            )
+            allowed = bool(int(raw_result[0]))
+            remaining = max(0, int(raw_result[1]))
+            wait_seconds = max(1, int(raw_result[2]))
+            reset_epoch = int(math.ceil(now_wall + wait_seconds))
+            return RateLimitDecision(
+                allowed=allowed,
+                limit=limit,
+                remaining=remaining if allowed else 0,
+                reset_epoch=reset_epoch,
+                retry_after=0 if allowed else wait_seconds,
+            )
+        except Exception as exc:
+            self._fallback_count += 1
+            safe_err = mask_sensitive_text(str(exc))
+            logger.warning(
+                "Redis hız sınırı mağazasına erişilemedi (%s, %s: %s); yerel bellek fallback kullanılıyor.",
+                self._masked_url,
+                exc.__class__.__name__,
+                safe_err,
+            )
+            return self._fallback.check_and_record(
+                key,
+                limit=limit,
+                window_seconds=window_seconds,
+            )
+
+    def reset(self) -> None:
+        try:
+            if hasattr(self._client, "scan_iter"):
+                keys = list(self._client.scan_iter(match=f"{self._prefix}:*"))
+                if keys:
+                    self._client.delete(*keys)
+        except Exception as exc:
+            logger.warning(
+                "Redis hız sınırı anahtarları sıfırlanamadı (%s: %s).",
+                self._masked_url,
+                mask_sensitive_text(str(exc)),
+            )
+        finally:
+            self._fallback.reset()
+
+
+def build_rate_limit_store(
+    settings: ApiSettings,
+    *,
+    redis_client: Any | None = None,
+) -> RateLimitStore:
+    """Yapılandırmaya göre Redis veya yerel bellek hız sınırı mağazasını üretir."""
+    if redis_client is not None or (settings.rate_limit_redis_url or "").strip():
+        return RedisSlidingWindowStore(
+            redis_url=settings.rate_limit_redis_url,
+            prefix=settings.rate_limit_redis_prefix,
+            client=redis_client,
+        )
+    return InMemorySlidingWindowStore()
 
 
 def _ip_matches_trusted_proxy(peer_ip: str, trusted_proxies: Sequence[str]) -> bool:

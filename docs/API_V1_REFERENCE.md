@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.2`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.3`)
 
-Bu belge, **Aşama 2 (2.1–2.5)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü) ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -27,6 +27,15 @@ Bu belge, **Aşama 2 (2.1–2.5)** kapsamında tamamlanan Kamu Fırsat FastAPI b
 | `GET` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Oturum açmış kullanıcının kendi profili (`password_hash` hariç) |
 | `PATCH` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Güvenli profil alanlarını günceller (`extra="forbid"` mass-assignment engeli) |
 | `POST` | `/api/v1/users/me/password` | Bearer (`user`/`admin`) | `5 / dk` | `200 OK` | Mevcut parolayı doğrular, Argon2id ile günceller, diğer oturumları iptal eder |
+| `GET` | `/api/v1/listings` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Ana ilan listeleme, Türkçe filtreleme, delta sync (`updated_since`) ve sayfalama |
+| `GET` | `/api/v1/listings/{listing_id}` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Tüm ilan detayları, `positions[]`, resmî kaynak bildirimi ve opsiyonel `raw_text` |
+| `GET` | `/api/v1/meta` | Herkese açık | `120 / dk` | `200 OK` | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama & kaynak özeti |
+| `GET` | `/api/v1/bookmarks` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Yalnızca oturum açmış kullanıcının favorileri (sayfalanmış, `no-store`) |
+| `POST` | `/api/v1/bookmarks/{listing_id}` | Bearer (`user`/`admin`) | `120 / dk` | `201 Created` | İlanı favorilere ekle (opsiyonel `{"note": "..."}`, mükerrer: `409`, yok: `404`) |
+| `PATCH` | `/api/v1/bookmarks/{listing_id}` | Bearer (Sahip) | `120 / dk` | `200 OK` | Kullanıcının kendi favori notunu güncelle (IDOR korumalı; başkası: `404`) |
+| `DELETE` | `/api/v1/bookmarks/{listing_id}` | Bearer (Sahip) | `120 / dk` | `200 OK` | Kullanıcının kendi favorisini sil (IDOR korumalı; başkası: `404`) |
+| `GET` | `/api/v1/preferences` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının filtre & bildirim tercihleri (yoksa güvenli varsayılanlar, `no-store`) |
+| `PUT` | `/api/v1/preferences` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | 81 il, KPSS, puan, bildirim bayrakları, özet saati (0–23) ve IANA zaman dilimini kaydet |
 | `GET` | `/api/v1/admin/users` | Bearer (`admin`) | `120 / dk` | `200 OK` | Sayfalanmış kullanıcı listesi (`page`, `page_size`, `role`, `is_active`) |
 | `GET` | `/api/v1/admin/users/{user_id}` | Bearer (`admin`) | `120 / dk` | `200 OK` | Tekil kullanıcı detayı (`password_hash` hariç) |
 | `PATCH` | `/api/v1/admin/users/{user_id}/role` | Bearer (`admin`) | `120 / dk` | `200 OK` | Kullanıcı rolünü `user`/`admin` yapar (admin kendi rolünü düşüremez: `400`) |
@@ -43,7 +52,7 @@ Bu belge, **Aşama 2 (2.1–2.5)** kapsamında tamamlanan Kamu Fırsat FastAPI b
   - `X-Frame-Options: DENY`
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `Permissions-Policy: geolocation=(), microphone=(), camera=()`
-- **Hassas Uçlarda (`/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/admin/*`):**
+- **Hassas Uçlarda (`/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/admin/*`, `/api/v1/bookmarks/*`, `/api/v1/preferences`):**
   - `Cache-Control: no-store`
   - `Pragma: no-cache`
 - **Üretim Ortamında (`APP_ENV=production`):**
@@ -223,6 +232,42 @@ Yanıt:
 - **`PATCH /api/v1/admin/users/{user_id}/role`** (`200 OK`): Gövde `{"role": "admin"}` veya `{"role": "user"}`.
 - **`PATCH /api/v1/admin/users/{user_id}/status`** (`200 OK`): Gövde `{"is_active": false}` &rarr; Yanıt `{"user": {...}, "revoked_sessions": 2}`.
 
+### 3.7 İlan Listeleme, Detay, Meta, Favoriler ve Tercihler (Aşama 3.3)
+
+- **Opsiyonel Bearer Kuralı (`/api/v1/listings`, `/api/v1/listings/{listing_id}`):**
+  - `Authorization` başlığı gönderilmezse uçlar kamuya açık çalışır (`is_bookmarked: false`).
+  - `Authorization: Bearer <token>` gönderilmişse token katı biçimde doğrulanır; geçersiz, süresi dolmuş veya iptal edilmiş token sessizce yok sayılmaz (`401 Unauthorized`).
+
+- **`GET /api/v1/listings`** (`200 OK`) — Desteklenen sorgu parametreleri:
+  - `tab`: `active` *(varsayılan)* | `new` *(son 48 saat)* | `approaching` *(son 3 gün)* | `urgent` *(son 1 gün)* | `nokpss` | `attention` | `past` | `all`
+  - `city`: 81 ilden biri (Türkçe duyarlı); `include_nationwide=true` *(varsayılan)* ile `TÜRKİYE GENELİ` ilanları da dahil edilir.
+  - `institution`: Kurum adında Türkçe-duyarlı kısmi arama.
+  - `kpss_type`: `P94` | `P93` | `P3` | `NONE`.
+  - `max_min_score`: `0`–`100` (`min_score_numeric IS NULL` veya `<= max_min_score`).
+  - `include_special`: `true` *(varsayılan)* / `false` (`false` ise özel şartlı ilanlar gizlenir).
+  - `include_uncertain`: `false` *(varsayılan)* / `true`.
+  - `q`: Başlık, kurum, pozisyon özeti ve şehirde Türkçe-duyarlı arama.
+  - `updated_since`: ISO-8601 UTC zaman damgası (Android Room delta sync: `updated_at >= updated_since`, `updated_at` boşsa `last_seen_at` fallback).
+  - `sort`: `deadline_asc` *(varsayılan, `end_date` boş olanlar sonda)* | `newest` | `updated_desc`.
+  - `page` (`>= 1`), `limit` (`1`–`50`, varsayılan `20`).
+  - Yanıt ayrıca Google Play *Government Apps* uyumu için bağımsız bilgilendirme `disclaimer` ve `server_time_utc` alanlarını içerir.
+
+- **`GET /api/v1/listings/{listing_id}?include_raw_text=false`** (`200 OK` / `404 Not Found`):
+  - Tüm özet alanlara ek olarak `education_req`, `age_req`, `special_conditions`, `application_method`, `discovered_via`, `eligibility_reasons`, `verification_note`, `positions[]`, `first_seen_at`, `last_seen_at`, `disclaimer`, `official_source_notice` ve yalnızca `include_raw_text=true` ise `raw_text` döndürür. `not_job`/`ineligible` veya olmayan ID için `404` döner.
+
+- **`GET /api/v1/meta`** (`200 OK`):
+  - `provinces` (81 il), `kpss_types` (`["P94", "P93", "P3", "NONE"]`), `institutions` (aktif uygun kurumlardan tekil liste), `counts` (`active`, `new`, `approaching`, `urgent`, `nokpss`, `attention`, `past`), `last_scan` (dahili log/hata detayı olmadan özet), `sources_summary` (`total`, `healthy`, `failing`, `other`), `server_time_utc`, `disclaimer`.
+
+- **Favoriler (`/api/v1/bookmarks*`, JWT + IDOR korumalı, `Cache-Control: no-store`):**
+  - `GET /api/v1/bookmarks?page=1&limit=20` (`200 OK`)
+  - `POST /api/v1/bookmarks/{listing_id}` (`201 Created`, opsiyonel gövde `{"note": "..."}`, mükerrer `409`, olmayan ilan `404`)
+  - `PATCH /api/v1/bookmarks/{listing_id}` (`200 OK`, gövde `{"note": "..."}`, başka kullanıcı veya olmayan kayıt `404`)
+  - `DELETE /api/v1/bookmarks/{listing_id}` (`200 OK`, başka kullanıcı veya olmayan kayıt `404`)
+
+- **Tercihler (`/api/v1/preferences`, JWT, `Cache-Control: no-store`):**
+  - `GET /api/v1/preferences` (`200 OK` — kayıt yoksa varsayılanlar döner)
+  - `PUT /api/v1/preferences` (`200 OK` — `cities`, `kpss_types` >= 1, `user_kpss_score` 0–100, `digest_hour` 0–23, `timezone` IANA `ZoneInfo` doğrulamalı; geçersiz veri `422`)
+
 ---
 
 ## 4. Android İstemcisi (Retrofit + OkHttp) için JWT Oturum Akışı
@@ -243,3 +288,18 @@ Gelecek Android uygulaması (Aşama 5) sunucunun **Refresh Token Rotation + Reus
    - İstemci, `access_expires_at` süresine `< 60 sn` kaldığında arka planda tek kilitli yenileme yapabilir.
    - `429` yanıtlarında `Retry-After` başlığına saygı gösterilip kullanıcıya kalan bekleme süresi net biçimde gösterilmelidir (`error.code == "ACCOUNT_LOCKED"` veya `"RATE_LIMIT_EXCEEDED"`).
 5. **Çıkış (`Logout`):** Kullanıcı çıkış yaptığında önce `POST /api/v1/auth/logout` (veya tüm cihazlar için `/logout-all`) çağrılır; ağ hatası olsa dahi yerel şifreli token deposu ve Room önbelleğindeki kullanıcıya özel veriler temizlenir.
+
+---
+
+## 5. Çoklu Worker / Konteyner Hız Sınırlama (Opsiyonel Redis Adaptörü — Aşama 3.4)
+
+Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemorySlidingWindowStore` ile çalışır. Birden fazla Uvicorn worker veya konteyner kopyası arkasında ortak hız sınırı paylaşmak için `RATE_LIMIT_REDIS_URL` (veya `REDIS_URL`) ortam değişkeni tanımlanabilir:
+
+| Ortam Değişkeni | Varsayılan | Açıklama |
+| :--- | :--- | :--- |
+| `RATE_LIMIT_REDIS_URL` | `""` *(boş)* | Doluysa `RedisSlidingWindowStore` etkinleşir (`redis://` veya TLS `rediss://`); boşsa `InMemorySlidingWindowStore` kullanılır |
+| `RATE_LIMIT_REDIS_PREFIX` | `kamu_firsat:rl` | Redis anahtar öneki (ortam/servis çakışmalarını önler) |
+
+- **Atomik Sliding-Window:** Yarış durumlarını (race condition) önlemek için `ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE` adımları tek bir Redis Lua betiği içinde atomik çalıştırılır.
+- **Güvenli Hata Toleransı (Safe Fallback):** Redis geçici olarak erişilemez olursa (`ConnectionError`, `TimeoutError`) servis çökmez ve hız sınırı kapatılmaz; otomatik olarak yerel `InMemorySlidingWindowStore` fallback'ine düşülür ve `app.core.rate_limit` uyarı logu yazar.
+- **Sır Maskeleme:** `app/core/logging.py` içindeki `SecretMaskingFilter`, `redis://` ve `rediss://` URL'lerindeki parolaları (`user:PASS@` ve `:PASS@`) hem uyarı loglarında hem hata kayıtlarında otomatik olarak `***` ile maskeler.
