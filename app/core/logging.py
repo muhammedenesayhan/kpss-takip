@@ -1,6 +1,7 @@
 """Merkezi loglama altyapısı ve hassas bilgi maskeleme filtresi.
 
-- Veritabanı parolaları, Bearer token'lar, şifre parametreleri ve bot token'ları
+- Veritabanı parolaları, JWT token'ları (eyJ...), JWT_SECRET_KEY değerleri,
+  Argon2 hash'leri, Bearer token'lar, oturum token'ları ve şifre parametreleri
   log kayıtlarına yazılmadan önce otomatik maskelenir.
 - İstek bazlı request_id korelasyonu için ContextVar destekler.
 """
@@ -8,34 +9,46 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from contextvars import ContextVar
 from datetime import datetime, timezone
 
 request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 
-# Hassas kalıp maskeleme kuralları (parola/token/hash sızıntısını önler)
+# Hassas kalıp maskeleme kuralları (parola/token/hash/JWT sızıntısını önler)
 _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # postgresql+psycopg://user:password@host veya postgres://user:password@host
     (re.compile(r"(postgres(?:ql)?(?:\+\w+)?://[^:\s/@]+:)([^@\s]+)(@)", re.IGNORECASE), r"\1***\3"),
     # Argon2id / Argon2i / Argon2d parola hash'leri
     (re.compile(r"\$argon2(?:id|i|d)\$[^\s'\",;]+", re.IGNORECASE), "***REDACTED_ARGON2_HASH***"),
+    # JWT token'ları (imzalı veya alg=none 3 parçalı eyJ...)
+    (re.compile(r"\beyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]*"), "***REDACTED_JWT***"),
     # Kamu Fırsat sunucu oturum token'ları
     (re.compile(r"\bkf_sess_[A-Za-z0-9_\-]{16,}\b"), "***REDACTED_SESSION_TOKEN***"),
     # Bearer <token>
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-+/=]+", re.IGNORECASE), r"\1***"),
     # Telegram bot token biçimi (1234567890:AA...)
     (re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{20,}\b"), "***REDACTED_TOKEN***"),
-    # password=..., secret=..., api_key=..., token=...
-    (re.compile(r"((?:password|passwd|password_hash|secret|api[_-]?key|token|access_token)\s*[=:]\s*)([^\s,;'\"]+)", re.IGNORECASE), r"\1***"),
+    # password=..., secret=..., jwt_secret_key=..., refresh_token=..., token=...
+    (
+        re.compile(
+            r"((?:password|passwd|password_hash|jwt_secret_key|secret_key|secret|api[_-]?key|refresh_token|access_token|token)\s*[=:]\s*)([^\s,;'\"]+)",
+            re.IGNORECASE,
+        ),
+        r"\1***",
+    ),
 )
 
 
 def mask_sensitive_text(text: str) -> str:
-    """Metin içindeki olası parola, DSN şifresi ve token desenlerini maskeler."""
+    """Metin içindeki olası parola, DSN şifresi, JWT ve JWT_SECRET_KEY değerlerini maskeler."""
     if not text:
         return text
     masked = text
+    env_jwt_secret = os.getenv("JWT_SECRET_KEY", "").strip()
+    if len(env_jwt_secret) >= 16 and env_jwt_secret in masked:
+        masked = masked.replace(env_jwt_secret, "***REDACTED_JWT_SECRET***")
     for pattern, repl in _MASK_PATTERNS:
         masked = pattern.sub(repl, masked)
     return masked

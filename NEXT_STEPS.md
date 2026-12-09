@@ -20,44 +20,36 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 
 ---
 
-## Aşama 2 — FastAPI Backend, Güvenlik ve Mobil API Katmanı (2.1–2.5 Alt Aşamaları)
+## Aşama 2 — FastAPI Backend, Kimlik Doğrulama ve Güvenlik Katmanı (2.1–2.5 Alt Aşamaları)
 
 ### Aşama 2.1 — FastAPI Backend Temel Mimarisi *(TAMAMLANDI)*
 **Branch:** `feature/stage-2-fastapi-core` (`3662829`, CI `#48324324741` yeşil)
-- [x] `app/core/` (`config.py`, `database.py`, `logging.py`, `exceptions.py`), `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`.
-- [x] `/api/v1/` sürümleme, `GET /`, `GET /health`, `GET /api/v1/health`, `GET /api/v1/health/database` (`200`/`503`, sıfır gizli bilgi) ve ortam duyarlı Swagger (`/docs`, `/redoc`, `/openapi.json`).
+- [x] `app/core/`, `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`.
+- [x] `/api/v1/` sürümleme, `GET /`, `GET /health`, `GET /api/v1/health`, `GET /api/v1/health/database` ve ortam duyarlı Swagger.
 
-### Aşama 2.2 — Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-2-user-auth`
-- [x] `users` & `user_sessions` modelleri ve `0002_add_users_and_sessions` Alembic migrasyonu (SQLite + PostgreSQL 16 `alembic check` 0 fark, `downgrade -1` mevcut 5 tabloyu korur).
-- [x] `app/core/security.py`: OWASP Argon2id hashleme, sabit zamanlı doğrulama, otomatik rehash, dummy timing koruması, güçlü parola politikası ve SHA-256 özetli 256-bit oturum token'ları.
-- [x] `/api/v1/auth/register`, `/login`, `/logout`, `/logout-all` ve `/api/v1/users/me` (`GET`/`PATCH`), `/api/v1/users/me/password` (mass-assignment korumalı).
-- [x] `401/403/409` hata sınıfları, genişletilmiş log maskeleme ve `34/34 pytest PASSED`.
+### Aşama 2.2 — Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) *(TAMAMLANDI)*
+**Branch:** `feature/stage-2-user-auth` (`c701027`, CI `#48376182574` yeşil)
+- [x] `users` & `user_sessions` modelleri, `0002_add_users_and_sessions` migrasyonu, OWASP Argon2id, dummy timing koruması, mass-assignment korumalı kayıt/profil/parola uç noktaları.
 
-### Aşama 2.3 — JWT Access/Refresh Token Rotation ve RBAC Yönetim Yetkilendirmesi *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-2-jwt-rbac`
-- Kısa ömürlü JWT access token + döndürülebilir (rotation) ve iptal edilebilir refresh token altyapısı (`refresh_tokens` / `user_sessions` entegrasyonu).
-- Rol tabanlı erişim kontrolü (RBAC: `user` vs. `admin`), yönetici uç noktaları ve güvenli token yenileme/iptal testleri.
+### Aşama 2.3 — JWT Access/Refresh Token Yönetimi ve RBAC *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-2-jwt-rbac`
+- [x] `PyJWT>=2.9`, `APP_ENV=production` fail-closed `JWT_SECRET_KEY`, `alg="none"` reddi ve JWT/secret log maskelemesi.
+- [x] `0003_jwt_refresh_tokens_and_rbac` migrasyonu (`jti`, `family_id`, `replaced_by_jti`, `revoked_reason`; SQLite + PG 16 `alembic check` 0 fark).
+- [x] Access/Refresh JWT çifti, `POST /api/v1/auth/refresh` rotation + reuse detection (aile iptali), `GET /api/v1/auth/sessions`.
+- [x] `require_roles` / `require_admin` RBAC koruması ve `/api/v1/admin/users`, `/role`, `/status` uç noktaları (`41/41 pytest PASSED`).
 
-### Aşama 2.4 — İleri Güvenlik Sertleştirmesi, Rate Limiting ve Audit Logging
+### Aşama 2.4 — Rate Limiting, Brute-Force Koruması, IDOR, CORS ve Üretim Sertleştirmesi *(SIRADAKİ)*
 **Planlanan Branch:** `feature/stage-2-security-hardening`
-- Üretimde boş/zayıf `ADMIN_PASSWORD` ile başlama engeli.
-- Rate limiting ve brute-force giriş koruması / hesap kilitleme politikası.
-- IDOR/BOLA çoklu kaynak sahiplik kontrolleri, gelişmiş CORS/güvenlik başlıkları ve hassas işlem audit logging.
+- Rate limiting ve brute-force giriş/hesap kilitleme koruması.
+- IDOR/BOLA çoklu kaynak sahiplik kontrolleri, güvenlik HTTP başlıkları ve gelişmiş CORS sertleştirmesi.
+- Üretimde boş/zayıf `ADMIN_PASSWORD` ile başlama engeli ve hassas işlemler için yapısal audit logging.
 
-### Aşama 2.5 — İlan API'si (`/api/v1/listings`), Dağıtık Kilit, Eski Bildirim İzolasyonu ve P94 Kalkanı
-**Planlanan Branch:** `feature/stage-2-listings-api-and-locks`
-- `pipeline.py` için PostgreSQL dağıtık kilidi (`pg_try_advisory_lock`) ve eski Telegram/SMTP kodlarının tam izolasyonu.
-- Yeni Alembic migrasyonu: `listings` yapısal filtreleme alanları + veri kayıpsız backfill, kullanıcı tercih/favori/cihaz/bildirim tabloları (`push_deliveries` UNIQUE).
-- `/api/v1/listings` (81 il, kurum, KPSS türü, taban puan, arama, sayfalama, `updated_since`), `/api/v1/listings/{id}`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `DELETE /api/v1/devices/me` (KVKK) ve P94 geriye dönük uyumluluk regresyon kalkanı.
+### Aşama 2.5 — Aşama 2 Güvenlik Denetimi, Entegrasyon ve Kararlı Sürüm Checkpoint'i
+- Tüm Aşama 2 (2.1–2.4) güvenlik ve regresyon testlerinin kapsamlı doğrulaması, `develop` entegrasyonu ve doğrulanmış sürüm etiketi.
 
 ---
 
-## Aşama 3 — Firebase Cloud Messaging (FCM) Push Bildirim Motoru
-- `firebase-admin` SDK, `push_deliveries` claim-before-send, geçersiz token temizliği ve çoklu worker çift bildirim engelleme testleri.
-
-## Aşama 4 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room)
-- Offline-first Room önbelleği, `/api/v1` Retrofit entegrasyonu, ilan listesi/detay/favori/ayarlar ekranları ve Google Play bağımsız bilgilendirme feragatnamesi.
-
-## Aşama 5 — Android FCM Push, Deep Link, Bulut Dağıtımı ve Yayın Hazırlığı
-- Canlı HTTPS bulut backend + yönetilen PostgreSQL + günlük yedek + Android FCM + Play Store güncel politika doğrulaması (`v2.0.0`).
+## Sonraki Aşamalar (Aşama 3+)
+- **İlan API'si, Dağıtık Kilit ve P94 Kalkanı:** `pg_try_advisory_lock`, eski Telegram/SMTP izolasyonu, `/api/v1/listings` (81 il, kurum, KPSS, taban puan, arama, sayfalama, delta sync), `DELETE /api/v1/devices/me` (KVKK) ve P94 regresyon kalkanı.
+- **Firebase Cloud Messaging (FCM):** `firebase-admin`, `push_deliveries` claim-before-send UNIQUE koruması, çoklu worker çift bildirim testi.
+- **Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room):** Offline-first Room, `/api/v1` Retrofit + JWT refresh interceptor, FCM push, Google Play bağımsız bilgilendirme feragatnamesi ve canlı bulut dağıtımı (`v2.0.0`).

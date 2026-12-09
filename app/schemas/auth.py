@@ -1,6 +1,7 @@
-"""Kimlik doğrulama (kayıt, giriş, çıkış) Pydantic v2 şemaları."""
+"""Kimlik doğrulama (kayıt, JWT giriş, refresh rotation, oturumlar ve çıkış) Pydantic v2 şemaları."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Literal
 
@@ -89,12 +90,23 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    """POST /api/v1/auth/login yanıtı (sunucu oturum token'ı; JWT değildir)."""
+    """POST /api/v1/auth/login ve POST /api/v1/auth/refresh JWT çift yanıtı."""
 
-    access_token: str = Field(..., description="Kriptografik güvenli sunucu oturum anahtarı")
-    token_type: Literal["bearer"] = "bearer"
-    expires_at: datetime
+    token_type: Literal["Bearer"] = "Bearer"
+    access_token: str = Field(..., description="Kısa ömürlü imzalı JWT access token")
+    refresh_token: str = Field(..., description="Döndürülebilir (rotation) imzalı JWT refresh token")
+    access_token_expires_in: int = Field(..., ge=1, description="Access token geçerlilik süresi (saniye)")
+    access_expires_at: datetime
+    refresh_expires_at: datetime
     user: UserPublicResponse
+
+
+class RefreshTokenRequest(BaseModel):
+    """POST /api/v1/auth/refresh istek şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    refresh_token: str = Field(..., min_length=20, max_length=2048)
 
 
 class LogoutResponse(BaseModel):
@@ -102,3 +114,22 @@ class LogoutResponse(BaseModel):
 
     message: str
     revoked_sessions: int = Field(..., ge=0)
+
+
+class SessionItemResponse(BaseModel):
+    """Aktif kullanıcı oturumu özet şeması (token_hash veya ham token ASLA içermez)."""
+
+    id: uuid.UUID
+    created_at: datetime
+    last_used_at: datetime | None = None
+    expires_at: datetime
+    user_agent: str | None = None
+    ip_address: str | None = None
+    is_current: bool
+
+
+class SessionListResponse(BaseModel):
+    """GET /api/v1/auth/sessions yanıtı."""
+
+    sessions: list[SessionItemResponse]
+    total: int = Field(..., ge=0)

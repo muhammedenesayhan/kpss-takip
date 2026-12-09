@@ -169,7 +169,16 @@ class EmailLog(Base):
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
+ALLOWED_ROLES = (ROLE_USER, ROLE_ADMIN)
 ALLOWED_KPSS_SCORE_TYPES = ("P94", "P93", "P3", "NONE")
+
+REVOKE_REASON_LOGOUT = "logout"
+REVOKE_REASON_LOGOUT_ALL = "logout_all"
+REVOKE_REASON_ROTATED = "rotated"
+REVOKE_REASON_REUSE_DETECTED = "reuse_detected"
+REVOKE_REASON_PASSWORD_CHANGED = "password_changed"
+REVOKE_REASON_USER_DEACTIVATED = "user_deactivated"
+REVOKE_REASON_EXPIRED = "expired"
 
 
 class User(Base):
@@ -207,7 +216,7 @@ class User(Base):
 
 
 class UserSession(Base):
-    """Kriptografik rastgele oturum token'ı (yalnızca SHA-256 özeti saklanır)."""
+    """JWT refresh token ailesi ve oturum kaydı (yalnızca SHA-256 özeti saklanır)."""
 
     __tablename__ = "user_sessions"
 
@@ -218,9 +227,13 @@ class UserSession(Base):
         index=True,
         nullable=False,
     )
+    jti: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    family_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), index=True, nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
     is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -230,6 +243,9 @@ class UserSession(Base):
     user_agent: Mapped[str | None] = mapped_column(String(512), nullable=True)
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
-    __table_args__ = (Index("ix_user_sessions_user_active", "user_id", "is_revoked"),)
+    __table_args__ = (
+        Index("ix_user_sessions_user_active", "user_id", "is_revoked"),
+        Index("ix_user_sessions_family_active", "family_id", "is_revoked"),
+    )
 
     user: Mapped[User] = relationship("User", back_populates="sessions")

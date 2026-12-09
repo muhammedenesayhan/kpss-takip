@@ -1,6 +1,7 @@
-"""API v1 ortak kimlik doğrulama bağımlılıkları (Bearer oturum doğrulaması)."""
+"""API v1 kimlik doğrulama ve rol tabanlı yetkilendirme (RBAC) bağımlılıkları."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import Depends
@@ -9,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
-from app.core.exceptions import UnauthorizedError
-from app.models import User, UserSession
+from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.models import ROLE_ADMIN, User, UserSession
 from app.services.auth_service import AuthService
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -18,7 +19,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 @dataclass(frozen=True)
 class AuthenticatedContext:
-    """Doğrulanmış kullanıcı ve aktif sunucu oturumu bilgisi."""
+    """Doğrulanmış kullanıcı ve aktif JWT oturum ailesi bilgisi."""
 
     user: User
     session: UserSession
@@ -29,10 +30,31 @@ def get_current_auth(
     db: Session = Depends(get_db),
     api_settings: ApiSettings = Depends(get_api_settings),
 ) -> AuthenticatedContext:
-    """Authorization: Bearer <token> başlığını veritabanı SHA-256 oturumuyla doğrular."""
+    """Authorization: Bearer <access_jwt> başlığını ve oturum ailesini doğrular."""
     if credentials is None or (credentials.scheme or "").lower() != "bearer":
-        raise UnauthorizedError("Geçerli bir Bearer oturum anahtarı gereklidir.")
+        raise UnauthorizedError("Geçerli bir Bearer erişim anahtarı gereklidir.")
 
     service = AuthService(db, api_settings)
-    user, session_obj = service.authenticate_token(credentials.credentials)
+    user, session_obj = service.authenticate_access_token(credentials.credentials)
     return AuthenticatedContext(user=user, session=session_obj)
+
+
+def require_roles(*allowed_roles: str) -> Callable[..., AuthenticatedContext]:
+    """Belirtilen rollerden birine sahip kimliği doğrulanmış kullanıcı zorunlu kılar.
+
+    - Kimlik doğrulaması yoksa 401 Unauthorized (get_current_auth üzerinden)
+    - Giriş yapılmış ancak yetkisiz rolse 403 Forbidden döndürür.
+    """
+    allowed = frozenset(allowed_roles)
+
+    def _role_guard(
+        auth: AuthenticatedContext = Depends(get_current_auth),
+    ) -> AuthenticatedContext:
+        if auth.user.role not in allowed:
+            raise ForbiddenError("Bu işlem için yeterli yetkiniz bulunmamaktadır.")
+        return auth
+
+    return _role_guard
+
+
+require_admin = require_roles(ROLE_ADMIN)

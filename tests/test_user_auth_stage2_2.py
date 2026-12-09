@@ -104,9 +104,7 @@ def test_alembic_0002_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
 
     for db_url in (sqlite_url, pg_url):
         cfg = _make_alembic_config(db_url)
-        command.upgrade(cfg, "head")
-        # 0 şema farkı doğrulaması
-        command.check(cfg)
+        command.upgrade(cfg, "0002_add_users_and_sessions")
 
         eng = create_db_engine(db_url)
         try:
@@ -147,7 +145,7 @@ def test_alembic_0002_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 ).scalar()
                 assert kept == 1
 
-            # Re-Upgrade -> 0002_add_users_and_sessions
+            # Re-Upgrade -> head (0003) ve 0 fark kontrolü
             command.upgrade(cfg, "head")
             command.check(cfg)
             tables_reup = set(inspect(eng).get_table_names())
@@ -298,14 +296,14 @@ def test_login_errors_inactive_account_session_hash_and_auto_rehash(pg_auth_env)
     assert r_ok.status_code == 200
     login_data = r_ok.json()
     token = login_data["access_token"]
-    assert login_data["token_type"] == "bearer"
-    assert token.startswith("kf_sess_")
-    # Bu aşamada JWT üretilmemeli (3 parçalı noktalı JWT değil)
-    assert token.count(".") != 2
+    refresh_token = login_data["refresh_token"]
+    assert login_data["token_type"] == "Bearer"
+    assert token.count(".") == 2
+    assert refresh_token.count(".") == 2
     assert "password_hash" not in login_data["user"]
     assert plain_pw not in r_ok.text
 
-    # DB'de ham token yerine yalnızca SHA-256 özeti saklanmalı ve otomatik rehash yapılmış olmalı
+    # DB'de ham refresh token yerine yalnızca SHA-256 özeti saklanmalı ve otomatik rehash yapılmış olmalı
     with SessionTesting() as s:
         u = s.scalars(select(User).where(User.email == "uye@example.com")).first()
         assert u.last_login_at is not None
@@ -314,8 +312,8 @@ def test_login_errors_inactive_account_session_hash_and_auto_rehash(pg_auth_env)
 
         sess = s.scalars(select(UserSession).where(UserSession.user_id == u.id)).first()
         assert sess is not None
-        assert sess.token_hash == hash_session_token(token)
-        assert sess.token_hash != token
+        assert sess.token_hash == hash_session_token(refresh_token)
+        assert sess.token_hash != refresh_token
         assert sess.user_agent == "KamuFirsatTest/1.0"
         assert sess.is_revoked is False
 
@@ -371,9 +369,11 @@ def test_logout_logout_all_and_expired_session_rejected(pg_auth_env):
     assert client.get("/api/v1/users/me", headers={"Authorization": "Basic abc"}).status_code == 401
 
     # Süresi dolmuş oturum -> 401
-    t4 = client.post("/api/v1/auth/login", json={"email": "oturum@example.com", "password": pw}).json()["access_token"]
+    login4 = client.post("/api/v1/auth/login", json={"email": "oturum@example.com", "password": pw}).json()
+    t4 = login4["access_token"]
+    r4 = login4["refresh_token"]
     with SessionTesting() as s:
-        sess = s.scalars(select(UserSession).where(UserSession.token_hash == hash_session_token(t4))).first()
+        sess = s.scalars(select(UserSession).where(UserSession.token_hash == hash_session_token(r4))).first()
         sess.expires_at = datetime.now(timezone.utc) - timedelta(minutes=5)
         s.commit()
     assert client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {t4}"}).status_code == 401

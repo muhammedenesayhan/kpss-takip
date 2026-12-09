@@ -4,59 +4,40 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 2.2: Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) (`feature/stage-2-user-auth`)
+## [Unreleased] — Aşama 2.3: JWT Access/Refresh Token Rotation ve RBAC (`feature/stage-2-jwt-rbac`)
 
 ### Eklenenler
-- **Veritabanı Modelleri ve Migrasyon (`app/models.py`, `alembic/versions/0002_add_users_and_sessions.py`):**
-  - `users` (UUID PK, unique/index `email`, `password_hash`, `full_name`, `role`, `kpss_score_type`, `kpss_score`, `preferred_city`, `is_active`, `is_verified`, `created_at`, `updated_at`, `last_login_at`) ve `user_sessions` (UUID PK, `user_id` FK `ON DELETE CASCADE`, unique/index SHA-256 `token_hash`, `is_revoked`, `expires_at`, `revoked_at`, `created_at`, `last_used_at`, `user_agent`, `ip_address`) tabloları.
-  - PostgreSQL 16 ve SQLite uyumlu `0002_add_users_and_sessions` migrasyonu (`down_revision = 0001_initial_baseline`, mevcut 5 tabloya dokunmaz).
-- **Argon2id Parola Güvenliği ve Oturum Token'ları (`app/core/security.py`):**
-  - OWASP uyumlu Argon2id hashleme, sabit zamanlı doğrulama, otomatik rehash (`check_needs_rehash`), bilinmeyen e-posta denemeleri için sahte (dummy) zamanlama koruması ve güçlü parola politikası (8–128 karakter, büyük/küçük harf, rakam).
-  - 256-bit kriptografik rastgele sunucu oturum token'ı (`kf_sess_...`) ve veritabanında yalnızca SHA-256 özeti saklama (`SESSION_TTL_HOURS`).
-- **Auth & Profil Uç Noktaları (`app/schemas/auth.py`, `app/schemas/user.py`, `app/repositories/`, `app/services/`, `app/api/v1/`):**
-  - `POST /api/v1/auth/register` (`201 Created`, `409 Conflict`, `extra="forbid"` mass-assignment koruması, sunucu taraflı `role="user"`).
-  - `POST /api/v1/auth/login` (`200 OK`, birleşik güvenli `401` mesajı, pasif hesap `403`).
-  - `POST /api/v1/auth/logout` (`200 OK`) ve `POST /api/v1/auth/logout-all` (`200 OK`).
-  - `GET /api/v1/users/me`, `PATCH /api/v1/users/me` (yalnızca güvenli profil alanları) ve `POST /api/v1/users/me/password` (diğer oturumları otomatik sonlandırır).
-- **Hata Sınıfları ve Log Maskeleme (`app/core/exceptions.py`, `app/core/logging.py`):**
-  - `UnauthorizedError` (401), `ForbiddenError` (403), `ConflictError` (409).
-  - `SecretMaskingFilter` içine Argon2 hash (`$argon2id$...`) ve oturum token (`kf_sess_...`) maskelemesi eklendi.
-- **Testler (`tests/test_user_auth_stage2_2.py`):**
-  - 7 kapsamlı test grubu (Alembic 0002 SQLite + PG 16, kayıt/normalizasyon/409/Argon2id, zayıf parola & mass-assignment reddi, giriş/401/403/rehash/SHA-256 oturum, logout/logout-all/süresi dolmuş oturum, profil GET/PATCH/parola değişikliği/CASCADE, log maskeleme) — toplam **34/34 pytest** yeşil.
-
-### Değiştirilenler
-- **`requirements.txt`:** `argon2-cffi>=23.1` ve `email-validator>=2.1` eklendi.
-- **`app/core/config.py`, `.env.example`:** `SESSION_TTL_HOURS` ortam değişkeni eklendi.
-- **`app/api/v1/router.py`, `app/schemas/__init__.py`:** `auth` ve `users` router/şemaları bağlandı.
-- **`scripts/migrate_sqlite_to_pg.py`, `tests/test_database_stage1.py`:** `0002_add_users_and_sessions` sonrası eski 5 tablolu SQLite geçiş doğrulaması ve Alembic head/base testleri uyumlu hâle getirildi.
+- **JWT Yapılandırması ve PyJWT Güvenliği (`app/core/config.py`, `app/core/security.py`, `requirements.txt`):**
+  - `PyJWT>=2.9` bağımlılığı eklendi.
+  - `JWT_SECRET_KEY` (üretimde `APP_ENV=production` iken eksik, yer tutucu veya 32 karakterden kısa ise fail-closed `SecurityConfigurationError`), `JWT_ALGORITHM` (yalnızca `HS256`/`HS384`/`HS512`; `alg="none"` reddi), `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` (15 dk), `JWT_REFRESH_TOKEN_EXPIRE_DAYS` (14 gün), `JWT_ISSUER`, `JWT_AUDIENCE`.
+  - Kısa ömürlü Access JWT (`sub`, `role`, `sid`, `jti`, `type="access"`, `iat`, `nbf`, `exp`, `iss`, `aud`) ve Refresh JWT (`type="refresh"`) üretimi ve katı doğrulaması.
+- **Alembic `0003_jwt_refresh_tokens_and_rbac` (`app/models.py`, `alembic/versions/0003_jwt_refresh_tokens_and_rbac.py`):**
+  - `user_sessions` tablosuna `jti` (unique, index), `family_id` (index), `replaced_by_jti`, `revoked_reason` sütunları ve `ix_user_sessions_family_active` indeksi eklendi (mevcut 0002 satırları için veri kayıpsız backfill; mevcut 5 tarama tablosuna dokunulmaz).
+- **Refresh Token Rotation, Reuse Detection ve Oturum Yönetimi (`app/services/auth_service.py`, `app/api/v1/endpoints/auth.py`):**
+  - `POST /api/v1/auth/refresh` (rotation + tekrar kullanımda tüm `family_id` iptali) ve `GET /api/v1/auth/sessions` (`token_hash`/ham token döndürmez).
+  - `POST /api/v1/auth/login` artık `token_type="Bearer"`, `access_token`, `refresh_token`, `access_token_expires_in`, `access_expires_at`, `refresh_expires_at` ve `user` döndürür; `logout`, `logout-all` ve parola değişikliği hem access hem refresh token'ları iptal eder.
+- **RBAC ve Admin Uç Noktaları (`app/api/v1/dependencies.py`, `app/services/admin_service.py`, `app/api/v1/endpoints/admin.py`, `app/schemas/admin.py`):**
+  - `require_roles(*allowed_roles)` ve `require_admin` bağımlılıkları (`401` / `403`).
+  - `GET /api/v1/admin/users` (sayfalanmış, `password_hash` hariç), `PATCH /api/v1/admin/users/{user_id}/role` (kendi rolünü düşürme `400` engelli) ve `PATCH /api/v1/admin/users/{user_id}/status` (kendini pasife alma `400` engelli; pasife almada tüm oturum/token'lar anında iptal edilir).
+- **Log Maskeleme (`app/core/logging.py`) ve Testler (`tests/test_jwt_rbac_stage2_3.py`):**
+  - `SecretMaskingFilter` içine JWT (`eyJ...`) ve `JWT_SECRET_KEY` maskelemesi eklendi.
+  - 7 yeni Aşama 2.3 testi eklendi — toplam **41/41 pytest** yeşil.
 
 ### Geri Alma (Rollback) Adımları
-- Şemayı `0001_initial_baseline` sürümüne döndürmek için (mevcut 5 tablo ve verileri korunur): `alembic downgrade -1`
-- Aşama 2.1 kod tabanına dönmek için: `git checkout feature/stage-2-fastapi-core`
+- Veritabanı şemasını `0002_add_users_and_sessions` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 2.2 kod tabanına dönmek için: `git checkout feature/stage-2-user-auth`
 - Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`
 
 ---
 
+## [Unreleased] — Aşama 2.2: Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) (`feature/stage-2-user-auth`)
+- `users` & `user_sessions` modelleri, `0002_add_users_and_sessions` migrasyonu, OWASP Argon2id, dummy timing koruması, `/api/v1/auth/register`, `/login`, `/logout`, `/logout-all`, `/api/v1/users/me` (`GET`/`PATCH`), `/api/v1/users/me/password` (CI `#48376182574`, 34/34 test yeşil).
+
 ## [Unreleased] — Aşama 2.1: FastAPI Backend Temel Mimarisi (`feature/stage-2-fastapi-core`)
-
-### Eklenenler
-- **Çekirdek Altyapı (`app/core/`):** `config.py`, `database.py`, `logging.py`, `exceptions.py`.
-- **Sürümlendirilmiş REST API (`/api/v1/`) ve Katmanlı Mimari:** `app/api/v1/router.py`, `app/api/v1/endpoints/health.py`, `app/schemas/`, `app/repositories/health_repository.py`, `app/services/health_service.py`.
-- **Uygulama Uç Noktaları ve Swagger Yapılandırması (`app/main.py`, `app/web/legacy_routes.py`):** `create_app()`, `GET /`, `GET /health`, `/api/v1/health`, `/api/v1/health/database`, ortam duyarlı `/docs`, `/redoc`, `/openapi.json`.
-- **Testler (`tests/test_fastapi_core_stage2.py`):** 7 test (toplam 27/27 test yeşil, CI `#48324324741`).
-
----
+- `app/core/`, `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`, `/`, `/health`, `/api/v1/health`, `/api/v1/health/database`, ortam duyarlı Swagger (CI `#48324324741`, 27/27 test yeşil).
 
 ## [Unreleased] — Aşama 1: PostgreSQL, Alembic ve Yedekleme Altyapısı (`feature/stage-1-database-infrastructure`)
-
-### Eklenenler
-- PostgreSQL 16 + `psycopg[binary]` bağlantı havuzu + `APP_ENV=production` fail-closed koruması + Alembic `0001_initial_baseline`.
-- SQLite &rarr; PostgreSQL idempotent aktarım (`scripts/migrate_sqlite_to_pg.py`), `pg_dump` / `pg_restore` betikleri (`scripts/backup_pg.py`, `scripts/restore_pg.py`), izole `postgres:16` CI (`.github/workflows/ci.yml`), SQLite cache'siz `daily_scan.yml` ve `docs/*.md`.
-
----
+- PostgreSQL 16 + bağlantı havuzu + `APP_ENV=production` fail-closed + Alembic `0001_initial_baseline`, SQLite&rarr;PG aktarım, `pg_dump`/`pg_restore`, izole `postgres:16` CI (CI `#48300817879`, 20/20 test yeşil).
 
 ## [1.0.0] — 2026-12-09 (Kararlı Taban Sürümü — `main@b46ed727`)
-
-### Özet
-- KPSS Ortaöğretim (`P94`) + KPSS şartsız lise kamu ilanları tarama, sınıflandırma, tekilleştirme ve FastAPI web yönetim paneli ilk kararlı sürümü (`v1.0.0` Git tag & GitHub Release).
-- `tests/test_system.py` (`8/8 PASSED`).
+- KPSS Ortaöğretim (`P94`) + KPSS şartsız lise kamu ilanları tarama, sınıflandırma, tekilleştirme ve FastAPI web yönetim paneli ilk kararlı sürümü (`8/8 PASSED`).

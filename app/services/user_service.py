@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BadRequestError, UnauthorizedError
 from app.core.security import hash_password, verify_password
-from app.models import User, UserSession
+from app.models import REVOKE_REASON_PASSWORD_CHANGED, User, UserSession
 from app.repositories.session_repository import SessionRepository
 from app.schemas.user import PasswordChangeRequest, UserProfileUpdateRequest
 
@@ -71,7 +71,8 @@ class UserService:
         revoked_other = self._sessions.revoke_all_for_user(
             user.id,
             now_utc=now,
-            exclude_session_id=current_session.id,
+            reason=REVOKE_REASON_PASSWORD_CHANGED,
+            exclude_family_id=current_session.family_id,
         )
         self._db.commit()
         self._db.refresh(user)
