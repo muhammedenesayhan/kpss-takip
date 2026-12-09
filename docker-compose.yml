@@ -1,0 +1,20 @@
+services:
+  kpss-takip:
+    build: .
+    container_name: kpss-ortaogretim-takip
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=Europe/Istanbul
+      - RUN_SCHEDULER=true
+      - CATCH_UP_MISSED_RUN=true
+      - KPSS_DATA_DIR=/app/data
+    ports:
+      - "8000:8000"
+    volumes:
+      - kpss_data:/app/data
+      - ./config:/app/config:ro
+
+volumes:
+  kpss_data:

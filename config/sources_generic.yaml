@@ -1,0 +1,650 @@
+# =====================================================================
+#  KPSS Ortaöğretim Kamu İlanları Takip Sistemi
+#  Doğrulanmış Resmî Kurum Duyuru Sayfaları (GenericOfficialScraper)
+#
+#  Tüm kaynaklar:
+#  - robots.txt kurallarına tam uyumludur (KPSS-Takip/1.0 & *)
+#  - Standart TLS/SSL sertifika doğrulamasıyla HTTP 200 döndürür
+#  - Sunucu taraflı (SSR) HTML içinde gerçek duyuru/ilan linkleri sunar
+# =====================================================================
+
+sources:
+  # -------------------------------------------------------------------
+  # BAKANLIKLAR VE PERSONEL GENEL MÜDÜRLÜKLERİ (8)
+  # -------------------------------------------------------------------
+  - id: aile
+    name: Aile ve Sosyal Hizmetler Bakanlığı
+    group: Bakanlık
+    url: https://www.aile.gov.tr/duyurular/
+    link_pattern: "/duyurular/.+"
+    max_links: 15
+    enabled: true
+
+  - id: csgb_pdb
+    name: Çalışma ve Sosyal Güvenlik Bakanlığı Personel Dairesi Başkanlığı
+    group: Bakanlık
+    url: https://www.csgb.gov.tr/pdb/duyurular/
+    link_pattern: "/pdb/duyurular/.+"
+    max_links: 15
+    enabled: true
+
+  - id: csb_personel
+    name: Çevre, Şehircilik ve İklim Değişikliği Bakanlığı Personel Genel Müdürlüğü
+    group: Bakanlık
+    url: https://personel.csb.gov.tr/duyurular
+    link_pattern: "-duyuru-\\d+"
+    max_links: 15
+    enabled: true
+
+  - id: icisleri_personel
+    name: İçişleri Bakanlığı Personel Genel Müdürlüğü
+    group: Bakanlık
+    url: https://www.icisleri.gov.tr/personel/duyurular
+    link_pattern: "/personel/(?!kadro-subesi|e-klavuz|personel-kimlik-karti|mulki-idare|ohal-subesi).+"
+    max_links: 15
+    enabled: true
+
+  - id: ktb
+    name: Kültür ve Turizm Bakanlığı
+    group: Bakanlık
+    url: https://www.ktb.gov.tr/
+    link_pattern: "/TR-[4-9]\\d{5}/"
+    max_links: 10
+    enabled: true
+
+  - id: meb_personel
+    name: Millî Eğitim Bakanlığı Personel Genel Müdürlüğü
+    group: Bakanlık
+    url: https://personel.meb.gov.tr/
+    link_pattern: null
+    max_links: 15
+    enabled: true
+
+  - id: ticaret_personel
+    name: Ticaret Bakanlığı Personel Genel Müdürlüğü
+    group: Bakanlık
+    url: https://personel.ticaret.gov.tr/duyurular
+    link_pattern: "/duyurular/.+"
+    max_links: 15
+    enabled: true
+
+  - id: uab
+    name: Ulaştırma ve Altyapı Bakanlığı
+    group: Bakanlık
+    url: https://www.uab.gov.tr/duyurular
+    link_pattern: "/duyurular/.+"
+    max_links: 15
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # ADALET BAKANLIĞI, CTE VE ADLİ TIP KURUMU (4)
+  # -------------------------------------------------------------------
+  - id: adalet
+    name: Adalet Bakanlığı
+    group: Adalet
+    url: https://www.adalet.gov.tr/
+    link_pattern: "/Home/SayfaDetay/"
+    max_links: 10
+    enabled: true
+
+  - id: adalet_pgm
+    name: Adalet Bakanlığı Personel Genel Müdürlüğü
+    group: Adalet
+    url: https://pgm.adalet.gov.tr/
+    link_pattern: "/Home/SayfaDetay/"
+    max_links: 15
+    enabled: true
+
+  - id: adalet_cte
+    name: Ceza ve Tevkifevleri Genel Müdürlüğü
+    group: Adalet
+    url: https://cte.adalet.gov.tr/
+    link_pattern: "/Home/SayfaDetay/"
+    max_links: 15
+    enabled: true
+
+  - id: atk
+    name: Adli Tıp Kurumu Başkanlığı
+    group: Adalet
+    url: https://www.atk.gov.tr/
+    link_pattern: "/haber.*\\.html$"
+    max_links: 10
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # SAĞLIK BAKANLIĞI (2)
+  # -------------------------------------------------------------------
+  - id: saglik_personel
+    name: Sağlık Bakanlığı Personel Duyuruları
+    group: Sağlık
+    url: https://www.saglik.gov.tr/TR-99316/personel-duyurulari.html
+    link_pattern: "yhgm\\.saglik\\.gov\\.tr/TR-\\d+/"
+    max_links: 15
+    enabled: true
+
+  - id: saglik_yhgm
+    name: Sağlık Bakanlığı Yönetim Hizmetleri Genel Müdürlüğü
+    group: Sağlık
+    url: https://yhgm.saglik.gov.tr/
+    link_pattern: "/TR-(?!348|1048)\\d+/"
+    max_links: 15
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # DEVLET VE ÜNİVERSİTE HASTANELERİ / KAMU HASTANELERİ (4)
+  # -------------------------------------------------------------------
+  - id: khgm
+    name: Sağlık Bakanlığı Kamu Hastaneleri Genel Müdürlüğü
+    group: Hastane
+    url: https://khgm.saglik.gov.tr/
+    link_pattern: "/TR-\\d+/(?!ihale-)"
+    max_links: 10
+    enabled: true
+
+  - id: hacettepe_hast
+    name: Hacettepe Üniversitesi Hastaneleri
+    group: Hastane
+    url: https://hastane.hacettepe.edu.tr/
+    link_pattern: "/basin-odasi/"
+    max_links: 10
+    enabled: true
+
+  - id: ankara_sehir_hast
+    name: Ankara Bilkent Şehir Hastanesi
+    group: Hastane
+    url: https://ankarasehir.saglik.gov.tr/
+    link_pattern: "/TR-\\d+/(?!22f-|dogrudan-temin|ihale-)"
+    max_links: 10
+    enabled: true
+
+  - id: ankara_ism
+    name: Ankara İl Sağlık Müdürlüğü
+    group: Hastane
+    url: https://ankaraism.saglik.gov.tr/
+    link_pattern: "/TR-3\\d{5}/"
+    max_links: 10
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # EMNİYET GENEL MÜDÜRLÜĞÜ (1)
+  # -------------------------------------------------------------------
+  - id: egm
+    name: Emniyet Genel Müdürlüğü
+    group: Emniyet
+    url: https://www.egm.gov.tr/duyurular
+    link_pattern: null
+    max_links: 12
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # JANDARMA GENEL KOMUTANLIĞI VE JSGA (2)
+  # -------------------------------------------------------------------
+  - id: jandarma
+    name: Jandarma Genel Komutanlığı
+    group: Jandarma
+    url: https://www.jandarma.gov.tr/duyurular
+    link_pattern: "://(?:www\\.)?jandarma\\.gov\\.tr/(?!emekli-mustafi)"
+    max_links: 15
+    enabled: true
+
+  - id: jsga
+    name: Jandarma ve Sahil Güvenlik Akademisi Başkanlığı
+    group: Jandarma
+    url: https://www.jsga.edu.tr/duyurular
+    link_pattern: "jsga\\.edu\\.tr/(?!myo$|.*-sss$|.*kantin-baskanligi)"
+    max_links: 10
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # MİLLÎ SAVUNMA BAKANLIĞI VE SAHİL GÜVENLİK KOMUTANLIĞI (2)
+  # -------------------------------------------------------------------
+  - id: msb_personeltemin
+    name: Millî Savunma Bakanlığı Personel Temin Dairesi Başkanlığı
+    group: Askeri
+    url: https://personeltemin.msb.gov.tr/
+    link_pattern: null
+    max_links: 15
+    enabled: true
+
+  - id: sg
+    name: Sahil Güvenlik Komutanlığı
+    group: Askeri
+    url: https://www.sg.gov.tr/duyurular
+    link_pattern: "sg\\.gov\\.tr/(?!personel-temini$).+"
+    max_links: 15
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # BAĞLI VE İLGİLİ BAŞKANLIKLAR / GENEL MÜDÜRLÜKLER (5)
+  # -------------------------------------------------------------------
+  - id: goc
+    name: Göç İdaresi Başkanlığı
+    group: Bağlı Kurum
+    url: https://www.goc.gov.tr/duyurular
+    link_pattern: null
+    max_links: 15
+    enabled: true
+
+  - id: kgm
+    name: Karayolları Genel Müdürlüğü
+    group: Bağlı Kurum
+    url: https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/Root/Duyurular.aspx
+    link_pattern: "DuyuruDetay\\.aspx\\?Parameter=\\d+"
+    max_links: 15
+    enabled: true
+
+  - id: sgk_pdb
+    name: Sosyal Güvenlik Kurumu Personel Daire Başkanlığı
+    group: Bağlı Kurum
+    url: https://www.sgk.gov.tr/duyuru/index/PERSONEL-DAIRE-BASKANLIGI-2026-03-13-04-13-52
+    link_pattern: "/duyuru/detay/"
+    max_links: 15
+    enabled: true
+
+  - id: tkgm
+    name: Tapu ve Kadastro Genel Müdürlüğü
+    group: Bağlı Kurum
+    url: https://www.tkgm.gov.tr/duyurular
+    link_pattern: "/duyurular/.+"
+    max_links: 10
+    enabled: true
+
+  - id: diyanet_ik
+    name: Diyanet İşleri Başkanlığı İnsan Kaynakları Genel Müdürlüğü
+    group: Bağlı Kurum
+    url: https://insankaynaklari.diyanet.gov.tr/
+    link_pattern: "/Detay/\\d+"
+    max_links: 15
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # KAMU İKTİSADİ TEŞEBBÜSLERİ (KİT) (5)
+  # -------------------------------------------------------------------
+  - id: tigem
+    name: Tarım İşletmeleri Genel Müdürlüğü (TİGEM)
+    group: KİT
+    url: https://www.tigem.gov.tr/
+    link_pattern: "/Duyuru/Detay/"
+    max_links: 15
+    enabled: true
+
+  - id: tpao
+    name: Türkiye Petrolleri Anonim Ortaklığı (TPAO)
+    group: KİT
+    url: https://www.tpao.gov.tr/duyurular
+    link_pattern: "/duyurular/.+"
+    max_links: 15
+    enabled: true
+
+  - id: botas
+    name: BOTAŞ Boru Hatları ile Petrol Taşıma A.Ş.
+    group: KİT
+    url: https://www.botas.gov.tr/
+    link_pattern: "/Icerik/"
+    max_links: 10
+    enabled: true
+
+  - id: teias
+    name: Türkiye Elektrik İletim A.Ş. (TEİAŞ)
+    group: KİT
+    url: https://www.teias.gov.tr/duyurular
+    link_pattern: "teias\\.gov\\.tr/(?:duyurular/)?(?!zeyilname)"
+    max_links: 15
+    enabled: true
+
+  - id: ttk
+    name: Türkiye Taşkömürü Kurumu (TTK)
+    group: KİT
+    url: https://www.taskomuru.gov.tr/
+    link_pattern: "/duyuru-detay/"
+    max_links: 15
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # DEVLET ÜNİVERSİTELERİ PERSONEL DAİRE BAŞKANLIKLARI (12)
+  # -------------------------------------------------------------------
+  - id: gazi_uni
+    name: Gazi Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personel.gazi.edu.tr/view/announcement-list
+    link_pattern: "/view/announcement/"
+    max_links: 10
+    enabled: true
+
+  - id: deu_uni
+    name: Dokuz Eylül Üniversitesi Personel Dairesi Başkanlığı
+    group: Üniversite
+    url: https://personel.deu.edu.tr/duyurular/
+    link_pattern: "/duyurular/.+"
+    max_links: 10
+    enabled: true
+
+  - id: ataturk_uni
+    name: Atatürk Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://atauni.edu.tr/personel-daire-baskanligi/
+    link_pattern: "/personel-daire-baskanligi/20\\d{2}/"
+    max_links: 10
+    enabled: true
+
+  - id: akdeniz_uni
+    name: Akdeniz Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personel.akdeniz.edu.tr/tr/duyurular
+    link_pattern: "/tr/duyuru/"
+    max_links: 10
+    enabled: true
+
+  - id: cukurova_uni
+    name: Çukurova Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personel.cu.edu.tr/
+    link_pattern: "/(?:haber|duyuru)-detay/"
+    max_links: 10
+    enabled: true
+
+  - id: erciyes_uni
+    name: Erciyes Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personeldb.erciyes.edu.tr/
+    link_pattern: "/tr/duyuru-detay/"
+    max_links: 10
+    enabled: true
+
+  - id: ktu_uni
+    name: Karadeniz Teknik Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://www.ktu.edu.tr/personel/duyurular
+    link_pattern: "/personel/duyuru/"
+    max_links: 10
+    enabled: true
+
+  - id: itu_uni
+    name: İstanbul Teknik Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://pdb.itu.edu.tr/
+    link_pattern: "/haberler/20\\d{2}/"
+    max_links: 10
+    enabled: true
+
+  - id: marmara_uni
+    name: Marmara Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://pdb.marmara.edu.tr/
+    link_pattern: "/notice/"
+    max_links: 10
+    enabled: true
+
+  - id: ytu_uni
+    name: Yıldız Teknik Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://prs.yildiz.edu.tr/duyurular
+    link_pattern: "/node/\\d+"
+    max_links: 10
+    enabled: true
+
+  - id: ogu_uni
+    name: Eskişehir Osmangazi Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personel.ogu.edu.tr/Duyuru
+    link_pattern: "/Duyuru/Detay/"
+    max_links: 10
+    enabled: true
+
+  - id: comu_uni
+    name: Çanakkale Onsekiz Mart Üniversitesi Personel Daire Başkanlığı
+    group: Üniversite
+    url: https://personel.comu.edu.tr/arsiv/duyurular
+    link_pattern: "/arsiv/duyurular/.+"
+    max_links: 10
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # VALİLİKLER (6)
+  # -------------------------------------------------------------------
+  - id: ankara_valilik
+    name: Ankara Valiliği
+    group: Valilik
+    url: https://www.ankara.gov.tr/duyurular
+    link_pattern: "ankara\\.gov\\.tr/(?!ihale-ilanlari)"
+    max_links: 10
+    enabled: true
+
+  - id: izmir_valilik
+    name: İzmir Valiliği
+    group: Valilik
+    url: https://www.izmir.gov.tr/duyurular
+    link_pattern: "izmir\\.gov\\.tr/(?!ihale-ilanlari)"
+    max_links: 10
+    enabled: true
+
+  - id: antalya_valilik
+    name: Antalya Valiliği
+    group: Valilik
+    url: https://www.antalya.gov.tr/duyurular
+    link_pattern: "antalya\\.gov\\.tr/(?!ihale|yikob)"
+    max_links: 10
+    enabled: true
+
+  - id: bursa_valilik
+    name: Bursa Valiliği
+    group: Valilik
+    url: https://www.bursa.gov.tr/duyurular
+    link_pattern: "bursa\\.gov\\.tr/(?!yikob|ihale)"
+    max_links: 10
+    enabled: true
+
+  - id: adana_valilik
+    name: Adana Valiliği
+    group: Valilik
+    url: https://www.adana.gov.tr/duyurular
+    link_pattern: "adana\\.gov\\.tr/(?!ihale)"
+    max_links: 10
+    enabled: true
+
+  - id: konya_valilik
+    name: Konya Valiliği
+    group: Valilik
+    url: https://www.konya.gov.tr/duyurular
+    link_pattern: "konya\\.gov\\.tr/(?!ihale-ilanlari)"
+    max_links: 10
+    enabled: true
+
+  # -------------------------------------------------------------------
+  # BELEDİYELER (4)
+  # -------------------------------------------------------------------
+  - id: ankara_bb
+    name: Ankara Büyükşehir Belediyesi
+    group: Belediye
+    url: https://www.ankara.bel.tr/duyurular
+    link_pattern: "/duyurular/.+"
+    max_links: 10
+    enabled: true
+
+  - id: bursa_bb
+    name: Bursa Büyükşehir Belediyesi
+    group: Belediye
+    url: https://www.bursa.bel.tr/duyuru
+    link_pattern: "/duyuru/.+"
+    max_links: 10
+    enabled: true
+
+  - id: manisa_bb
+    name: Manisa Büyükşehir Belediyesi
+    group: Belediye
+    url: https://www.manisa.bel.tr/
+    link_pattern: "/Duyurular/"
+    max_links: 10
+    enabled: true
+
+  - id: malatya_bb
+    name: Malatya Büyükşehir Belediyesi
+    group: Belediye
+    url: https://www.malatya.bel.tr/duyurular
+    link_pattern: "/duyuru/"
+    max_links: 10
+    enabled: true
+
+# =====================================================================
+#  ELENEN / ERİŞİLEMEYEN / ROBOTS.TXT VEYA JS-SPA KAYNAKLAR
+# =====================================================================
+dropped:
+  - name: Tarım ve Orman Bakanlığı
+    url: https://www.tarimorman.gov.tr/Duyuru
+    reason: "robots.txt tarafından bot erişimine kapatılmış (Disallow)"
+
+  - name: Tarım ve Orman Bakanlığı Personel Genel Müdürlüğü
+    url: https://www.tarimorman.gov.tr/PERGEM/Duyuru
+    reason: "robots.txt tarafından bot erişimine kapatılmış (Disallow)"
+
+  - name: Devlet Su İşleri Genel Müdürlüğü (DSİ)
+    url: https://www.dsi.gov.tr/Duyuru
+    reason: "robots.txt tarafından bot erişimine kapatılmış (Disallow)"
+
+  - name: Gelir İdaresi Başkanlığı (GİB)
+    url: https://www.gib.gov.tr/duyurular
+    reason: "robots.txt tarafından bot erişimine kapatılmış (Disallow)"
+
+  - name: Ankara Üniversitesi Hastaneleri
+    url: https://hastane.ankara.edu.tr/duyurular/
+    reason: "robots.txt tarafından bot erişimine kapatılmış (Disallow)"
+
+  - name: AFAD (Afet ve Acil Durum Yönetimi Başkanlığı)
+    url: https://www.afad.gov.tr/duyurular
+    reason: "Standart TLS doğrulamasında eksik ara sertifika hatası (SSLError)"
+
+  - name: Elektrik Üretim A.Ş. (EÜAŞ)
+    url: https://www.euas.gov.tr/duyurular
+    reason: "Standart TLS doğrulamasında eksik ara sertifika hatası (SSLError)"
+
+  - name: Toprak Mahsulleri Ofisi (TMO)
+    url: https://www.tmo.gov.tr/
+    reason: "Standart TLS doğrulamasında eksik ara sertifika hatası (SSLError)"
+
+  - name: Eti Maden İşletmeleri Genel Müdürlüğü
+    url: https://www.etimaden.gov.tr/duyurular
+    reason: "Standart TLS doğrulamasında sertifika hatası (SSLError)"
+
+  - name: İstanbul Valiliği
+    url: https://www.istanbul.gov.tr/duyurular
+    reason: "Standart TLS doğrulamasında eksik ara sertifika hatası (SSLError)"
+
+  - name: Kocaeli Üniversitesi Personel Daire Başkanlığı
+    url: https://personel.kocaeli.edu.tr/duyurular
+    reason: "SSL/TLS sertifika doğrulama hatası (SSLError)"
+
+  - name: Millî Eğitim Bakanlığı (Ana Duyurular Dizini)
+    url: https://www.meb.gov.tr/duyurular
+    reason: "HTTP 403 Forbidden (personel.meb.gov.tr alternatif olarak eklendi)"
+
+  - name: Gençlik ve Spor Bakanlığı
+    url: https://gsb.gov.tr/duyurular
+    reason: "Bağlantı zaman aşımı (ReadTimeout); personel alt alan adları DNS çözümlenemedi"
+
+  - name: Enerji ve Tabii Kaynaklar Bakanlığı
+    url: https://enerji.gov.tr/duyurular
+    reason: "Duyurular sayfası zaman aşımına uğruyor (ReadTimeout)"
+
+  - name: Hazine ve Maliye Bakanlığı
+    url: https://www.hmb.gov.tr/duyurular
+    reason: "İstemci tarafında (JS/SPA) render ediliyor; statik HTML içinde link yok (0 anchor)"
+
+  - name: Sanayi ve Teknoloji Bakanlığı
+    url: https://www.sanayi.gov.tr/duyurular
+    reason: "İstemci tarafında (JS/SPA) render ediliyor; statik HTML içinde link yok (0 anchor)"
+
+  - name: Millî Savunma Bakanlığı (Ana Site Duyurular)
+    url: https://www.msb.gov.tr/Duyurular
+    reason: "İstemci tarafında (JS/SPA) render ediliyor (personeltemin.msb.gov.tr eklendi)"
+
+  - name: Polis Akademisi Başkanlığı
+    url: https://www.pa.edu.tr/duyurular
+    reason: "Duyuru listesi JS ile yükleniyor; statik HTML içinde ilan linki bulunmuyor"
+
+  - name: Jandarma ve Sahil Güvenlik Personel Temin Sistemi
+    url: https://personeltemin.jandarma.gov.tr/
+    reason: "İstemci tarafında (JS/SPA) uygulama; statik HTML içinde link yok (jandarma.gov.tr eklendi)"
+
+  - name: Orman Genel Müdürlüğü (OGM)
+    url: https://www.ogm.gov.tr/tr/duyurular
+    reason: "Duyuru listesi JS/AJAX ile yükleniyor; statik HTML içinde ilan linki yok"
+
+  - name: Meteoroloji Genel Müdürlüğü (MGM)
+    url: https://www.mgm.gov.tr/kurumsal/ilanlar.aspx
+    reason: "Statik HTML içinde aktif personel alım ilanı bağlantısı bulunamadı"
+
+  - name: Türkiye İstatistik Kurumu (TÜİK)
+    url: https://www.tuik.gov.tr/Kurumsal/Tuik_Personel_Istihdami
+    reason: "Duyuru tablosu JS/API üzerinden yükleniyor; statik HTML içinde ilan linki yok"
+
+  - name: PTT A.Ş.
+    url: https://www.ptt.gov.tr/duyurular
+    reason: "Duyurular JS ile yükleniyor; statik HTML içinde personel alım linki yok"
+
+  - name: TCDD İşletmesi Genel Müdürlüğü
+    url: https://www.tcdd.gov.tr/duyurular
+    reason: "İstemci tarafında (JS/SPA) render ediliyor; statik HTML içinde link yok (0 anchor)"
+
+  - name: TCDD Taşımacılık A.Ş.
+    url: https://www.tcddtasimacilik.gov.tr/duyurular
+    reason: "İstemci tarafında (JS/SPA) render ediliyor; statik HTML içinde link yok (0 anchor)"
+
+  - name: Devlet Hava Meydanları İşletmesi (DHMİ)
+    url: https://www.dhmi.gov.tr/Sayfalar/Duyurular.aspx
+    reason: "Duyurular sayfası HTTP 404; ana sayfada yalnızca ihale ve istatistik bağlantıları var"
+
+  - name: TEDAŞ İşe Alım Duyuruları
+    url: https://www.tedas.gov.tr/tr/1/ise-alim-duyurulari/Page/63edcc602e5b26dc7fc907d9
+    reason: "Sayfada aktif SSR personel ilanı linki bulunmuyor"
+
+  - name: Türkiye Kömür İşletmeleri Kurumu (TKİ)
+    url: https://www.tki.gov.tr/duyurular
+    reason: "Statik HTML içinde personel alım duyurusu bağlantısı bulunmuyor"
+
+  - name: Maden Tetkik ve Arama Genel Müdürlüğü (MTA)
+    url: https://www.mta.gov.tr/duyurular
+    reason: "Statik HTML içinde personel alım duyurusu bağlantısı bulunmuyor"
+
+  - name: ÇAYKUR
+    url: https://www.caykur.gov.tr/Duyurular.aspx
+    reason: "Duyurular sayfası hata sayfasına yönleniyor; ana sayfada personel ilanı linki yok"
+
+  - name: İBB Kariyer (İstanbul Büyükşehir Belediyesi)
+    url: https://kariyer.ibb.istanbul/ilanlar
+    reason: "İstemci tarafında (JS/SPA) render ediliyor (0 anchor); ibb.istanbul/duyurular HTTP 404"
+
+  - name: İzmir Büyükşehir Belediyesi
+    url: https://www.izmir.bel.tr/tr/Duyurular/155
+    reason: "Duyuru listesi JS ile yükleniyor; statik HTML yalnızca sabit menü linkleri içeriyor"
+
+  - name: Ankara Üniversitesi Personel Daire Başkanlığı
+    url: https://personeldb.ankara.edu.tr/duyurular/
+    reason: "JS/WAF nedeniyle statik HTML içinde bağlantı dönmüyor (0 anchor)"
+
+  - name: İstanbul Üniversitesi Personel Daire Başkanlığı
+    url: https://personel.istanbul.edu.tr/tr/duyurular
+    reason: "Duyurular JS ile yükleniyor; statik HTML boş dönüyor (0 anchor)"
+
+  - name: İstanbul Üniversitesi-Cerrahpaşa Personel Daire Başkanlığı
+    url: https://personel.iuc.edu.tr/tr/duyurular
+    reason: "Duyurular JS ile yükleniyor; statik HTML boş dönüyor (0 anchor)"
+
+  - name: Hacettepe Üniversitesi Personel Daire Başkanlığı
+    url: https://pdb.hacettepe.edu.tr/tr/menu/duyurular-15
+    reason: "Duyurular ayrı ilan detay linki olarak sunulmuyor (hastane.hacettepe.edu.tr eklendi)"
+
+  - name: Ege Üniversitesi Personel Daire Başkanlığı
+    url: https://personeldb.ege.edu.tr/
+    reason: "Duyurular JS ile yükleniyor; statik HTML yalnızca şube/mevzuat menü linkleri içeriyor"
+
+  - name: Ondokuz Mayıs Üniversitesi Personel Daire Başkanlığı
+    url: https://personel.omu.edu.tr/
+    reason: "Statik HTML içinde aktif personel alım duyurusu bağlantısı bulunmuyor"
+
+  - name: Selçuk Üniversitesi Personel Daire Başkanlığı
+    url: https://personel.selcuk.edu.tr/
+    reason: "Bağlantı/DNS hatası (ConnectionError) ve duyuru sayfaları HTTP 404"
+
+  - name: Cumhurbaşkanlığı İnsan Kaynakları Ofisi (CBİKO)
+    url: https://www.cbiko.gov.tr/duyurular
+    reason: "Alan adı çözümlenemiyor (DNS NameResolutionError)"

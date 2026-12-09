@@ -1,0 +1,9 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "python cli.py --serve"
+healthcheckPath = "/healthz"
+healthcheckTimeout = 60
+restartPolicyType = "ALWAYS"

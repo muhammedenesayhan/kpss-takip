@@ -1,0 +1,152 @@
+"""Veritabanı modelleri."""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime
+
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, Index
+from sqlalchemy.orm import Mapped, mapped_column
+
+from .db import Base
+
+# Uygunluk durumları
+ELIGIBLE = "eligible"        # Lise mezunu başvurabilir, özel şart yok/standart
+ATTENTION = "attention"      # Lise mezunu başvurabilir ama özel şart(lar) var
+UNCERTAIN = "uncertain"      # Personel ilanı; eğitim şartı otomatik doğrulanamadı
+INELIGIBLE = "ineligible"    # Ön lisans/lisans zorunlu, P3/P93 vb.
+NOT_JOB = "not_job"          # Personel alım ilanı değil
+
+ELIGIBILITY_LABELS = {
+    ELIGIBLE: "Uygun",
+    ATTENTION: "Uygun – özel şart var",
+    UNCERTAIN: "Manuel kontrol gerekli",
+    INELIGIBLE: "Uygun değil",
+    NOT_JOB: "Personel ilanı değil",
+}
+
+# İlan durumları
+ST_ACTIVE = "aktif"
+ST_UPCOMING = "başvuru başlamadı"
+ST_EXPIRED = "süresi doldu"
+ST_CANCELLED = "iptal edildi"
+ST_REMOVED = "yayından kaldırıldı"
+ST_UNKNOWN = "belirsiz"
+
+
+class Listing(Base):
+    __tablename__ = "listings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    uid: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(50), index=True)
+    external_id: Mapped[str] = mapped_column(String(500))
+    fingerprint: Mapped[str | None] = mapped_column(String(200), index=True)
+    duplicate_of: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+
+    institution: Mapped[str] = mapped_column(String(500), default="")
+    title: Mapped[str] = mapped_column(Text, default="")
+    positions_json: Mapped[str] = mapped_column(Text, default="[]")
+    position_summary: Mapped[str] = mapped_column(Text, default="")
+    total_count: Mapped[str] = mapped_column(String(100), default="")
+    locations: Mapped[str] = mapped_column(Text, default="")
+    education_req: Mapped[str] = mapped_column(Text, default="")
+    kpss_type: Mapped[str] = mapped_column(String(100), default="")
+    min_score: Mapped[str] = mapped_column(String(100), default="")
+    kpss_required: Mapped[str] = mapped_column(String(20), default="unknown")  # yes/no/unknown
+    age_req: Mapped[str] = mapped_column(Text, default="")
+    special_conditions: Mapped[str] = mapped_column(Text, default="")
+    application_method: Mapped[str] = mapped_column(Text, default="")
+    official_url: Mapped[str] = mapped_column(Text, default="")
+    apply_url: Mapped[str] = mapped_column(Text, default="")
+    discovered_via: Mapped[str] = mapped_column(Text, default="")
+
+    published_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    start_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    end_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+
+    status: Mapped[str] = mapped_column(String(40), default=ST_UNKNOWN, index=True)
+    eligibility: Mapped[str] = mapped_column(String(20), default=UNCERTAIN, index=True)
+    eligibility_reasons: Mapped[str] = mapped_column(Text, default="")
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_note: Mapped[str] = mapped_column(Text, default="")
+
+    content_hash: Mapped[str] = mapped_column(String(64), default="")
+    raw_text: Mapped[str] = mapped_column(Text, default="")
+
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_content_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notified_new_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminder3_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminder1_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (Index("ix_listing_elig_status", "eligibility", "status"),)
+
+    @property
+    def positions(self) -> list[dict]:
+        try:
+            return json.loads(self.positions_json or "[]")
+        except Exception:
+            return []
+
+    @property
+    def eligibility_label(self) -> str:
+        return ELIGIBILITY_LABELS.get(self.eligibility, self.eligibility)
+
+
+class ProcessedDocument(Base):
+    """İndirilip işlenmiş belge/sayfa (tekrar indirmeyi önler)."""
+    __tablename__ = "processed_documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(1000), unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(50))
+    relevant: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str] = mapped_column(Text, default="")
+    processed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ScanRun(Base):
+    __tablename__ = "scan_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trigger: Mapped[str] = mapped_column(String(30), default="schedule")  # schedule/manual/catchup/cli
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running/success/partial/failed
+    found_count: Mapped[int] = mapped_column(Integer, default=0)
+    new_count: Mapped[int] = mapped_column(Integer, default=0)
+    new_eligible_count: Mapped[int] = mapped_column(Integer, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, default=0)
+    email_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    log: Mapped[str] = mapped_column(Text, default="")
+
+
+class SourceStatus(Base):
+    __tablename__ = "source_status"
+
+    name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(200), default="")
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_status: Mapped[str] = mapped_column(String(30), default="")  # ok/error/blocked/disabled
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    items_last_run: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class EmailLog(Base):
+    __tablename__ = "email_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    kind: Mapped[str] = mapped_column(String(30), default="daily")  # daily/test
+    recipients: Mapped[str] = mapped_column(Text, default="")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    success: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str] = mapped_column(Text, default="")
+    counts_json: Mapped[str] = mapped_column(Text, default="{}")
+    report_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)

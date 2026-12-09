@@ -1,0 +1,17 @@
+[Unit]
+Description=KPSS Ortaogretim Kamu Ilanlari Otomatik Takip Sistemi (7/24)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/kpss-takip
+Environment="TZ=Europe/Istanbul"
+EnvironmentFile=/opt/kpss-takip/.env
+ExecStart=/opt/kpss-takip/.venv/bin/python /opt/kpss-takip/cli.py --serve --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

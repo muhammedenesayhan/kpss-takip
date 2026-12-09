@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:760px;margin:0 auto;padding:20px 12px;">
+
+    <!-- Üst Başlık -->
+    <div style="background:linear-gradient(135deg,#0f2942 0%,#1d4ed8 100%);color:#ffffff;padding:24px 26px;border-radius:12px 12px 0 0;">
+      <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:0.85;">Türkiye Geneli (81 İl) • Lise / Ortaöğretim • P94 &amp; KPSS Şartsız</div>
+      <h1 style="margin:6px 0 4px 0;font-size:21px;font-weight:700;">KPSS Ortaöğretim Günlük Kamu İlanları Raporu</h1>
+      <div style="font-size:13px;opacity:0.9;">Tarih: <strong>{{ report_date_str }}</strong> • Saat Dilimi: Europe/Istanbul</div>
+    </div>
+
+    <!-- Giriş ve Özet -->
+    <div style="background:#ffffff;padding:22px 26px;border-bottom:1px solid #e2e8f0;">
+      <p style="margin:0 0 12px 0;font-size:15px;line-height:1.55;">Merhaba,</p>
+      <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
+        Bugün Türkiye genelinde lise mezunlarının başvurabileceği kamu personeli alım ilanları aşağıda listelenmiştir.
+      </p>
+
+      {% if not has_any_new %}
+      <div style="background:#fef9c3;border-left:4px solid #ca8a04;padding:14px 16px;border-radius:6px;margin-bottom:16px;font-size:14px;color:#713f12;line-height:1.5;">
+        Bugün Türkiye genelinde KPSS Ortaöğretim P94 veya KPSS şartı olmadan lise mezunlarının başvurabileceği yeni bir kamu personeli alım ilanı bulunamadı.
+      </div>
+      {% endif %}
+
+      <!-- Özet Sayaçlar -->
+      <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px;">
+        <tr>
+          <td style="padding:8px;background:#eff6ff;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#1d4ed8;">{{ sections.A|length }}</div>
+            <div style="font-size:11px;color:#475569;">A. Yeni</div>
+          </td>
+          <td style="width:6px;"></td>
+          <td style="padding:8px;background:#f8fafc;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#0f172a;">{{ sections.B|length }}</div>
+            <div style="font-size:11px;color:#475569;">B. Devam</div>
+          </td>
+          <td style="width:6px;"></td>
+          <td style="padding:8px;background:#fff7ed;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#c2410c;">{{ sections.C|length }}</div>
+            <div style="font-size:11px;color:#475569;">C. Son 3 Gün</div>
+          </td>
+          <td style="width:6px;"></td>
+          <td style="padding:8px;background:#fef2f2;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#dc2626;">{{ sections.D|length }}</div>
+            <div style="font-size:11px;color:#475569;">D. Son 1 Gün</div>
+          </td>
+          <td style="width:6px;"></td>
+          <td style="padding:8px;background:#ecfdf5;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#047857;">{{ sections.E|length }}</div>
+            <div style="font-size:11px;color:#475569;">E. KPSS'siz</div>
+          </td>
+          <td style="width:6px;"></td>
+          <td style="padding:8px;background:#faf5ff;border-radius:8px;text-align:center;width:16.6%;">
+            <div style="font-size:20px;font-weight:700;color:#7e22ce;">{{ sections.F|length }}</div>
+            <div style="font-size:11px;color:#475569;">F. Özel Şart</div>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    {% macro render_card(item, badge_text, badge_bg) %}
+    <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;margin-bottom:14px;">
+      <div style="margin-bottom:8px;">
+        <span style="display:inline-block;background:{{ badge_bg }};color:#ffffff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;margin-right:6px;">{{ badge_text }}</span>
+        {% if item.is_new %}
+        <span style="display:inline-block;background:#16a34a;color:#ffffff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;margin-right:6px;">YENİ İLAN</span>
+        {% endif %}
+        {% if item.days_left_label %}
+        <span style="display:inline-block;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;">{{ item.days_left_label }}</span>
+        {% endif %}
+      </div>
+
+      <div style="font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">1. {{ item.institution }}</div>
+      <h3 style="margin:0 0 12px 0;font-size:16px;color:#0f172a;line-height:1.4;">2. {{ item.title }}</h3>
+
+      <table width="100%" cellpadding="5" cellspacing="0" style="border-collapse:collapse;font-size:13px;line-height:1.45;">
+        <tr style="background:#f8fafc;"><td style="width:36%;font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">3. Pozisyon / Kadro Adı</td><td style="border-bottom:1px solid #e2e8f0;color:#0f172a;">{{ item.position_summary }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">4. Alınacak Personel Sayısı</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.total_count }}</td></tr>
+        <tr style="background:#f8fafc;"><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">5. Şehir ve Görev Yeri</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.locations }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">6. Eğitim Şartı</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.education_req }}</td></tr>
+        <tr style="background:#f8fafc;"><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">7. KPSS Puan Türü</td><td style="border-bottom:1px solid #e2e8f0;font-weight:600;">{{ item.kpss_type }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">8. Minimum KPSS Puanı</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.min_score }}</td></tr>
+        <tr style="background:#f8fafc;"><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">9. KPSS Şartı Durumu</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.kpss_req_text }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">10. Yaş Şartı</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.age_req }}</td></tr>
+        <tr style="background:#fffbeb;"><td style="font-weight:600;color:#92400e;border-bottom:1px solid #e2e8f0;">11. Özel Başvuru Koşulları</td><td style="border-bottom:1px solid #e2e8f0;color:#78350f;">{{ item.special_conditions }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">12. Başvuru Başlangıç Tarihi</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.start_date_str }}</td></tr>
+        <tr style="background:#f8fafc;"><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">13. Son Başvuru Tarihi</td><td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#b91c1c;">{{ item.end_date_str }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">14. Başvuru Yöntemi</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.application_method }}</td></tr>
+        <tr style="background:#f8fafc;"><td style="font-weight:600;color:#475569;border-bottom:1px solid #e2e8f0;">17. İlanın Yayımlanma Tarihi</td><td style="border-bottom:1px solid #e2e8f0;">{{ item.published_date_str }}</td></tr>
+        <tr><td style="font-weight:600;color:#475569;">18. İlanın Güncel Durumu</td><td style="font-weight:600;color:#15803d;">{{ item.status }}</td></tr>
+      </table>
+
+      <div style="margin-top:14px;">
+        {% if item.official_url_valid %}
+        <a href="{{ item.official_url }}" style="display:inline-block;background:#0f2942;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:9px 15px;border-radius:7px;margin-right:8px;margin-bottom:6px;">15. Resmî İlan Bağlantısı</a>
+        {% else %}
+        <span style="font-size:12px;color:#64748b;margin-right:10px;">15. Resmî İlan Bağlantısı: İlanda belirtilmemiş</span>
+        {% endif %}
+
+        {% if item.apply_url_valid %}
+        <a href="{{ item.apply_url }}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:9px 15px;border-radius:7px;margin-bottom:6px;">16. Doğrudan Başvuru Bağlantısı</a>
+        {% else %}
+        <span style="font-size:12px;color:#64748b;">16. Doğrudan Başvuru: İlanda belirtilmemiş</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endmacro %}
+
+    {% set meta = [
+      ('A', 'A. Yeni Yayımlanan Uygun İlanlar', '#1d4ed8', 'YENİ UYGUN'),
+      ('D', 'D. Son Başvuru Tarihine 1 Gün Kalan İlanlar (ACİL HATIRLATMA)', '#dc2626', 'SON 1 GÜN / BUGÜN SON'),
+      ('C', 'C. Son Başvuru Tarihine 3 Gün Kalan İlanlar (HATIRLATMA)', '#ea580c', 'SON 3 GÜN'),
+      ('B', 'B. Başvurusu Devam Eden İlanlar', '#334155', 'DEVAM EDİYOR'),
+      ('E', 'E. KPSS Şartı Olmayan Uygun Kamu Alımları', '#047857', 'KPSS ŞARTSIZ'),
+      ('F', 'F. Özel Şartları Nedeniyle Dikkat Gerektiren İlanlar', '#7e22ce', 'ÖZEL ŞARTLI')
+    ] %}
+
+    {% for key, heading, color, badge in meta %}
+    <div style="margin-top:22px;">
+      <div style="background:{{ color }};color:#ffffff;padding:11px 16px;border-radius:8px;font-size:15px;font-weight:700;margin-bottom:12px;">
+        {{ heading }} ({{ sections[key]|length }})
+      </div>
+      {% if sections[key] %}
+        {% for item in sections[key] %}
+          {{ render_card(item, badge, color) }}
+        {% endfor %}
+      {% else %}
+        <div style="background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;padding:14px 16px;font-size:13px;color:#64748b;">
+          Bu kategoride bugün gösterilecek ilan bulunmamaktadır.
+        </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    {% if cancelled_items %}
+    <div style="margin-top:22px;">
+      <div style="background:#991b1b;color:#ffffff;padding:11px 16px;border-radius:8px;font-size:14px;font-weight:700;margin-bottom:10px;">
+        İptal Edilen veya Yayından Kaldırılan İlanlar ({{ cancelled_items|length }})
+      </div>
+      {% for c in cancelled_items %}
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px 15px;margin-bottom:8px;font-size:13px;color:#7f1d1d;">
+        <strong>{{ c.institution }}</strong> — {{ c.title }} (Durum: <strong>{{ c.status }}</strong>)
+        {% if c.official_url_valid %} • <a href="{{ c.official_url }}" style="color:#991b1b;">Resmî Bağlantı</a>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="margin-top:24px;text-align:center;font-size:12px;color:#64748b;padding:14px;">
+      Bu rapor KPSS Ortaöğretim Kamu İlanları Otomatik Takip Sistemi tarafından resmî kaynaklar doğrulanarak oluşturulmuştur.
+    </div>
+  </div>
+</body>
+</html>

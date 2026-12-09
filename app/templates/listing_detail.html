@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} | İlan Detayı{% endblock %}
+{% block content %}
+
+<div style="margin-bottom:14px;">
+  <a href="/">&larr; İlan listesine dön</a>
+</div>
+
+<section class="card">
+  <div style="margin-bottom:8px;">
+    <span class="badge b-blue">{{ item.eligibility_label }}</span>
+    <span class="badge b-gray">Kaynak: {{ item.source }}</span>
+    {% if item.verified %}
+      <span class="badge b-green">Resmî Kaynak Doğrulandı</span>
+    {% else %}
+      <span class="badge b-amber">Resmî Bağlantı Doğrulanmadı</span>
+    {% endif %}
+  </div>
+
+  <div class="inst-name">{{ item.institution }}</div>
+  <h2 style="margin:4px 0 16px;font-size:20px;">{{ item.title }}</h2>
+
+  <table class="data-table">
+    <tr><th>1. Kurum Adı</th><td>{{ item.institution }}</td></tr>
+    <tr><th>2. İlanın Başlığı</th><td>{{ item.title }}</td></tr>
+    <tr><th>3. Pozisyon / Kadro Adı</th><td>{{ item.position_summary }}</td></tr>
+    <tr><th>4. Alınacak Personel Sayısı</th><td>{{ item.total_count }}</td></tr>
+    <tr><th>5. Şehir ve Görev Yeri</th><td>{{ item.locations }}</td></tr>
+    <tr><th>6. Eğitim Şartı</th><td>{{ item.education_req }}</td></tr>
+    <tr><th>7. KPSS Puan Türü</th><td><strong>{{ item.kpss_type }}</strong></td></tr>
+    <tr><th>8. Minimum KPSS Puanı</th><td>{{ item.min_score }}</td></tr>
+    <tr><th>9. KPSS Şartı Durumu</th><td>{{ item.kpss_req_text }}</td></tr>
+    <tr><th>10. Yaş Şartı</th><td>{{ item.age_req }}</td></tr>
+    <tr><th>11. Özel Başvuru Koşulları</th><td>{{ item.special_conditions }}</td></tr>
+    <tr><th>12. Başvuru Başlangıç Tarihi</th><td>{{ item.start_date_str }}</td></tr>
+    <tr><th>13. Son Başvuru Tarihi</th><td><strong style="color:#b91c1c;">{{ item.end_date_str }}</strong> {% if item.days_left_label %}({{ item.days_left_label }}){% endif %}</td></tr>
+    <tr><th>14. Başvuru Yöntemi</th><td>{{ item.application_method }}</td></tr>
+    <tr>
+      <th>15. Resmî İlan Bağlantısı</th>
+      <td>
+        {% if item.official_url_valid %}
+          <a href="{{ item.official_url }}" target="_blank" rel="noopener">{{ item.official_url }}</a>
+        {% else %}
+          İlanda belirtilmemiş
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <th>16. Doğrudan Başvuru Bağlantısı</th>
+      <td>
+        {% if item.apply_url_valid %}
+          <a href="{{ item.apply_url }}" target="_blank" rel="noopener">{{ item.apply_url }}</a>
+        {% else %}
+          İlanda belirtilmemiş
+        {% endif %}
+      </td>
+    </tr>
+    <tr><th>17. İlanın Yayımlanma Tarihi</th><td>{{ item.published_date_str }}</td></tr>
+    <tr><th>18. İlanın Güncel Durumu</th><td><strong>{{ item.status }}</strong></td></tr>
+    <tr><th>Doğrulama Notu</th><td>{{ item.verification_note or 'İlanda belirtilmemiş' }}</td></tr>
+  </table>
+
+  <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+    {% if item.official_url_valid %}
+    <a class="btn btn-outline" href="{{ item.official_url }}" target="_blank" rel="noopener">Resmî İlanı Aç &nearr;</a>
+    {% endif %}
+    {% if item.apply_url_valid %}
+    <a class="btn btn-primary" href="{{ item.apply_url }}" target="_blank" rel="noopener">Başvuru Sayfasına Git &nearr;</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if positions %}
+<section class="card">
+  <h3 style="margin-top:0;font-size:16px;">Lise / Ortaöğretim Mezunlarına Uygun Alt Kadrolar ({{ positions|length }})</h3>
+  {% for p in positions %}
+  <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:10px;background:#f8fafc;">
+    <div style="font-weight:700;">{{ p.title }} {% if p.count %}— Kontenjan: {{ p.count }}{% endif %}</div>
+    <div style="font-size:13px;margin-top:4px;">
+      <strong>KPSS:</strong> {{ p.kpss_type }} (Taban: {{ p.min_score }}) •
+      <strong>Eğitim:</strong> {{ p.education }} •
+      <strong>İller:</strong> {{ p.locations|join(', ') if p.locations else 'İlanda belirtilmemiş' }}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if raw_text %}
+<section class="card">
+  <h3 style="margin-top:0;font-size:15px;">Orijinal İlan Metni (Resmî Kaynak Kaydı)</h3>
+  <pre style="white-space:pre-wrap;font-size:12px;background:#f8fafc;padding:14px;border-radius:8px;max-height:460px;overflow:auto;border:1px solid #e2e8f0;">{{ raw_text }}</pre>
+</section>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Kaynakların Erişim ve Çalışma Durumu{% endblock %}
+{% block content %}
+
+<section class="card">
+  <h2 style="margin-top:0;font-size:18px;">Taranan Kaynakların Erişim Durumu ({{ sources|length }})</h2>
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:28%;">Kaynak Adı</th>
+          <th style="width:12%;">Durum</th>
+          <th style="width:16%;">Son Çalışma</th>
+          <th style="width:10%;">Kayıt / Süre</th>
+          <th>Not / Hata Kaydı</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td><strong>{{ s.display_name }}</strong><div style="font-size:11px;color:#64748b;">{{ s.name }}</div></td>
+          <td>
+            {% if s.last_status == 'ok' %}
+              <span class="badge b-green">Erişilebilir (OK)</span>
+            {% elif s.last_status == 'blocked' %}
+              <span class="badge b-amber">Erişim Kısıtlı</span>
+            {% else %}
+              <span class="badge b-red">Hata ({{ s.consecutive_failures }})</span>
+            {% endif %}
+          </td>
+          <td>{{ s.last_run_str }}</td>
+          <td>{{ s.items_last_run }} kayıt<br><span style="font-size:11px;color:#64748b;">{{ s.duration_ms }} ms</span></td>
+          <td style="font-size:12px;color:#475569;">{{ s.last_error or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Henüz tarama çalıştırılmadı.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0;font-size:18px;">Son Tarama Geçmişi</h2>
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:18%;">Başlangıç</th>
+          <th style="width:12%;">Tetikleyici</th>
+          <th style="width:12%;">Durum</th>
+          <th style="width:24%;">Sonuçlar</th>
+          <th>Günlük Özeti</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td>{{ r.started_str }}</td>
+          <td>{{ r.trigger }}</td>
+          <td><span class="badge {% if r.status == 'success' %}b-green{% elif r.status == 'running' %}b-blue{% else %}b-amber{% endif %}">{{ r.status }}</span></td>
+          <td>İncelenen: {{ r.found_count }} • Yeni: {{ r.new_count }} • Uygun Yeni: <strong>{{ r.new_eligible_count }}</strong> • E-posta: {{ 'Evet' if r.email_sent else 'Hayır' }}</td>
+          <td><pre style="margin:0;white-space:pre-wrap;font-size:11px;max-height:110px;overflow:auto;">{{ r.log }}</pre></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Henüz çalışma kaydı yok.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0;font-size:18px;">E-posta Gönderim Geçmişi</h2>
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:18%;">Zaman</th>
+          <th style="width:24%;">Alıcılar</th>
+          <th style="width:30%;">Konu</th>
+          <th style="width:10%;">Durum</th>
+          <th>Detay</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in emails %}
+        <tr>
+          <td>{{ e.sent_str }}</td>
+          <td>{{ e.recipients or '-' }}</td>
+          <td>{{ e.subject }}</td>
+          <td><span class="badge {% if e.success %}b-green{% else %}b-red{% endif %}">{{ 'Başarılı' if e.success else 'Başarısız' }}</span></td>
+          <td style="font-size:12px;">{{ e.error or e.counts_json }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Henüz e-posta gönderim denemesi yok.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

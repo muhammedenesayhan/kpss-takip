@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if not telegram_configured and not email_configured %}
+<div class="alert alert-warn">
+  <strong>Bildirim Yapılandırması Bekliyor:</strong> Otomatik sabah 09.00 bildirimleri için
+  <code>.env</code> dosyasına <code>TELEGRAM_BOT_TOKEN</code> + <code>TELEGRAM_CHAT_ID</code> (ücretsiz Telegram botu)
+  veya <code>SMTP_USER</code> + <code>SMTP_PASSWORD</code> (e-posta) bilgilerinizi giriniz.
+</div>
+{% endif %}
+
+<!-- Otomasyon / Zamanlayıcı / E-posta Durum Şeridi -->
+<section class="status-strip">
+  <div class="stat-box">
+    <div class="stat-label">Otomasyon Çalışma Durumu</div>
+    <div class="stat-value">
+      {% if scan_running %}
+        <span class="badge b-blue">Şu Anda Tarama Yapılıyor...</span>
+      {% elif scheduler.running %}
+        <span class="badge b-green">Aktif ({{ scheduler.schedule_time }} • {{ scheduler.timezone }})</span>
+      {% else %}
+        <span class="badge b-amber">Zamanlayıcı Kapalı</span>
+      {% endif %}
+    </div>
+    <div class="stat-note">Sonraki çalışma: {{ scheduler.next_run }}</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-label">Son Tarama Zamanı</div>
+    <div class="stat-value">{{ last_scan.time_str }}</div>
+    <div class="stat-note">{{ last_scan.summary }}</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-label">Son Başarılı E-posta Gönderimi</div>
+    <div class="stat-value">{{ last_email.time_str }}</div>
+    <div class="stat-note">{{ last_email.summary }}</div>
+  </div>
+
+  <div class="stat-box">
+    <div class="stat-label">Kaynakların Erişim Durumu</div>
+    <div class="stat-value">
+      <span class="badge b-green">{{ source_counts.ok }} Aktif</span>
+      {% if source_counts.blocked %}<span class="badge b-amber">{{ source_counts.blocked }} Kısıtlı</span>{% endif %}
+      {% if source_counts.error %}<span class="badge b-red">{{ source_counts.error }} Hatalı</span>{% endif %}
+    </div>
+    <div class="stat-note"><a href="/sources">Tüm kaynakların detaylı erişim tablosu &rarr;</a></div>
+  </div>
+</section>
+
+<!-- Kategori Sekmeleri (KPI) -->
+<section class="kpi-grid">
+  <a class="kpi {% if filters.view == 'active' %}active{% endif %}" href="/?view=active">
+    <div class="kpi-num" style="color:#0f2942;">{{ kpis.active }}</div>
+    <div class="kpi-title">Aktif Uygun İlanlar</div>
+  </a>
+  <a class="kpi {% if filters.view == 'new' %}active{% endif %}" href="/?view=new">
+    <div class="kpi-num" style="color:#1d4ed8;">{{ kpis.new }}</div>
+    <div class="kpi-title">Yeni İlanlar</div>
+  </a>
+  <a class="kpi {% if filters.view == 'ongoing' %}active{% endif %}" href="/?view=ongoing">
+    <div class="kpi-num" style="color:#334155;">{{ kpis.ongoing }}</div>
+    <div class="kpi-title">Başvurusu Devam Eden</div>
+  </a>
+  <a class="kpi {% if filters.view == 'approaching' %}active{% endif %}" href="/?view=approaching">
+    <div class="kpi-num" style="color:#dc2626;">{{ kpis.approaching }}</div>
+    <div class="kpi-title">Yaklaşan Son Tarih (≤3 Gün)</div>
+  </a>
+  <a class="kpi {% if filters.view == 'nokpss' %}active{% endif %}" href="/?view=nokpss">
+    <div class="kpi-num" style="color:#047857;">{{ kpis.nokpss }}</div>
+    <div class="kpi-title">KPSS Şartı Olmayanlar</div>
+  </a>
+  <a class="kpi {% if filters.view == 'attention' %}active{% endif %}" href="/?view=attention">
+    <div class="kpi-num" style="color:#7e22ce;">{{ kpis.attention }}</div>
+    <div class="kpi-title">Özel Şartlı İlanlar</div>
+  </a>
+  <a class="kpi {% if filters.view == 'past' %}active{% endif %}" href="/?view=past">
+    <div class="kpi-num" style="color:#64748b;">{{ kpis.past }}</div>
+    <div class="kpi-title">Geçmiş / Kapanan İlanlar</div>
+  </a>
+  <a class="kpi {% if filters.view == 'uncertain' %}active{% endif %}" href="/?view=uncertain">
+    <div class="kpi-num" style="color:#b45309;">{{ kpis.uncertain }}</div>
+    <div class="kpi-title">Manuel Kontrol / Keşif</div>
+  </a>
+</section>
+
+<!-- Kurum / 81 İl / KPSS Puan Türü / Kelime Filtreleme -->
+<section class="card">
+  <form method="get" action="/">
+    <input type="hidden" name="view" value="{{ filters.view }}">
+    <div class="filter-grid">
+      <div>
+        <label class="fl">Arama (Kadro, Başlık, Metin)</label>
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="Örn: hizmetli, şoför, zabıta, güvenlik...">
+      </div>
+      <div>
+        <label class="fl">Kurum Bazlı Filtreleme</label>
+        <select name="institution">
+          <option value="">Tüm Kurumlar</option>
+          {% for inst in institutions %}
+          <option value="{{ inst }}" {% if filters.institution == inst %}selected{% endif %}>{{ inst }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="fl">Şehir Bazlı Filtreleme (81 İl)</label>
+        <select name="city">
+          <option value="">Türkiye Geneli (81 İl)</option>
+          {% for p in provinces %}
+          <option value="{{ p }}" {% if filters.city == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="fl">KPSS Puan Türü Filtreleme</label>
+        <select name="kpss">
+          <option value="">Tümü (P94 + KPSS Şartsız)</option>
+          <option value="p94" {% if filters.kpss == 'p94' %}selected{% endif %}>KPSS P94 / Ortaöğretim</option>
+          <option value="nokpss" {% if filters.kpss == 'nokpss' %}selected{% endif %}>KPSS Şartı Olmayanlar</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary">Filtrele</button>
+        <a class="btn btn-outline" href="/?view={{ filters.view }}">Sıfırla</a>
+      </div>
+    </div>
+  </form>
+</section>
+
+<!-- İlan Listesi -->
+<div style="margin-bottom:10px;font-size:13px;color:#475569;font-weight:600;">
+  Gösterilen ilan sayısı: {{ items|length }}
+</div>
+
+{% if not items %}
+<div class="card" style="text-align:center;color:#64748b;padding:34px;">
+  Seçilen filtre ve kategoriye uygun kayıt bulunamadı. Üstteki <strong>Şimdi Tara</strong> butonuyla canlı tarama başlatabilirsiniz.
+</div>
+{% endif %}
+
+{% for item in items %}
+<article class="listing-item">
+  <div class="listing-head">
+    <div>
+      {% if item.is_new %}<span class="badge b-green">YENİ</span>{% endif %}
+      {% if item.eligibility == 'eligible' %}
+        <span class="badge b-blue">Lise / P94 Uygun</span>
+      {% elif item.eligibility == 'attention' %}
+        <span class="badge b-purple">Özel Şartlı (Lise Uygun)</span>
+      {% else %}
+        <span class="badge b-amber">{{ item.eligibility_label }}</span>
+      {% endif %}
+      {% if item.kpss_required == 'no' %}
+        <span class="badge b-green">KPSS Şartsız</span>
+      {% else %}
+        <span class="badge b-gray">{{ item.kpss_type }}</span>
+      {% endif %}
+      <span class="badge b-gray">Kaynak: {{ item.source }}</span>
+    </div>
+    <div>
+      {% if item.days_left_label %}
+        <span class="badge {% if item.days_left is not none and item.days_left <= 3 %}b-red{% else %}b-amber{% endif %}">{{ item.days_left_label }}</span>
+      {% endif %}
+      <span class="badge {% if item.status == 'aktif' %}b-green{% elif item.status in ['iptal edildi','yayından kaldırıldı'] %}b-red{% else %}b-gray{% endif %}">{{ item.status }}</span>
+    </div>
+  </div>
+
+  <div class="inst-name">{{ item.institution }}</div>
+  <div class="listing-title"><a href="/listing/{{ item.id }}">{{ item.title }}</a></div>
+
+  <div class="meta-grid">
+    <div><strong>Pozisyon / Kadro:</strong> {{ item.position_summary }}</div>
+    <div><strong>Kontenjan:</strong> {{ item.total_count }}</div>
+    <div><strong>Şehir / Görev Yeri:</strong> {{ item.locations }}</div>
+    <div><strong>KPSS / Taban Puan:</strong> {{ item.kpss_type }} ({{ item.min_score }})</div>
+    <div><strong>Eğitim Şartı:</strong> {{ item.education_req }}</div>
+    <div><strong>Son Başvuru Tarihi:</strong> <span style="color:#b91c1c;font-weight:700;">{{ item.end_date_str }}</span></div>
+  </div>
+
+  {% if item.special_conditions and item.special_conditions != 'İlanda belirtilmemiş' %}
+  <div style="font-size:12px;color:#78350f;background:#fffbeb;border:1px solid #fde68a;padding:7px 10px;border-radius:7px;margin-bottom:10px;">
+    <strong>Özel Şartlar:</strong> {{ item.special_conditions }}
+  </div>
+  {% endif %}
+
+  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <a class="btn btn-outline" href="/listing/{{ item.id }}">Tüm 18 Alan &amp; Detay</a>
+    {% if item.official_url_valid %}
+    <a class="btn btn-outline" href="{{ item.official_url }}" target="_blank" rel="noopener">Resmî İlan Sayfası &nearr;</a>
+    {% endif %}
+    {% if item.apply_url_valid %}
+    <a class="btn btn-primary" href="{{ item.apply_url }}" target="_blank" rel="noopener">Doğrudan Başvuru Sayfası &nearr;</a>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+
+{% endblock %}

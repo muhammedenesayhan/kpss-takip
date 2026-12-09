@@ -1,0 +1,56 @@
+# =====================================================================
+#  KPSS Ortaöğretim Kamu İlanları Takip Sistemi - GENEL AYARLAR
+#  (Gizli bilgiler burada DEĞİL, .env dosyasında tutulur.)
+# =====================================================================
+
+notification:
+  # Raporun gönderileceği e-posta adres(ler)i
+  recipients:
+    - sizin.adresiniz@example.com
+  # Gönderen adı (görünen ad). Gönderen adres .env -> SMTP_USER
+  sender_name: "KPSS Ortaöğretim İlan Takip"
+  # Doğrulanamamış (yalnızca haber sitesinde görülen) ipuçlarını e-postaya ekle
+  include_unverified_tips: true
+  # Yeni ilan yoksa bile e-posta gönder (devam eden ilanlar için)
+  send_when_empty: true
+
+schedule:
+  timezone: Europe/Istanbul
+  hour: 9
+  minute: 0
+
+scan:
+  # Resmî Gazete'de geriye dönük kaç günün "Çeşitli İlanlar" bölümü taransın
+  resmigazete_lookback_days: 4
+  # İlk kurulumda geriye dönük taranacak gün sayısı
+  resmigazete_first_run_days: 5
+  # Bir kaynaktan tek taramada en fazla kaç detay sayfası/PDF indirilsin
+  max_details_per_source: 40
+  # HTTP ayarları
+  request_timeout: 20
+  max_retries: 2
+  polite_delay_seconds: 0.5
+  user_agent: "Mozilla/5.0 (compatible; KPSS-Takip/1.0; +kamu ilan takip botu)"
+
+# Hatırlatma eşikleri (son başvuru tarihine kalan gün)
+reminders:
+  three_day: [2, 3]   # "C. Son başvuru tarihine 3 gün kalan ilanlar"
+  one_day: [0, 1]     # "D. Son başvuru tarihine 1 gün kalan ilanlar" (0 = bugün son gün)
+
+# İsteğe bağlı: Kişisel profil. Doldurursanız özel şartlar sizin için
+# otomatik kontrol edilir. Boş bırakılırsa özel şartlı ilanlar "F" bölümüne alınır.
+profile:
+  birth_date: null          # örn. "2004-05-17"
+  gender: null              # "erkek" / "kadın" / null
+  driving_licenses: []      # örn. ["B"]
+  military_status: null     # "yapıldı" / "muaf" / "tecilli" / null
+  high_school_field: null   # örn. "Bilişim Teknolojileri" (meslek lisesi alanı) / null
+
+sources:
+  kariyerkapisi: true
+  resmigazete: true
+  osym: true
+  iskur: true
+  ilangovtr: true
+  news_discovery: true
+  generic: true

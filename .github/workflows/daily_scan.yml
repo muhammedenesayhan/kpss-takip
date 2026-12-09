@@ -1,0 +1,91 @@
+name: Gunluk KPSS Ortaogretim Kamu Ilanlari (09.00 TR)
+
+on:
+  schedule:
+    # Türkiye kalıcı UTC+3'tedir. 05:55 UTC = 08:55 Türkiye saati.
+    # ~2-3 dakikalık tarama sonrası rapor tam ~09.00 civarında Telegram'a ulaşır.
+    - cron: "55 5 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Çalıştırma modu (full: tam tarama + Telegram, test: sadece bağlantı testi)"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full
+          - test
+
+permissions:
+  contents: read
+
+jobs:
+  daily-kpss-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Istanbul
+      PYTHONIOENCODING: utf-8
+      RUN_SCHEDULER: "false"
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # İsteğe bağlı: E-posta da almak isterseniz bu Secret'ları doldurabilirsiniz
+      SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+      SMTP_SECURITY: ${{ secrets.SMTP_SECURITY || 'starttls' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
+      # İsteğe bağlı: Harici PostgreSQL (ör. ücretsiz Neon/Supabase) kullanmak isterseniz
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Bağımlılıkları yükle
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Önceki veritabanı durumunu geri yükle (mükerrer bildirimi önler)
+        uses: actions/cache/restore@v4
+        with:
+          path: data/kpss.db
+          key: kpss-db-${{ github.run_id }}
+          restore-keys: |
+            kpss-db-
+
+      - name: Telegram bağlantı testi (sadece mode=test seçildiyse)
+        if: ${{ github.event.inputs.mode == 'test' }}
+        run: |
+          python -u cli.py --test-telegram
+
+      - name: Kamu ilanlarını tara ve Telegram bildirimi gönder
+        if: ${{ github.event.inputs.mode != 'test' }}
+        run: |
+          python -u cli.py --scan --notify --preview-email --preview-telegram
+
+      - name: Güncel veritabanı durumunu kaydet
+        if: ${{ always() && github.event.inputs.mode != 'test' }}
+        uses: actions/cache/save@v4
+        with:
+          path: data/kpss.db
+          key: kpss-db-${{ github.run_id }}
+
+      - name: Günlük HTML ve Telegram rapor arşivini sakla (14 gün)
+        if: ${{ always() && github.event.inputs.mode != 'test' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gunluk-kpss-raporu-${{ github.run_number }}
+          path: |
+            data/son_rapor_onizleme.html
+            data/son_telegram_onizleme.txt
+          retention-days: 14
+          if-no-files-found: ignore
