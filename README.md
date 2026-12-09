@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2.1** (sürümlendirilmiş `/api/v1` FastAPI çekirdeği), **Aşama 2.2** (Argon2id kullanıcı kayıt/profil), **Aşama 2.3** (JWT access/refresh token rotation, reuse detection ve RBAC) ve **Aşama 2.4** (rate limiting, brute-force hesap kilitleme, IDOR/BOLA koruması, CORS/başlık/ADMIN_PASSWORD üretim sertleştirmesi ve kalıcı güvenlik denetim günlüğü) tamamlanmıştır. Sıradaki adım Aşama 2 kapanış doğrulaması (2.5), ardından ilan API'si, FCM ve Android uygulamasıdır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2 (2.1–2.5)** (`/api/v1` FastAPI çekirdeği, Argon2id, JWT access/refresh rotation & reuse detection, RBAC, rate limiting, brute-force kilitleme, IDOR/BOLA koruması, üretim sertleştirmesi, audit loglar ve E2E doğrulama) tamamlanarak `develop` üzerinde **`v2.0.0-alpha.2`** checkpoint'i oluşturulmuştur. Sıradaki aşama **Aşama 3** (ilan filtreleme API'si, `pg_advisory_lock` ve P94 kalkanı), ardından FCM ve Android uygulamasıdır.
 
 ---
 
@@ -55,6 +55,8 @@ kpss-takip/
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
 │   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
 ├── docs/
+│   ├── API_V1_REFERENCE.md          # Tüm /api/v1/* uçları, hata kodları ve Android JWT refresh akışı
+│   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 güvenlik & veri bütünlüğü denetim kontrol listesi
 │   ├── DATABASE_SETUP.md            # Yerel/üretim PostgreSQL ve Alembic kurulum rehberi
 │   ├── DATABASE_MIGRATION.md        # SQLite -> PostgreSQL veri aktarım ve doğrulama rehberi
 │   ├── DATABASE_BACKUP_RESTORE.md   # Yedekleme, şifreleme, saklama (14-30 gün) ve geri yükleme
@@ -68,7 +70,8 @@ kpss-takip/
 │   ├── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
 │   ├── test_user_auth_stage2_2.py   # Aşama 2.2 kullanıcı kayıt, Argon2id, oturum, profil ve maskeleme testleri
 │   ├── test_jwt_rbac_stage2_3.py    # Aşama 2.3 JWT access/refresh rotation, reuse detection ve RBAC admin testleri
-│   └── test_security_hardening_stage2_4.py # Aşama 2.4 rate limit, brute-force, IDOR, CORS, başlıklar, ADMIN_PASSWORD ve audit log testleri
+│   ├── test_security_hardening_stage2_4.py # Aşama 2.4 rate limit, brute-force, IDOR, CORS, başlıklar, ADMIN_PASSWORD ve audit log testleri
+│   └── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -100,7 +103,7 @@ DB_POOL_RECYCLE=1800
 
 # FastAPI REST API ayarları
 APP_NAME=Kamu Fırsat API (KPSS Ortaöğretim)
-APP_VERSION=2.0.0-alpha.1
+APP_VERSION=2.0.0-alpha.2
 API_V1_PREFIX=/api/v1
 API_DOCS_ENABLED=true
 CORS_ALLOWED_ORIGINS=
@@ -231,14 +234,14 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 Veritabanı + Aşama 2.1 FastAPI + Mevcut Regresyon Testleri)
+# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Mevcut Regresyon Testleri)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 2.1 FastAPI temel mimari testleri
-python -m pytest tests/test_fastapi_core_stage2.py -v
+# Sadece Aşama 2.5 uçtan uca E2E, OpenAPI ve fail-closed checkpoint testleri
+python -m pytest tests/test_stage2_e2e_checkpoint.py -v
 ```
 
 ---
@@ -246,6 +249,6 @@ python -m pytest tests/test_fastapi_core_stage2.py -v
 ## 7. Git Branch Düzeni ve İlgili Belgeler
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
-- **`develop`**: Entegrasyon dalı.
-- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-database-infrastructure`, `feature/stage-2-fastapi-core`).
-- Belgeler: [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
+- **`develop`**: Doğrulanmış entegrasyon dalı (`v2.0.0-alpha.2` Aşama 2 checkpoint'i).
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`).
+- Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)

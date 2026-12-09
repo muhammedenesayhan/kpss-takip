@@ -1,0 +1,245 @@
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.2`)
+
+Bu belge, **Aşama 2 (2.1–2.5)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+
+- **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
+- **İçerik Türü:** `application/json; charset=utf-8`
+- **Kimlik Doğrulama Şeması:** `Authorization: Bearer <access_token>` (`HTTPBearer`, JWT `HS256` varsayılan)
+- **OpenAPI / Swagger:** Geliştirmede `/docs`, `/redoc`, `/openapi.json` açıktır; `APP_ENV=production` iken varsayılan olarak **kapalıdır (`404`)**. Eski Jinja2 SSR yönetim paneli rotaları (`/dashboard`, `/sources`, `/actions/*`, `/email-preview`, `/healthz`) OpenAPI şemasından izoledir.
+
+---
+
+## 1. Uç Nokta Özeti
+
+| Metot | Yol | Yetki / Rol | Rate Limit (varsayılan) | Başarı Kodu | Açıklama |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/` | Herkese açık | Yok | `200 OK` | API kök servis özeti (`Accept: text/html` gelirse eski yönetim panelini açar) |
+| `GET` | `/health` | Herkese açık | Muaf | `200 OK` | Uygulama canlılık kontrolü |
+| `GET` | `/api/v1/health` | Herkese açık | Muaf | `200 OK` | API v1 sürüm sağlık kontrolü |
+| `GET` | `/api/v1/health/database` | Herkese açık | Muaf | `200` / `503` | Veritabanı `SELECT 1` sağlık kontrolü (parola/URL içermez) |
+| `POST` | `/api/v1/auth/register` | Herkese açık | `5 / dk` | `201 Created` | Yeni kullanıcı kaydı (`role` sunucu tarafından daima `"user"` atanır) |
+| `POST` | `/api/v1/auth/login` | Herkese açık | `10 / dk` | `200 OK` | Argon2id giriş + brute-force koruması; JWT access + refresh çifti üretir |
+| `POST` | `/api/v1/auth/refresh` | Refresh Token (gövdede) | `20 / dk` | `200 OK` | Refresh token rotation + reuse detection (tekrar kullanımda tüm aile iptali) |
+| `POST` | `/api/v1/auth/logout` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Mevcut oturum ailesini iptal eder (access + refresh geçersizleşir) |
+| `POST` | `/api/v1/auth/logout-all` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının tüm aktif oturum ve refresh token ailelerini iptal eder |
+| `GET` | `/api/v1/auth/sessions` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Yalnızca oturum açmış kullanıcının aktif oturumlarını listeler |
+| `DELETE` | `/api/v1/auth/sessions/{session_id}` | Bearer (Sahip) | `120 / dk` | `200 OK` | IDOR korumalı tekil oturum sonlandırma (başka kullanıcı oturumunda `403`) |
+| `GET` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Oturum açmış kullanıcının kendi profili (`password_hash` hariç) |
+| `PATCH` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Güvenli profil alanlarını günceller (`extra="forbid"` mass-assignment engeli) |
+| `POST` | `/api/v1/users/me/password` | Bearer (`user`/`admin`) | `5 / dk` | `200 OK` | Mevcut parolayı doğrular, Argon2id ile günceller, diğer oturumları iptal eder |
+| `GET` | `/api/v1/admin/users` | Bearer (`admin`) | `120 / dk` | `200 OK` | Sayfalanmış kullanıcı listesi (`page`, `page_size`, `role`, `is_active`) |
+| `GET` | `/api/v1/admin/users/{user_id}` | Bearer (`admin`) | `120 / dk` | `200 OK` | Tekil kullanıcı detayı (`password_hash` hariç) |
+| `PATCH` | `/api/v1/admin/users/{user_id}/role` | Bearer (`admin`) | `120 / dk` | `200 OK` | Kullanıcı rolünü `user`/`admin` yapar (admin kendi rolünü düşüremez: `400`) |
+| `PATCH` | `/api/v1/admin/users/{user_id}/status` | Bearer (`admin`) | `120 / dk` | `200 OK` | Kullanıcıyı aktif/pasif yapar; pasife almada tüm oturumlar anında iptal edilir |
+
+---
+
+## 2. Standart HTTP Başlıkları ve Hata Biçimi
+
+### 2.1 Güvenlik ve Korelasyon Başlıkları
+- **Tüm Yanıtlarda:**
+  - `X-Request-ID`: İstek izleme kimliği (loglar ve `security_audit_logs` ile eşleşir)
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Permissions-Policy: geolocation=(), microphone=(), camera=()`
+- **Hassas Uçlarda (`/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/admin/*`):**
+  - `Cache-Control: no-store`
+  - `Pragma: no-cache`
+- **Üretim Ortamında (`APP_ENV=production`):**
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- **Hız Sınırına Tabi `/api/v1/*` Uçlarında:**
+  - `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`
+  - Limit aşımında (`429`) veya hesap kilidinde (`429`): `Retry-After` (saniye)
+
+### 2.2 Standart Hata Zarfı (`ErrorResponse`)
+Tüm hatalar stack trace, SQL sorgusu, `DATABASE_URL` veya gizli bilgi sızdırmadan şu yapıda döner:
+
+```json
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "E-posta veya parola hatalı.",
+    "request_id": "7f3c8c9e21b44c98b7c1a2e4d5f60718"
+  },
+  "detail": "E-posta veya parola hatalı."
+}
+```
+
+### 2.3 HTTP Durum ve Hata Kodları
+
+| HTTP Kodu | `error.code` | Ne Zaman Döner? |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` | İş kuralı ihlali (ör. yeni parola mevcut parolayla aynı, admin kendi rolünü düşürmeye veya kendini pasife almaya çalışıyor) |
+| `401` | `UNAUTHORIZED` | Eksik/geçersiz/süresi dolmuş Bearer JWT, refresh token'ın access yerine kullanımı, hatalı e-posta/parola, iptal edilmiş oturum veya refresh token tekrar kullanımı (reuse detection) |
+| `403` | `FORBIDDEN` | Pasif hesap (`is_active=false`), yetkisiz rol (`user` &rarr; `/api/v1/admin/*`) veya IDOR ihlali (başka kullanıcının oturumuna erişim) |
+| `404` | `NOT_FOUND` | İstenen `user_id` veya `session_id` kaydı mevcut değil |
+| `409` | `CONFLICT` | Aynı e-posta adresiyle tekrar kayıt denemesi |
+| `422` | `VALIDATION_ERROR` | Pydantic doğrulama hatası (zayıf parola, geçersiz e-posta, izin verilmeyen `role`/`is_active` alanı vb.) |
+| `429` | `RATE_LIMIT_EXCEEDED` / `ACCOUNT_LOCKED` | IP hız sınırı aşımı veya ardışık başarısız girişler nedeniyle geçici hesap kilidi (`Retry-After` ile birlikte) |
+| `503` | `DATABASE_UNAVAILABLE` / `HTTP_503` | Veritabanına erişilemiyor veya üretimde legacy panel yapılandırması eksik |
+
+---
+
+## 3. Örnek İstek ve Yanıtlar
+
+### 3.1 Sağlık Kontrolleri
+**`GET /api/v1/health/database`** (`200 OK` veya `503 Service Unavailable`)
+```json
+{
+  "status": "ok",
+  "api_version": "v1",
+  "database": {
+    "connected": true,
+    "engine": "postgresql",
+    "latency_ms": 1.42,
+    "error": null
+  },
+  "timestamp_utc": "2026-12-09T19:30:00.123456Z"
+}
+```
+
+### 3.2 Kullanıcı Kaydı (`POST /api/v1/auth/register`)
+> **Parola Politikası:** En az 8, en fazla 128 karakter; en az 1 büyük harf, 1 küçük harf ve 1 rakam. `role`, `is_active`, `is_verified` alanları gönderilirse `422` ile reddedilir.
+
+**İstek:**
+```json
+{
+  "email": "aday@ornek.com",
+  "password": "GucluParola2026",
+  "full_name": "Ayşe Yılmaz",
+  "kpss_score_type": "P94",
+  "kpss_score": 81.25,
+  "preferred_city": "Ankara"
+}
+```
+**Yanıt (`201 Created`):**
+```json
+{
+  "message": "Kullanıcı kaydı başarıyla oluşturuldu.",
+  "user": {
+    "id": "5b6f0f70-2a6e-4c6f-9c83-2d35a0f7e6c1",
+    "email": "aday@ornek.com",
+    "full_name": "Ayşe Yılmaz",
+    "role": "user",
+    "kpss_score_type": "P94",
+    "kpss_score": 81.25,
+    "preferred_city": "Ankara",
+    "is_active": true,
+    "is_verified": false,
+    "created_at": "2026-12-09T19:31:00Z",
+    "updated_at": "2026-12-09T19:31:00Z",
+    "last_login_at": null
+  }
+}
+```
+
+### 3.3 Giriş ve Token Yenileme (`POST /api/v1/auth/login` & `POST /api/v1/auth/refresh`)
+**Giriş İsteği:**
+```json
+{
+  "email": "aday@ornek.com",
+  "password": "GucluParola2026"
+}
+```
+**Yenileme İsteği (`POST /api/v1/auth/refresh`):**
+```json
+{
+  "refresh_token": "<mevcut_refresh_jwt>"
+}
+```
+**Yanıt (`200 OK`):**
+```json
+{
+  "token_type": "Bearer",
+  "access_token": "<kisa_omurlu_access_jwt>",
+  "refresh_token": "<yeni_dondurulen_refresh_jwt>",
+  "access_token_expires_in": 900,
+  "access_expires_at": "2026-12-09T19:46:00Z",
+  "refresh_expires_at": "2026-12-23T19:31:00Z",
+  "user": {
+    "id": "5b6f0f70-2a6e-4c6f-9c83-2d35a0f7e6c1",
+    "email": "aday@ornek.com",
+    "full_name": "Ayşe Yılmaz",
+    "role": "user",
+    "kpss_score_type": "P94",
+    "kpss_score": 81.25,
+    "preferred_city": "Ankara",
+    "is_active": true,
+    "is_verified": false,
+    "created_at": "2026-12-09T19:31:00Z",
+    "updated_at": "2026-12-09T19:31:00Z",
+    "last_login_at": "2026-12-09T19:31:00Z"
+  }
+}
+```
+
+### 3.4 Oturum Yönetimi ve Çıkış
+- **`GET /api/v1/auth/sessions`** (`200 OK`):
+```json
+{
+  "sessions": [
+    {
+      "id": "8e1c4a91-62c0-4a1d-a44c-11b2a7d9b001",
+      "created_at": "2026-12-09T19:31:00Z",
+      "last_used_at": "2026-12-09T19:35:10Z",
+      "expires_at": "2026-12-23T19:31:00Z",
+      "user_agent": "KamuFirsat-Android/1.0",
+      "ip_address": "198.51.100.14",
+      "is_current": true
+    }
+  ],
+  "total": 1
+}
+```
+- **`DELETE /api/v1/auth/sessions/{session_id}`**, **`POST /api/v1/auth/logout`**, **`POST /api/v1/auth/logout-all`** (`200 OK`):
+```json
+{
+  "message": "Oturum başarıyla sonlandırıldı.",
+  "revoked_sessions": 1
+}
+```
+
+### 3.5 Profil ve Parola Güncelleme
+- **`PATCH /api/v1/users/me`** (`200 OK`): İsteğe bağlı olarak yalnızca `full_name`, `kpss_score_type` (`P94`/`P93`/`P3`/`NONE`), `kpss_score` (`0`–`100`), `preferred_city` kabul edilir.
+- **`POST /api/v1/users/me/password`** (`200 OK`):
+```json
+{
+  "current_password": "GucluParola2026",
+  "new_password": "YeniGucluParola2027"
+}
+```
+Yanıt:
+```json
+{
+  "message": "Parola başarıyla güncellendi ve diğer aktif oturumlar sonlandırıldı.",
+  "revoked_other_sessions": 2
+}
+```
+
+### 3.6 Yönetici (RBAC `admin`) Uç Noktaları
+- **`GET /api/v1/admin/users?page=1&page_size=20&role=user&is_active=true`** (`200 OK`): `items`, `total`, `page`, `page_size`, `total_pages`.
+- **`GET /api/v1/admin/users/{user_id}`** (`200 OK`): `UserPublicResponse`.
+- **`PATCH /api/v1/admin/users/{user_id}/role`** (`200 OK`): Gövde `{"role": "admin"}` veya `{"role": "user"}`.
+- **`PATCH /api/v1/admin/users/{user_id}/status`** (`200 OK`): Gövde `{"is_active": false}` &rarr; Yanıt `{"user": {...}, "revoked_sessions": 2}`.
+
+---
+
+## 4. Android İstemcisi (Retrofit + OkHttp) için JWT Oturum Akışı
+
+Gelecek Android uygulaması (Aşama 5) sunucunun **Refresh Token Rotation + Reuse Detection** politikasıyla sorunsuz çalışmak için şu kuralları izlemelidir:
+
+1. **Güvenli Depolama:** `access_token` ve `refresh_token` yalnızca Android Keystore destekli şifreli depoda (`EncryptedSharedPreferences` / DataStore + Tink) tutulur; Logcat'e, Crashlytics'e veya düz metin SharedPreferences'a asla yazılmaz.
+2. **Auth Interceptor (`OkHttp Interceptor`):** `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh` ve sağlık uçları hariç tüm `/api/v1/*` isteklerine `Authorization: Bearer <access_token>` başlığını ekler.
+3. **Tek Uçuşlu (Single-Flight) Token Yenileme (`OkHttp Authenticator`):**
+   - Bir ekranda paralel çalışan 3 istek aynı anda `401` alabilir.
+   - **Kritik:** Eşzamanlı iki istek aynı eski `refresh_token` ile `/api/v1/auth/refresh` çağırırsa, ikinci çağrı sunucuda **Reuse Detection** tetikler ve cihazın tüm oturum ailesini güvenlik nedeniyle iptal eder!
+   - Çözüm: `Authenticator.authenticate()` içinde `synchronized(refreshLock)` (veya `Mutex`) kullanın:
+     1. Kilit içine girdikten sonra güncel depodaki `access_token` ile başarısız olan isteğin kullandığı `access_token`'ı karşılaştırın.
+     2. Eğer başka bir iş parçacığı zaten yenilediyse, `/refresh` çağırmadan yeni `access_token` ile isteği tekrarlayın.
+     3. Hâlâ eski token ise ayrı bir `RefreshApi` istemcisiyle `POST /api/v1/auth/refresh` çağırın; gelen yeni `access_token` + `refresh_token` çiftini atomik biçimde kaydedip isteği yeni Bearer token ile tekrarlayın.
+     4. Yenileme `401` veya `403` dönerse (oturum iptal edilmiş, süre dolmuş veya hesap pasif), yerel token'ları temizleyin ve kullanıcıyı giriş ekranına yönlendirin.
+4. **Proaktif Yenileme ve 429 Yönetimi:**
+   - İstemci, `access_expires_at` süresine `< 60 sn` kaldığında arka planda tek kilitli yenileme yapabilir.
+   - `429` yanıtlarında `Retry-After` başlığına saygı gösterilip kullanıcıya kalan bekleme süresi net biçimde gösterilmelidir (`error.code == "ACCOUNT_LOCKED"` veya `"RATE_LIMIT_EXCEEDED"`).
+5. **Çıkış (`Logout`):** Kullanıcı çıkış yaptığında önce `POST /api/v1/auth/logout` (veya tüm cihazlar için `/logout-all`) çağrılır; ağ hatası olsa dahi yerel şifreli token deposu ve Room önbelleğindeki kullanıcıya özel veriler temizlenir.

@@ -32,6 +32,7 @@ from .models import (
     ProcessedDocument,
     ScanRun,
     SourceStatus,
+    utcnow_naive,
 )
 from .notifier import send_and_record_daily_report
 from .telegram_notifier import send_and_record_telegram_report
@@ -56,7 +57,7 @@ def is_scan_running() -> bool:
 
 
 def _record_source_status(session: Session, outcome: ScrapeOutcome, duration_ms: int) -> None:
-    now_utc = datetime.utcnow()
+    now_utc = utcnow_naive()
     row = session.get(SourceStatus, outcome.source_name)
     if row is None:
         row = SourceStatus(name=outcome.source_name, display_name=outcome.display_name)
@@ -259,7 +260,7 @@ def run_full_scan(
             first_run = existing_total == 0
             known_urls = set(session.scalars(select(ProcessedDocument.url)).all())
 
-            scan_run = ScanRun(trigger=trigger, started_at=datetime.utcnow(), status="running")
+            scan_run = ScanRun(trigger=trigger, started_at=utcnow_naive(), status="running")
             session.add(scan_run)
             session.flush()
             run_id = scan_run.id
@@ -341,7 +342,7 @@ def run_full_scan(
         telegram_result: dict = {"sent": False, "error": "Telegram gönderimi istenmedi"}
 
         with session_scope() as session:
-            now_utc = datetime.utcnow()
+            now_utc = utcnow_naive()
             now_local = datetime.now(settings.tz)
 
             for out, dt_ms in outcomes:
@@ -412,7 +413,7 @@ def run_full_scan(
                 if not email_result.get("sent") and telegram_result.get("sent"):
                     from .notifier import build_daily_report_payload
                     p = build_daily_report_payload(session)
-                    now_m = datetime.utcnow()
+                    now_m = utcnow_naive()
                     for it in p["refs"]["new"]:
                         it.notified_new_at = now_m
                     for it in p["refs"]["rem3"]:
@@ -424,7 +425,7 @@ def run_full_scan(
 
             run_row = session.get(ScanRun, run_id)
             if run_row:
-                run_row.finished_at = datetime.utcnow()
+                run_row.finished_at = utcnow_naive()
                 run_row.found_count = found_count
                 run_row.new_count = new_count
                 run_row.new_eligible_count = new_eligible_count

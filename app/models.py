@@ -15,6 +15,11 @@ from .db import Base
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
+
+def utcnow_naive() -> datetime:
+    """Eski TIMESTAMP WITHOUT TIME ZONE kolonları için Python 3.12+ uyumlu naive UTC zamanı."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 # Uygunluk durumları
 ELIGIBLE = "eligible"        # Lise mezunu başvurabilir, özel şart yok/standart
 ATTENTION = "attention"      # Lise mezunu başvurabilir ama özel şart(lar) var
@@ -84,8 +89,8 @@ class Listing(Base):
     content_hash: Mapped[str] = mapped_column(String(64), default="")
     raw_text: Mapped[str] = mapped_column(Text, default="")
 
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_content_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     notified_new_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -116,7 +121,7 @@ class ProcessedDocument(Base):
     source: Mapped[str] = mapped_column(String(50))
     relevant: Mapped[bool] = mapped_column(Boolean, default=False)
     note: Mapped[str] = mapped_column(Text, default="")
-    processed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    processed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
 
 
 class ScanRun(Base):
@@ -124,7 +129,7 @@ class ScanRun(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     trigger: Mapped[str] = mapped_column(String(30), default="schedule")  # schedule/manual/catchup/cli
-    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="running")  # running/success/partial/failed
     found_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -153,7 +158,7 @@ class EmailLog(Base):
     __tablename__ = "email_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    sent_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    sent_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
     kind: Mapped[str] = mapped_column(String(30), default="daily")  # daily/test
     recipients: Mapped[str] = mapped_column(Text, default="")
     subject: Mapped[str] = mapped_column(Text, default="")

@@ -136,6 +136,8 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
             uid = uuid.uuid4()
             sid = uuid.uuid4()
             now = datetime.now(timezone.utc)
+            now_param = now if eng.dialect.name == "postgresql" else now.isoformat()
+            exp_param = (now + timedelta(days=7)) if eng.dialect.name == "postgresql" else (now + timedelta(days=7)).isoformat()
             with eng.begin() as conn:
                 conn.execute(
                     text(
@@ -150,7 +152,7 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                         "role": "user",
                         "active": True,
                         "ver": False,
-                        "ts": now,
+                        "ts": now_param,
                     },
                 )
                 conn.execute(
@@ -163,8 +165,8 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                         "uid": uid if eng.dialect.name == "postgresql" else uid.hex,
                         "th": "a" * 64,
                         "rev": False,
-                        "exp": now + timedelta(days=7),
-                        "ts": now,
+                        "exp": exp_param,
+                        "ts": now_param,
                     },
                 )
 

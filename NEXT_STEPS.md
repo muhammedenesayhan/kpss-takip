@@ -1,45 +1,46 @@
 # NEXT_STEPS.md — Kamu Fırsat Aşamalı Geliştirme Yol Haritası
 
-Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçmeden `develop` veya `main` ile birleştirilmez ve her doğrulanmış kararlı sürüm için geri alınabilir Git tag kaydı oluşturulur.
+Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçmeden `develop` veya `main` ile birleştirilmez ve her doğrulanmış sürüm için geri alınabilir Git tag kaydı oluşturulur.
 
-> **Önemli:** Her aşama sonunda kullanıcı onayı alınmadan bir sonraki aşamaya geçilmez.
+> **Önemli:** Her aşama sonunda kullanıcı onayı alınmadan bir sonraki aşamaya geçilmez. `main` (`v1.0.0`) yalnızca canlı üretim açılışında ve açık onay ile güncellenir.
 
 ---
 
-## Aşama 0 & 0.5 — Mevcut Proje Analizi ve Teknik Güvenlik Denetimi *(TAMAMLANDI)*
+## Tamamlanan Aşamalar
+
+### Aşama 0 & 0.5 — Mevcut Proje Analizi ve Teknik Güvenlik Denetimi *(TAMAMLANDI)*
 - [x] `v1.0.0` kararlı taban etiketi (`main@b46ed727`) ve güvenlik risk raporu.
 
-## Aşama 1 — GitHub + PostgreSQL + Alembic + Yedekleme Altyapısı *(TAMAMLANDI)*
-**Branch:** `feature/stage-1-database-infrastructure` (`df8ac5a`, CI `#48300817879` yeşil)
+### Aşama 1 — GitHub + PostgreSQL + Alembic + Yedekleme Altyapısı *(TAMAMLANDI)*
+- [x] `feature/stage-1-database-infrastructure` (`df8ac5a`, CI `#48300817879` yeşil).
+
+### Aşama 2 — FastAPI Backend, Kimlik Doğrulama ve Güvenlik Katmanı *(TAMAMLANDI — `v2.0.0-alpha.2`)*
+- [x] **Aşama 2.1:** FastAPI temel mimari ve sağlık uçları (`feature/stage-2-fastapi-core@3662829`, CI `#48324324741`).
+- [x] **Aşama 2.2:** Kullanıcı kayıt, Argon2id parola güvenliği ve profil API'si (`feature/stage-2-user-auth@c701027`, CI `#48376182574`).
+- [x] **Aşama 2.3:** JWT access/refresh rotation, reuse detection ve RBAC (`feature/stage-2-jwt-rbac@88ef311`, CI `#48378968344`).
+- [x] **Aşama 2.4:** Rate limiting, brute-force hesap kilitleme, IDOR/BOLA, CORS/başlık/ADMIN_PASSWORD üretim sertleştirmesi ve `security_audit_logs` (`feature/stage-2-security-hardening@d35f463`, CI `#48381694706`).
+- [x] **Aşama 2.5:** Uçtan uca E2E checkpoint testleri, OpenAPI ve fail-closed denetimi, Python 3.12 deprecation temizliği (`0` uyarı), [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md), [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md), `develop` entegrasyonu ve **`v2.0.0-alpha.2`** etiketi.
 
 ---
 
-## Aşama 2 — FastAPI Backend, Kimlik Doğrulama ve Güvenlik Katmanı (2.1–2.5 Alt Aşamaları)
+## Sıradaki Aşamalar (Aşama 3–5 Yol Haritası)
 
-### Aşama 2.1 — FastAPI Backend Temel Mimarisi *(TAMAMLANDI)*
-**Branch:** `feature/stage-2-fastapi-core` (`3662829`, CI `#48324324741` yeşil)
+### Aşama 3 — İlan Filtreleme REST API'si, Dağıtık Tarama Kilidi ve P94 Kalkanı *(SIRADAKİ)*
+**Planlanan Branch:** `feature/stage-3-listings-api-and-locks`
+- PostgreSQL dağıtık tarama kilidi (`pg_try_advisory_lock`) ile çoklu worker / eşzamanlı tarama çakışmasının engellenmesi (mevcut `threading.Lock` yerine).
+- Eski Telegram/SMTP bildirim modüllerinin yeni mobil bildirim hattından yapısal olarak izole edilmesi.
+- `listings` tablosuna geriye dönük uyumlu yapısal KPSS/eğitim/şehir alanlarının eklenmesi (Alembic `0005` + veri silmeden backfill) ve P94 + Lise regresyon kalkanı.
+- Mobil REST API ilan uçları: `GET /api/v1/listings` (şehir, kurum, KPSS puan türü, KPSS'siz, son başvuru ve metin filtreleme + sayfalama), `GET /api/v1/listings/{id}`, `GET/POST/DELETE /api/v1/bookmarks/*`.
+- KVKK temel cihaz/veri uç hazırlığı (`DELETE /api/v1/devices/me` tasarım/tablo hazırlığı) ve çoklu worker ortamı için isteğe bağlı Redis `RateLimitStore` adaptörü.
 
-### Aşama 2.2 — Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) *(TAMAMLANDI)*
-**Branch:** `feature/stage-2-user-auth` (`c701027`, CI `#48376182574` yeşil)
+### Aşama 4 — Firebase Cloud Messaging (FCM) ve Çift Bildirim Engelleme
+**Planlanan Branch:** `feature/stage-4-fcm-push-notifications`
+- `devices` ve `push_deliveries` tabloları (`UNIQUE(device_id, listing_id, event_type, event_key)`).
+- Claim-before-send tasarım deseni, yeniden deneme ve geçersiz FCM token temizliği, çoklu worker çift bildirim engelleme testleri.
+- KVKK `DELETE /api/v1/devices/me` (cihaz token silme) ile hesap silme süreçlerinin ayrıştırılması; şifre sıfırlama / e-posta doğrulama akışlarının değerlendirilmesi.
 
-### Aşama 2.3 — JWT Access/Refresh Token Yönetimi ve RBAC *(TAMAMLANDI)*
-**Branch:** `feature/stage-2-jwt-rbac` (`88ef311`, CI `#48378968344` yeşil)
-
-### Aşama 2.4 — API Güvenliği, Rate Limiting, Brute-Force, IDOR/BOLA ve Üretim Sertleştirmesi *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-2-security-hardening`
-- [x] `0004_security_hardening_and_audit_logs` migrasyonu (`users.failed_login_attempts`, `users.locked_until`, `security_audit_logs`; PostgreSQL `alembic_version` `VARCHAR(128)` genişletmesi; SQLite + PG 16 `alembic check` 0 fark).
-- [x] Thread-safe sliding-window rate limiter (`429`, `Retry-After`, `X-RateLimit-*`, `TRUSTED_PROXIES` anti-spoofing, sağlık uçları muaf).
-- [x] Brute-force hesap kilitleme (`LOGIN_MAX_FAILED_ATTEMPTS=5`, `LOGIN_LOCKOUT_MINUTES=15`, kilitliyken doğru parola reddi, süre sonu sıfırlama).
-- [x] IDOR/BOLA sahiplik koruması (`ensure_resource_owner_or_admin`, `DELETE /api/v1/auth/sessions/{session_id}`, `GET /api/v1/admin/users/{user_id}`).
-- [x] Üretimde P0 fail-closed `ADMIN_PASSWORD` & CORS wildcard engeli, HTTP güvenlik başlıkları (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, üretim HSTS) ve kalıcı `security_audit_logs` (`48/48 pytest PASSED`).
-
-### Aşama 2.5 — Aşama 2 Kapanış Güvenlik Denetimi, API Dokümantasyonu ve Sürüm Checkpoint'i *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-2-release-verification` (veya onay sonrası `develop` entegrasyonu)
-- Aşama 2.1–2.4 tümleşik güvenlik ve regresyon doğrulaması, kapsamlı API kullanım rehberi (`docs/API_GUIDE.md`), teknik borç temizliği ve doğrulanmış Aşama 2 sürüm checkpoint'i.
-
----
-
-## Sonraki Aşamalar (Aşama 3+)
-- **Aşama 3 — İlan Filtreleme REST API'si (`/api/v1/listings`), Dağıtık Kilit ve P94 Kalkanı:** `pg_try_advisory_lock`, eski Telegram/SMTP izolasyonu, yapısal ilan filtreleme sütunları + backfill, `/api/v1/listings`, `/api/v1/bookmarks/*`, `DELETE /api/v1/devices/me` (KVKK) ve P94 regresyon kalkanı.
-- **Aşama 4 — Firebase Cloud Messaging (FCM):** `firebase-admin`, `push_deliveries` claim-before-send UNIQUE koruması, çoklu worker çift bildirim engelleme testleri.
-- **Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room):** Offline-first Room, `/api/v1` Retrofit + JWT refresh interceptor, FCM push, Google Play bağımsız bilgilendirme feragatnamesi ve canlı bulut dağıtımı (`v2.0.0`).
+### Aşama 5 — Kamu Fırsat Android Uygulaması ve Canlı Bulut Yayını (`v2.0.0`)
+**Planlanan Branch:** `feature/stage-5-android-app`
+- Kotlin + Jetpack Compose + Room (offline-first önbellek) + Retrofit/OkHttp (single-flight JWT refresh `Authenticator`) + FCM push istemcisi.
+- Google Play *Government Apps* ve *User Data* politikalarına uygun bağımsız bilgilendirme feragatnamesi, her ilanda doğrulanmış resmî kaynak bağlantısı ve KVKK aydınlatma belgeleri.
+- Canlı bulut PostgreSQL + FastAPI sunucu dağıtımı, SQLite &rarr; canlı PG veri aktarımı, otomatik `pg_dump` yedeklemesi, kapsamlı son doğrulama ve kullanıcı onayıyla `main` merge + `v2.0.0` yayını.

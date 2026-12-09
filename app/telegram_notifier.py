@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 urllib3_cn.allowed_gai_family = lambda: socket.AF_INET
 
 from .config import get_settings
-from .models import EmailLog
+from .models import EmailLog, utcnow_naive
 from .notifier import build_daily_report_payload
 
 logger = logging.getLogger(__name__)
@@ -236,7 +236,7 @@ def send_and_record_telegram_report(
     chunks = build_telegram_chunks(payload)
     ok, err = send_telegram_messages(chunks)
 
-    now_utc = datetime.utcnow()
+    now_utc = utcnow_naive()
     log_row = EmailLog(
         sent_at=now_utc,
         kind=kind,
