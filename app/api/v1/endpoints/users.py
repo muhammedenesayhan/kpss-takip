@@ -1,11 +1,13 @@
 """API v1 kullanıcı profili ve parola uç noktaları (/api/v1/users/*)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import AuthenticatedContext, get_current_auth
+from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
+from app.core.rate_limit import resolve_client_ip
 from app.schemas.user import (
     PasswordChangeRequest,
     PasswordChangeResponse,
@@ -22,7 +24,7 @@ router = APIRouter(prefix="/users", tags=["Users"])
     response_model=UserPublicResponse,
     status_code=status.HTTP_200_OK,
     summary="Oturum Açmış Kullanıcı Profili",
-    description="Aktif oturuma sahip kullanıcının profilini döndürür (password_hash içermez).",
+    description="Aktif oturuma sahip kullanıcının kendi profilini döndürür (password_hash içermez).",
 )
 def get_my_profile(
     auth: AuthenticatedContext = Depends(get_current_auth),
@@ -61,10 +63,18 @@ def update_my_profile(
 )
 def change_my_password(
     payload: PasswordChangeRequest,
+    request: Request,
     auth: AuthenticatedContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
 ) -> PasswordChangeResponse:
-    revoked_other = UserService(db).change_password(auth.user, auth.session, payload)
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    revoked_other = UserService(db).change_password(
+        auth.user,
+        auth.session,
+        payload,
+        ip_address=client_ip,
+    )
     return PasswordChangeResponse(
         message="Parola başarıyla güncellendi ve diğer aktif oturumlar sonlandırıldı.",
         revoked_other_sessions=revoked_other,

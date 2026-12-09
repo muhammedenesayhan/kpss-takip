@@ -1,17 +1,24 @@
-"""Kimlik doğrulama, JWT access/refresh token rotation ve oturum yönetimi servisi."""
+"""Kimlik doğrulama, JWT access/refresh token rotation, brute-force kilit ve oturum yönetimi servisi."""
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import ApiSettings
-from app.core.exceptions import ConflictError, ForbiddenError, UnauthorizedError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    TooManyRequestsError,
+    UnauthorizedError,
+)
 from app.core.security import (
     TOKEN_TYPE_ACCESS,
     TOKEN_TYPE_REFRESH,
@@ -40,10 +47,12 @@ from app.models import (
 from app.repositories.session_repository import SessionRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
 
 INVALID_CREDENTIALS_MSG = "E-posta veya parola hatalı."
+ACCOUNT_LOCKED_MSG = "Çok fazla başarısız giriş denemesi. Hesabınız geçici olarak kilitlendi."
 
 
 @dataclass(frozen=True)
@@ -83,13 +92,14 @@ def _parse_uuid_claim(value: object, claim_name: str) -> uuid.UUID:
 
 
 class AuthService:
-    """Kullanıcı kayıt, Argon2id giriş, JWT access/refresh rotation ve çıkış iş mantığı."""
+    """Kullanıcı kayıt, Argon2id giriş, brute-force kilitleme, JWT rotation ve çıkış iş mantığı."""
 
     def __init__(self, db: Session, api_settings: ApiSettings) -> None:
         self._db = db
         self._settings = api_settings
         self._users = UserRepository(db)
         self._sessions = SessionRepository(db)
+        self._audit = AuditService(db)
 
     def _issue_token_pair(
         self,
@@ -129,7 +139,6 @@ class AuthService:
             user_id=user.id,
             jti=refresh_jti,
             family_id=family_id,
-            # Ham refresh token veritabanında ASLA saklanmaz; yalnızca SHA-256 özeti tutulur
             token_hash=hash_session_token(refresh_token),
             is_revoked=False,
             expires_at=refresh_exp,
@@ -160,13 +169,14 @@ class AuthService:
             email=email,
             password_hash=hash_password(payload.password),
             full_name=payload.full_name,
-            # Güvenlik: Rol ve durum alanları daima sunucu tarafından belirlenir
             role=ROLE_USER,
             kpss_score_type=payload.kpss_score_type,
             kpss_score=_to_decimal_score(payload.kpss_score),
             preferred_city=payload.preferred_city,
             is_active=True,
             is_verified=False,
+            failed_login_attempts=0,
+            locked_until=None,
             created_at=now,
             updated_at=now,
         )
@@ -191,18 +201,96 @@ class AuthService:
     ) -> TokenPairResult:
         email = normalize_email(str(payload.email))
         user = self._users.get_by_email(email)
+        now = _utcnow()
 
         if user is None:
+            # Bilinmeyen e-posta denemelerinde zamanlama farkını azalt
             verify_dummy_password(payload.password)
+            self._audit.record(
+                event_type="login_failed",
+                status="denied",
+                ip_address=ip_address,
+                detail_safe="Kimlik doğrulama başarısız.",
+            )
+            self._db.commit()
             raise UnauthorizedError(INVALID_CREDENTIALS_MSG)
 
+        # Brute-force geçici kilit kontrolü (kilitliyken doğru parolayla bile giriş reddedilir)
+        if user.locked_until is not None:
+            locked_until_utc = _as_utc(user.locked_until)
+            if locked_until_utc > now:
+                retry_after = max(1, math.ceil((locked_until_utc - now).total_seconds()))
+                self._audit.record(
+                    event_type="account_locked",
+                    status="denied",
+                    actor_user_id=str(user.id),
+                    target_user_id=str(user.id),
+                    ip_address=ip_address,
+                    detail_safe="Geçici olarak kilitli hesaba giriş denemesi reddedildi.",
+                )
+                self._db.commit()
+                raise TooManyRequestsError(
+                    ACCOUNT_LOCKED_MSG,
+                    code="ACCOUNT_LOCKED",
+                    retry_after=retry_after,
+                )
+            # Kilit süresi doldu: sayacı temizle ve normal doğrulamaya devam et
+            user.failed_login_attempts = 0
+            user.locked_until = None
+
         if not verify_password(payload.password, user.password_hash):
+            attempts = int(user.failed_login_attempts or 0) + 1
+            user.failed_login_attempts = attempts
+            user.updated_at = now
+            if attempts >= self._settings.login_max_failed_attempts:
+                lock_seconds = self._settings.login_lockout_minutes * 60
+                user.locked_until = now + timedelta(minutes=self._settings.login_lockout_minutes)
+                self._audit.record(
+                    event_type="account_locked",
+                    status="denied",
+                    actor_user_id=str(user.id),
+                    target_user_id=str(user.id),
+                    ip_address=ip_address,
+                    detail_safe=f"Hesap {attempts} başarısız deneme sonrası geçici kilitlendi.",
+                )
+                self._db.commit()
+                logger.warning(
+                    "Brute-force koruması: kullanıcı hesabı geçici kilitlendi (user_id=%s, attempts=%d).",
+                    user.id,
+                    attempts,
+                )
+                raise TooManyRequestsError(
+                    ACCOUNT_LOCKED_MSG,
+                    code="ACCOUNT_LOCKED",
+                    retry_after=lock_seconds,
+                )
+
+            self._audit.record(
+                event_type="login_failed",
+                status="denied",
+                actor_user_id=str(user.id),
+                target_user_id=str(user.id),
+                ip_address=ip_address,
+                detail_safe=f"Hatalı parola denemesi ({attempts}/{self._settings.login_max_failed_attempts}).",
+            )
+            self._db.commit()
             raise UnauthorizedError(INVALID_CREDENTIALS_MSG)
 
         if not user.is_active:
+            self._audit.record(
+                event_type="login_failed",
+                status="denied",
+                actor_user_id=str(user.id),
+                target_user_id=str(user.id),
+                ip_address=ip_address,
+                detail_safe="Pasif hesap giriş denemesi engellendi.",
+            )
+            self._db.commit()
             raise ForbiddenError("Hesabınız pasif durumdadır. Giriş yapılamaz.")
 
-        now = _utcnow()
+        # Başarılı giriş: brute-force sayacını sıfırla
+        user.failed_login_attempts = 0
+        user.locked_until = None
         if needs_rehash(user.password_hash):
             user.password_hash = hash_password(payload.password)
             user.updated_at = now
@@ -216,6 +304,14 @@ class AuthService:
             ip_address=ip_address,
         )
         user.last_login_at = now
+        self._audit.record(
+            event_type="login_success",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe="JWT oturumu başarıyla açıldı.",
+        )
         self._db.commit()
         self._db.refresh(user)
         logger.info(
@@ -299,14 +395,19 @@ class AuthService:
 
         now = _utcnow()
 
-        # Tekrar kullanım koruması (Reuse Detection):
-        # Daha önce rotate edilmiş veya iptal edilmiş refresh token tekrar gönderilirse
-        # aynı family_id altındaki TÜM aktif oturumlar/token'lar anında iptal edilir.
         if session_obj.is_revoked:
             revoked_count = self._sessions.revoke_family(
                 session_obj.family_id,
                 now_utc=now,
                 reason=REVOKE_REASON_REUSE_DETECTED,
+            )
+            self._audit.record(
+                event_type="token_reuse_detected",
+                status="denied",
+                actor_user_id=str(session_obj.user_id),
+                target_user_id=str(session_obj.user_id),
+                ip_address=ip_address,
+                detail_safe=f"Yenileme anahtarı tekrar kullanımı tespit edildi; aile iptal edildi (adet={revoked_count}).",
             )
             self._db.commit()
             logger.warning(
@@ -335,7 +436,6 @@ class AuthService:
             self._db.commit()
             raise ForbiddenError("Hesabınız pasif durumdadır.")
 
-        # Rotation: yeni çift üret, eski refresh token'ı rotated + replaced_by_jti ile iptal et
         pair, new_session = self._issue_token_pair(
             user=user,
             family_id=session_obj.family_id,
@@ -350,37 +450,89 @@ class AuthService:
             replaced_by_jti=new_session.jti,
         )
         self._db.commit()
-        logger.info(
-            "Refresh token yenilendi (user_id=%s, family_id=%s).",
-            user.id,
-            session_obj.family_id,
-        )
         return pair
 
-    def logout(self, session_obj: UserSession) -> int:
+    def logout(self, session_obj: UserSession, *, ip_address: str | None = None) -> int:
         now = _utcnow()
         revoked = self._sessions.revoke_family(
             session_obj.family_id,
             now_utc=now,
             reason=REVOKE_REASON_LOGOUT,
         )
+        self._audit.record(
+            event_type="session_revoked",
+            status="success",
+            actor_user_id=str(session_obj.user_id),
+            target_user_id=str(session_obj.user_id),
+            ip_address=ip_address,
+            detail_safe=f"Mevcut oturum ailesi sonlandırıldı (adet={revoked}).",
+        )
         self._db.commit()
-        logger.info("Kullanıcı oturum ailesi sonlandırıldı (family_id=%s).", session_obj.family_id)
         return revoked
 
-    def logout_all(self, user: User) -> int:
+    def logout_all(self, user: User, *, ip_address: str | None = None) -> int:
         now = _utcnow()
         revoked = self._sessions.revoke_all_for_user(
             user.id,
             now_utc=now,
             reason=REVOKE_REASON_LOGOUT_ALL,
         )
-        self._db.commit()
-        logger.info(
-            "Kullanıcının tüm oturum aileleri sonlandırıldı (user_id=%s, count=%d).",
-            user.id,
-            revoked,
+        self._audit.record(
+            event_type="session_revoked",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe=f"Tüm kullanıcı oturumları sonlandırıldı (adet={revoked}).",
         )
+        self._db.commit()
+        return revoked
+
+    def revoke_session_by_id(
+        self,
+        *,
+        actor: User,
+        session_id: uuid.UUID,
+        ip_address: str | None = None,
+    ) -> int:
+        """IDOR/BOLA korumalı tekil oturum iptali: yalnızca oturum sahibine izin verir."""
+        target_session = self._sessions.get_by_id(session_id)
+        if target_session is None:
+            raise NotFoundError("Oturum bulunamadı.")
+
+        if target_session.user_id != actor.id:
+            self._audit.record(
+                event_type="idor_denied",
+                status="denied",
+                actor_user_id=str(actor.id),
+                target_user_id=str(target_session.user_id),
+                ip_address=ip_address,
+                detail_safe="Başka bir kullanıcıya ait oturum iptali IDOR koruması ile engellendi.",
+            )
+            self._db.commit()
+            logger.warning(
+                "IDOR girişimi engellendi (actor_id=%s, target_owner=%s, session_id=%s).",
+                actor.id,
+                target_session.user_id,
+                session_id,
+            )
+            raise ForbiddenError("Bu oturumu sonlandırma yetkiniz bulunmamaktadır.")
+
+        now = _utcnow()
+        revoked = self._sessions.revoke_family(
+            target_session.family_id,
+            now_utc=now,
+            reason=REVOKE_REASON_LOGOUT,
+        )
+        self._audit.record(
+            event_type="session_revoked",
+            status="success",
+            actor_user_id=str(actor.id),
+            target_user_id=str(actor.id),
+            ip_address=ip_address,
+            detail_safe=f"Tekil oturum iptal edildi (session_id={session_id}, adet={revoked}).",
+        )
+        self._db.commit()
         return revoked
 
     def list_active_sessions(self, user: User, current_session: UserSession) -> list[dict]:

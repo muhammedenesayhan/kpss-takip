@@ -20,6 +20,9 @@ class SessionRepository:
         self._db.add(session_obj)
         return session_obj
 
+    def get_by_id(self, session_id: uuid.UUID) -> UserSession | None:
+        return self._db.get(UserSession, session_id)
+
     def get_by_token_hash(self, token_hash: str) -> UserSession | None:
         stmt = select(UserSession).where(UserSession.token_hash == token_hash)
         return self._db.scalars(stmt).first()

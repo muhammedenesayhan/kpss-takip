@@ -4,11 +4,13 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import AuthenticatedContext, require_admin
+from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
+from app.core.rate_limit import resolve_client_ip
 from app.schemas.admin import (
     AdminRoleUpdateRequest,
     AdminStatusUpdateRequest,
@@ -51,6 +53,22 @@ def admin_list_users(
     )
 
 
+@router.get(
+    "/users/{user_id}",
+    response_model=UserPublicResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Tekil Kullanıcı Detayı (Admin)",
+    description="Yalnızca admin rolüne açıktır (normal kullanıcı 403 alır; password_hash dönmez).",
+)
+def admin_get_user(
+    user_id: uuid.UUID,
+    _: AuthenticatedContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserPublicResponse:
+    target = AdminService(db).get_user_by_id(user_id)
+    return UserPublicResponse.model_validate(target)
+
+
 @router.patch(
     "/users/{user_id}/role",
     response_model=UserPublicResponse,
@@ -61,13 +79,17 @@ def admin_list_users(
 def admin_update_user_role(
     user_id: uuid.UUID,
     payload: AdminRoleUpdateRequest,
+    request: Request,
     auth: AuthenticatedContext = Depends(require_admin),
     db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
 ) -> UserPublicResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
     updated = AdminService(db).update_user_role(
         actor=auth.user,
         target_user_id=user_id,
         new_role=payload.role,
+        ip_address=client_ip,
     )
     return UserPublicResponse.model_validate(updated)
 
@@ -85,13 +107,17 @@ def admin_update_user_role(
 def admin_update_user_status(
     user_id: uuid.UUID,
     payload: AdminStatusUpdateRequest,
+    request: Request,
     auth: AuthenticatedContext = Depends(require_admin),
     db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
 ) -> AdminStatusUpdateResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
     updated, revoked = AdminService(db).update_user_status(
         actor=auth.user,
         target_user_id=user_id,
         is_active=payload.is_active,
+        ip_address=client_ip,
     )
     return AdminStatusUpdateResponse(
         user=UserPublicResponse.model_validate(updated),

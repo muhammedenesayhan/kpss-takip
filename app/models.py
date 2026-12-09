@@ -199,6 +199,9 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -249,3 +252,21 @@ class UserSession(Base):
     )
 
     user: Mapped[User] = relationship("User", back_populates="sessions")
+
+
+class SecurityAuditLog(Base):
+    """Kritik güvenlik olayları için kalıcı ve gizli bilgiden arındırılmış denetim kaydı."""
+
+    __tablename__ = "security_audit_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    actor_user_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
+    target_user_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    detail_safe: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False, default=_utcnow
+    )

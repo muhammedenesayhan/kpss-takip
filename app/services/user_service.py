@@ -12,6 +12,7 @@ from app.core.security import hash_password, verify_password
 from app.models import REVOKE_REASON_PASSWORD_CHANGED, User, UserSession
 from app.repositories.session_repository import SessionRepository
 from app.schemas.user import PasswordChangeRequest, UserProfileUpdateRequest
+from app.services.audit_service import AuditService
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class UserService:
     def __init__(self, db: Session) -> None:
         self._db = db
         self._sessions = SessionRepository(db)
+        self._audit = AuditService(db)
 
     def update_profile(self, user: User, payload: UserProfileUpdateRequest) -> User:
         fields_to_update = payload.model_fields_set & SAFE_PROFILE_FIELDS
@@ -58,8 +60,19 @@ class UserService:
         user: User,
         current_session: UserSession,
         payload: PasswordChangeRequest,
+        *,
+        ip_address: str | None = None,
     ) -> int:
         if not verify_password(payload.current_password, user.password_hash):
+            self._audit.record(
+                event_type="password_changed",
+                status="denied",
+                actor_user_id=str(user.id),
+                target_user_id=str(user.id),
+                ip_address=ip_address,
+                detail_safe="Mevcut parola doğrulaması başarısız.",
+            )
+            self._db.commit()
             raise UnauthorizedError("Mevcut parola hatalı.")
 
         if payload.new_password == payload.current_password:
@@ -73,6 +86,14 @@ class UserService:
             now_utc=now,
             reason=REVOKE_REASON_PASSWORD_CHANGED,
             exclude_family_id=current_session.family_id,
+        )
+        self._audit.record(
+            event_type="password_changed",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe=f"Parola Argon2id ile güncellendi; diğer oturumlar sonlandırıldı (adet={revoked_other}).",
         )
         self._db.commit()
         self._db.refresh(user)

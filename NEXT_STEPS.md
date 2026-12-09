@@ -9,14 +9,8 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 ## Aşama 0 & 0.5 — Mevcut Proje Analizi ve Teknik Güvenlik Denetimi *(TAMAMLANDI)*
 - [x] `v1.0.0` kararlı taban etiketi (`main@b46ed727`) ve güvenlik risk raporu.
 
----
-
 ## Aşama 1 — GitHub + PostgreSQL + Alembic + Yedekleme Altyapısı *(TAMAMLANDI)*
 **Branch:** `feature/stage-1-database-infrastructure` (`df8ac5a`, CI `#48300817879` yeşil)
-- [x] `main`/`develop`/`feature/*` branch düzeni ve `.gitignore` sertleştirmesi.
-- [x] PostgreSQL 16 + bağlantı havuzu + `APP_ENV=production` fail-closed + Alembic `0001_initial_baseline`.
-- [x] SQLite &rarr; PostgreSQL idempotent aktarım (`540/540` satır, 0 fark, 0 mükerrer) ve `pg_dump`/`pg_restore` ayrı DB doğrulaması.
-- [x] GitHub Actions SQLite cache kaldırımı ve izole `postgres:16` CI iş akışı.
 
 ---
 
@@ -24,32 +18,28 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 
 ### Aşama 2.1 — FastAPI Backend Temel Mimarisi *(TAMAMLANDI)*
 **Branch:** `feature/stage-2-fastapi-core` (`3662829`, CI `#48324324741` yeşil)
-- [x] `app/core/`, `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`.
-- [x] `/api/v1/` sürümleme, `GET /`, `GET /health`, `GET /api/v1/health`, `GET /api/v1/health/database` ve ortam duyarlı Swagger.
 
 ### Aşama 2.2 — Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) *(TAMAMLANDI)*
 **Branch:** `feature/stage-2-user-auth` (`c701027`, CI `#48376182574` yeşil)
-- [x] `users` & `user_sessions` modelleri, `0002_add_users_and_sessions` migrasyonu, OWASP Argon2id, dummy timing koruması, mass-assignment korumalı kayıt/profil/parola uç noktaları.
 
-### Aşama 2.3 — JWT Access/Refresh Token Yönetimi ve RBAC *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-2-jwt-rbac`
-- [x] `PyJWT>=2.9`, `APP_ENV=production` fail-closed `JWT_SECRET_KEY`, `alg="none"` reddi ve JWT/secret log maskelemesi.
-- [x] `0003_jwt_refresh_tokens_and_rbac` migrasyonu (`jti`, `family_id`, `replaced_by_jti`, `revoked_reason`; SQLite + PG 16 `alembic check` 0 fark).
-- [x] Access/Refresh JWT çifti, `POST /api/v1/auth/refresh` rotation + reuse detection (aile iptali), `GET /api/v1/auth/sessions`.
-- [x] `require_roles` / `require_admin` RBAC koruması ve `/api/v1/admin/users`, `/role`, `/status` uç noktaları (`41/41 pytest PASSED`).
+### Aşama 2.3 — JWT Access/Refresh Token Yönetimi ve RBAC *(TAMAMLANDI)*
+**Branch:** `feature/stage-2-jwt-rbac` (`88ef311`, CI `#48378968344` yeşil)
 
-### Aşama 2.4 — Rate Limiting, Brute-Force Koruması, IDOR, CORS ve Üretim Sertleştirmesi *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-2-security-hardening`
-- Rate limiting ve brute-force giriş/hesap kilitleme koruması.
-- IDOR/BOLA çoklu kaynak sahiplik kontrolleri, güvenlik HTTP başlıkları ve gelişmiş CORS sertleştirmesi.
-- Üretimde boş/zayıf `ADMIN_PASSWORD` ile başlama engeli ve hassas işlemler için yapısal audit logging.
+### Aşama 2.4 — API Güvenliği, Rate Limiting, Brute-Force, IDOR/BOLA ve Üretim Sertleştirmesi *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-2-security-hardening`
+- [x] `0004_security_hardening_and_audit_logs` migrasyonu (`users.failed_login_attempts`, `users.locked_until`, `security_audit_logs`; PostgreSQL `alembic_version` `VARCHAR(128)` genişletmesi; SQLite + PG 16 `alembic check` 0 fark).
+- [x] Thread-safe sliding-window rate limiter (`429`, `Retry-After`, `X-RateLimit-*`, `TRUSTED_PROXIES` anti-spoofing, sağlık uçları muaf).
+- [x] Brute-force hesap kilitleme (`LOGIN_MAX_FAILED_ATTEMPTS=5`, `LOGIN_LOCKOUT_MINUTES=15`, kilitliyken doğru parola reddi, süre sonu sıfırlama).
+- [x] IDOR/BOLA sahiplik koruması (`ensure_resource_owner_or_admin`, `DELETE /api/v1/auth/sessions/{session_id}`, `GET /api/v1/admin/users/{user_id}`).
+- [x] Üretimde P0 fail-closed `ADMIN_PASSWORD` & CORS wildcard engeli, HTTP güvenlik başlıkları (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`, üretim HSTS) ve kalıcı `security_audit_logs` (`48/48 pytest PASSED`).
 
-### Aşama 2.5 — Aşama 2 Güvenlik Denetimi, Entegrasyon ve Kararlı Sürüm Checkpoint'i
-- Tüm Aşama 2 (2.1–2.4) güvenlik ve regresyon testlerinin kapsamlı doğrulaması, `develop` entegrasyonu ve doğrulanmış sürüm etiketi.
+### Aşama 2.5 — Aşama 2 Kapanış Güvenlik Denetimi, API Dokümantasyonu ve Sürüm Checkpoint'i *(SIRADAKİ)*
+**Planlanan Branch:** `feature/stage-2-release-verification` (veya onay sonrası `develop` entegrasyonu)
+- Aşama 2.1–2.4 tümleşik güvenlik ve regresyon doğrulaması, kapsamlı API kullanım rehberi (`docs/API_GUIDE.md`), teknik borç temizliği ve doğrulanmış Aşama 2 sürüm checkpoint'i.
 
 ---
 
 ## Sonraki Aşamalar (Aşama 3+)
-- **İlan API'si, Dağıtık Kilit ve P94 Kalkanı:** `pg_try_advisory_lock`, eski Telegram/SMTP izolasyonu, `/api/v1/listings` (81 il, kurum, KPSS, taban puan, arama, sayfalama, delta sync), `DELETE /api/v1/devices/me` (KVKK) ve P94 regresyon kalkanı.
-- **Firebase Cloud Messaging (FCM):** `firebase-admin`, `push_deliveries` claim-before-send UNIQUE koruması, çoklu worker çift bildirim testi.
-- **Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room):** Offline-first Room, `/api/v1` Retrofit + JWT refresh interceptor, FCM push, Google Play bağımsız bilgilendirme feragatnamesi ve canlı bulut dağıtımı (`v2.0.0`).
+- **Aşama 3 — İlan Filtreleme REST API'si (`/api/v1/listings`), Dağıtık Kilit ve P94 Kalkanı:** `pg_try_advisory_lock`, eski Telegram/SMTP izolasyonu, yapısal ilan filtreleme sütunları + backfill, `/api/v1/listings`, `/api/v1/bookmarks/*`, `DELETE /api/v1/devices/me` (KVKK) ve P94 regresyon kalkanı.
+- **Aşama 4 — Firebase Cloud Messaging (FCM):** `firebase-admin`, `push_deliveries` claim-before-send UNIQUE koruması, çoklu worker çift bildirim engelleme testleri.
+- **Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room):** Offline-first Room, `/api/v1` Retrofit + JWT refresh interceptor, FCM push, Google Play bağımsız bilgilendirme feragatnamesi ve canlı bulut dağıtımı (`v2.0.0`).

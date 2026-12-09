@@ -2,6 +2,8 @@
 
 - REST API sürümleme temeli: /api/v1/*
 - Çekirdek uç noktalar: GET /, GET /health, GET /api/v1/health, GET /api/v1/health/database
+- Güvenlik katmanları: Rate Limiting (429 + Retry-After + X-RateLimit-*), HTTP güvenlik
+  başlıkları, hassas uçlarda Cache-Control: no-store, üretimde HSTS ve sertleştirilmiş CORS.
 - Swagger / ReDoc / OpenAPI üretim ortamında API_DOCS_ENABLED ile yapılandırılabilir.
 - Mevcut web yönetim paneli ve tarama zamanlayıcısı geriye dönük uyumlu biçimde korunur.
 """
@@ -13,15 +15,17 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasicCredentials
 
 from app.api.v1.router import api_v1_router
 from app.core.config import ApiSettings, get_api_settings
 from app.core.database import init_db
-from app.core.exceptions import register_exception_handlers
+from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
+from app.core.rate_limit import RateLimiter
 from app.scheduler import start_scheduler, stop_scheduler
 from app.schemas.common import ApiRootResponse
 from app.schemas.health import HealthResponse
@@ -47,6 +51,26 @@ def _prefers_html(request: Request) -> bool:
     return False
 
 
+def _apply_security_headers(response, *, path: str, api_prefix: str, is_production: bool) -> None:
+    """Tüm HTTP yanıtlarına standart güvenlik başlıklarını ekler."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+
+    sensitive_prefixes = (
+        f"{api_prefix}/auth",
+        f"{api_prefix}/users",
+        f"{api_prefix}/admin",
+    )
+    if path.startswith(sensitive_prefixes):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+
+    if is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
@@ -58,7 +82,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app(api_settings: ApiSettings | None = None) -> FastAPI:
-    """Yapılandırılabilir FastAPI uygulama fabrikası."""
+    """Yapılandırılabilir ve sertleştirilmiş FastAPI uygulama fabrikası."""
     cfg = api_settings or get_api_settings()
     configure_logging(cfg.log_level, json_format=cfg.log_json)
 
@@ -75,26 +99,52 @@ def create_app(api_settings: ApiSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    rate_limiter = RateLimiter(cfg)
+    application.state.rate_limiter = rate_limiter
+
     if cfg.cors_origins:
         application.add_middleware(
             CORSMiddleware,
             allow_origins=cfg.cors_origins,
-            allow_credentials=False,
+            allow_credentials=cfg.cors_allow_credentials,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         )
 
     @application.middleware("http")
-    async def request_context_middleware(request: Request, call_next):
+    async def request_context_and_security_middleware(request: Request, call_next):
         incoming = (request.headers.get("x-request-id") or "").strip()
         req_id = incoming if _SAFE_REQ_ID.match(incoming) else uuid.uuid4().hex
         token = request_id_ctx.set(req_id)
         started = time.perf_counter()
         try:
-            response = await call_next(request)
+            rl_decision = rate_limiter.evaluate(request)
+            if rl_decision is not None and not rl_decision.allowed:
+                response = JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content=_error_payload(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message="Çok fazla istek gönderildi. Lütfen kısa bir süre sonra tekrar deneyin.",
+                        request_id=req_id,
+                    ),
+                )
+                for h_key, h_val in rl_decision.headers().items():
+                    response.headers[h_key] = h_val
+            else:
+                response = await call_next(request)
+                if rl_decision is not None:
+                    for h_key, h_val in rl_decision.headers().items():
+                        response.headers[h_key] = h_val
+
             elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
             response.headers["X-Request-ID"] = req_id
             response.headers["X-API-Version"] = "v1"
+            _apply_security_headers(
+                response,
+                path=request.url.path,
+                api_prefix=cfg.api_v1_prefix,
+                is_production=cfg.is_production,
+            )
             logger.info(
                 "%s %s -> %s (%.2f ms)",
                 request.method,

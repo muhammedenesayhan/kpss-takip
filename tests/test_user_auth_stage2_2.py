@@ -60,6 +60,8 @@ def pg_auth_env(monkeypatch):
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("RUN_SCHEDULER", "false")
     monkeypatch.setenv("CATCH_UP_MISSED_RUN", "false")
+    # 8 doğrulama isteğini tek testte çalıştıran kayıt matrisi için yüksek pencere
+    monkeypatch.setenv("RATE_LIMIT_REGISTER_PER_MIN", "100")
     clear_settings_cache()
 
     pg_url = _get_pg_test_url()

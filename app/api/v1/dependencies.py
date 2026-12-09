@@ -1,6 +1,7 @@
-"""API v1 kimlik doğrulama ve rol tabanlı yetkilendirme (RBAC) bağımlılıkları."""
+"""API v1 kimlik doğrulama, RBAC ve nesne düzeyi (IDOR/BOLA) yetkilendirme bağımlılıkları."""
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -55,6 +56,21 @@ def require_roles(*allowed_roles: str) -> Callable[..., AuthenticatedContext]:
         return auth
 
     return _role_guard
+
+
+def ensure_resource_owner_or_admin(
+    auth: AuthenticatedContext,
+    owner_user_id: uuid.UUID,
+    *,
+    allow_admin: bool = True,
+    message: str = "Bu kaynağa erişim yetkiniz bulunmamaktadır.",
+) -> None:
+    """IDOR/BOLA koruması: kaynak sahibi veya (izin verildiyse) admin değilse 403 fırlatır."""
+    if auth.user.id == owner_user_id:
+        return
+    if allow_admin and auth.user.role == ROLE_ADMIN:
+        return
+    raise ForbiddenError(message)
 
 
 require_admin = require_roles(ROLE_ADMIN)

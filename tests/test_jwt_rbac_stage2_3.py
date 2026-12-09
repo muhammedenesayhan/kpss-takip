@@ -180,9 +180,8 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 )
                 s.commit()
 
-            # 0003'e yükselt ve 0 fark kontrolü yap
-            command.upgrade(cfg, "head")
-            command.check(cfg)
+            # 0003'e yükselt
+            command.upgrade(cfg, "0003_jwt_refresh_tokens_and_rbac")
 
             cols = {c["name"] for c in inspect(eng).get_columns("user_sessions")}
             assert {"jti", "family_id", "replaced_by_jti", "revoked_reason"}.issubset(cols)
@@ -205,7 +204,7 @@ def test_alembic_0003_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 assert conn.execute(text("SELECT COUNT(*) FROM listings WHERE uid='uid-preserve-0003'")).scalar() == 1
                 assert conn.execute(text("SELECT COUNT(*) FROM users WHERE email='backfill@example.com'")).scalar() == 1
 
-            # Re-Upgrade -> 0003 + 0 fark
+            # Re-Upgrade -> head (0004) + 0 fark
             command.upgrade(cfg, "head")
             command.check(cfg)
         finally:
@@ -239,6 +238,7 @@ def test_production_jwt_secret_and_algorithm_fail_closed(monkeypatch):
     # get_api_settings() üzerinden tam fail-closed testi
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("DATABASE_URL", _get_pg_test_url())
+    monkeypatch.setenv("ADMIN_PASSWORD", "Pr0d_Adm!n_Str0ng_P@ss_2026")
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
     clear_settings_cache()
     try:

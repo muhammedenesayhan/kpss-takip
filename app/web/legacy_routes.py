@@ -52,8 +52,18 @@ legacy_router = APIRouter(include_in_schema=False)
 
 def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -> None:
     cfg = get_settings()
-    if not cfg.admin_password:
-        return  # Yerel geliştirme: şifre boşsa açık (üretim sertleştirmesi Aşama 2.2'de)
+    if cfg.is_production:
+        from app.core.config import SecurityConfigurationError, validate_production_admin_password
+
+        try:
+            validate_production_admin_password(cfg.admin_password, app_env=cfg.app_env)
+        except SecurityConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Yönetim paneli üretim güvenlik yapılandırması eksik.",
+            ) from exc
+    elif not cfg.admin_password:
+        return  # Yalnızca yerel geliştirme/test: şifre boşsa açık
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

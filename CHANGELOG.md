@@ -4,34 +4,43 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 2.3: JWT Access/Refresh Token Rotation ve RBAC (`feature/stage-2-jwt-rbac`)
+## [Unreleased] — Aşama 2.4: API Güvenliği, Rate Limiting, Brute-Force, IDOR/BOLA ve Üretim Sertleştirmesi (`feature/stage-2-security-hardening`)
 
 ### Eklenenler
-- **JWT Yapılandırması ve PyJWT Güvenliği (`app/core/config.py`, `app/core/security.py`, `requirements.txt`):**
-  - `PyJWT>=2.9` bağımlılığı eklendi.
-  - `JWT_SECRET_KEY` (üretimde `APP_ENV=production` iken eksik, yer tutucu veya 32 karakterden kısa ise fail-closed `SecurityConfigurationError`), `JWT_ALGORITHM` (yalnızca `HS256`/`HS384`/`HS512`; `alg="none"` reddi), `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` (15 dk), `JWT_REFRESH_TOKEN_EXPIRE_DAYS` (14 gün), `JWT_ISSUER`, `JWT_AUDIENCE`.
-  - Kısa ömürlü Access JWT (`sub`, `role`, `sid`, `jti`, `type="access"`, `iat`, `nbf`, `exp`, `iss`, `aud`) ve Refresh JWT (`type="refresh"`) üretimi ve katı doğrulaması.
-- **Alembic `0003_jwt_refresh_tokens_and_rbac` (`app/models.py`, `alembic/versions/0003_jwt_refresh_tokens_and_rbac.py`):**
-  - `user_sessions` tablosuna `jti` (unique, index), `family_id` (index), `replaced_by_jti`, `revoked_reason` sütunları ve `ix_user_sessions_family_active` indeksi eklendi (mevcut 0002 satırları için veri kayıpsız backfill; mevcut 5 tarama tablosuna dokunulmaz).
-- **Refresh Token Rotation, Reuse Detection ve Oturum Yönetimi (`app/services/auth_service.py`, `app/api/v1/endpoints/auth.py`):**
-  - `POST /api/v1/auth/refresh` (rotation + tekrar kullanımda tüm `family_id` iptali) ve `GET /api/v1/auth/sessions` (`token_hash`/ham token döndürmez).
-  - `POST /api/v1/auth/login` artık `token_type="Bearer"`, `access_token`, `refresh_token`, `access_token_expires_in`, `access_expires_at`, `refresh_expires_at` ve `user` döndürür; `logout`, `logout-all` ve parola değişikliği hem access hem refresh token'ları iptal eder.
-- **RBAC ve Admin Uç Noktaları (`app/api/v1/dependencies.py`, `app/services/admin_service.py`, `app/api/v1/endpoints/admin.py`, `app/schemas/admin.py`):**
-  - `require_roles(*allowed_roles)` ve `require_admin` bağımlılıkları (`401` / `403`).
-  - `GET /api/v1/admin/users` (sayfalanmış, `password_hash` hariç), `PATCH /api/v1/admin/users/{user_id}/role` (kendi rolünü düşürme `400` engelli) ve `PATCH /api/v1/admin/users/{user_id}/status` (kendini pasife alma `400` engelli; pasife almada tüm oturum/token'lar anında iptal edilir).
-- **Log Maskeleme (`app/core/logging.py`) ve Testler (`tests/test_jwt_rbac_stage2_3.py`):**
-  - `SecretMaskingFilter` içine JWT (`eyJ...`) ve `JWT_SECRET_KEY` maskelemesi eklendi.
-  - 7 yeni Aşama 2.3 testi eklendi — toplam **41/41 pytest** yeşil.
+- **Alembic `0004_security_hardening_and_audit_logs` (`app/models.py`, `alembic/versions/0004_security_hardening_and_audit_logs.py`):**
+  - `users` tablosuna `failed_login_attempts` (`0` backfill) ve `locked_until` (`DateTime(timezone=True)`) sütunları eklendi.
+  - Kalıcı `security_audit_logs` tablosu ve 5 sorgu indeksi oluşturuldu.
+  - PostgreSQL'de `alembic_version.version_num` `VARCHAR(128)` olarak güvenle genişletildi.
+- **Rate Limiting & Anti-Spoofing IP Çözümleme (`app/core/rate_limit.py`, `app/core/exceptions.py`, `app/main.py`):**
+  - `RateLimitStore` soyutlaması + thread-safe `InMemorySlidingWindowStore`.
+  - `TRUSTED_PROXIES` (IP/CIDR) dışındaki sahte `X-Forwarded-For` başlıklarını yok sayan `resolve_client_ip`.
+  - Uç nokta bazlı limitler (`login` 10/dk, `register` 5/dk, `refresh` 20/dk, `password` 5/dk, genel `/api/v1/*` 120/dk; sağlık uçları muaf), `TooManyRequestsError` (`429`), `Retry-After` ve `X-RateLimit-*` başlıkları.
+- **Brute-Force Hesap Kilitleme (`app/services/auth_service.py`):**
+  - `LOGIN_MAX_FAILED_ATTEMPTS=5` / `LOGIN_LOCKOUT_MINUTES=15`; eşik aşımında geçici kilit (`429 ACCOUNT_LOCKED` + `Retry-After`), kilitliyken doğru parolayla bile giriş reddi, başarılı girişte ve süre sonu sıfırlama.
+- **IDOR / BOLA Sahiplik Koruması (`app/api/v1/dependencies.py`, `app/api/v1/endpoints/auth.py`, `app/api/v1/endpoints/admin.py`):**
+  - `ensure_resource_owner_or_admin` yardımcısı.
+  - `DELETE /api/v1/auth/sessions/{session_id}` (başka kullanıcı oturumunda `403` + `idor_denied` audit kaydı).
+  - `GET /api/v1/admin/users/{user_id}` (yalnızca admin rolüne açık, normal kullanıcı `403`).
+- **Üretim Sertleştirmesi ve Güvenlik Başlıkları (`app/core/config.py`, `app/main.py`, `app/web/legacy_routes.py`):**
+  - Üretimde boş/zayıf/yer tutucu `ADMIN_PASSWORD` (P0) ve wildcard/geçersiz `CORS_ALLOWED_ORIGINS` fail-closed engeli (`SecurityConfigurationError` + `verify_admin` `503` koruması).
+  - Tüm yanıtlarda `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`; hassas uçlarda `Cache-Control: no-store` & `Pragma: no-cache`; üretimde `Strict-Transport-Security` (HSTS).
+- **Kalıcı Güvenlik Denetim Günlüğü (`app/repositories/audit_repository.py`, `app/services/audit_service.py`):**
+  - `login_success`, `login_failed`, `account_locked`, `token_reuse_detected`, `password_changed`, `role_changed`, `status_changed`, `session_revoked`, `idor_denied` olaylarının gizli bilgi maskeli kaydı.
+- **Testler (`tests/test_security_hardening_stage2_4.py`):**
+  - 7 yeni Aşama 2.4 testi — toplam **48/48 pytest** yeşil.
 
 ### Geri Alma (Rollback) Adımları
-- Veritabanı şemasını `0002_add_users_and_sessions` sürümüne döndürmek için: `alembic downgrade -1`
-- Aşama 2.2 kod tabanına dönmek için: `git checkout feature/stage-2-user-auth`
+- Veritabanı şemasını `0003_jwt_refresh_tokens_and_rbac` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 2.3 kod tabanına dönmek için: `git checkout feature/stage-2-jwt-rbac`
 - Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`
 
 ---
 
+## [Unreleased] — Aşama 2.3: JWT Access/Refresh Token Rotation ve RBAC (`feature/stage-2-jwt-rbac`)
+- `PyJWT>=2.9`, fail-closed `JWT_SECRET_KEY`, `0003_jwt_refresh_tokens_and_rbac`, refresh token rotation + reuse detection, `/api/v1/auth/sessions`, RBAC `require_roles`/`require_admin` ve `/api/v1/admin/users` (CI `#48378968344`, 41/41 test yeşil).
+
 ## [Unreleased] — Aşama 2.2: Kullanıcı Kayıt, Giriş, Çıkış ve Profil Sistemi (Argon2id) (`feature/stage-2-user-auth`)
-- `users` & `user_sessions` modelleri, `0002_add_users_and_sessions` migrasyonu, OWASP Argon2id, dummy timing koruması, `/api/v1/auth/register`, `/login`, `/logout`, `/logout-all`, `/api/v1/users/me` (`GET`/`PATCH`), `/api/v1/users/me/password` (CI `#48376182574`, 34/34 test yeşil).
+- `users` & `user_sessions` modelleri, `0002_add_users_and_sessions`, OWASP Argon2id, dummy timing koruması, `/api/v1/auth/*` ve `/api/v1/users/*` (CI `#48376182574`, 34/34 test yeşil).
 
 ## [Unreleased] — Aşama 2.1: FastAPI Backend Temel Mimarisi (`feature/stage-2-fastapi-core`)
 - `app/core/`, `app/api/v1/`, `app/schemas/`, `app/services/`, `app/repositories/`, `app/web/legacy_routes.py`, `/`, `/health`, `/api/v1/health`, `/api/v1/health/database`, ortam duyarlı Swagger (CI `#48324324741`, 27/27 test yeşil).

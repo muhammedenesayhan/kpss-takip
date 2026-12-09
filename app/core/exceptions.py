@@ -94,6 +94,26 @@ class ConflictError(AppError):
         )
 
 
+class TooManyRequestsError(AppError):
+    def __init__(
+        self,
+        message: str = "Çok fazla istek gönderildi. Lütfen daha sonra tekrar deneyin.",
+        *,
+        code: str = "RATE_LIMIT_EXCEEDED",
+        retry_after: int | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        merged_headers: dict[str, str] = dict(headers or {})
+        if retry_after is not None:
+            merged_headers["Retry-After"] = str(max(1, int(retry_after)))
+        super().__init__(
+            message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code=code,
+            headers=merged_headers or None,
+        )
+
+
 class DatabaseUnavailableError(AppError):
     def __init__(self, message: str = "Veritabanı bağlantısı şu anda kullanılamıyor.") -> None:
         super().__init__(

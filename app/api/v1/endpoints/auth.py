@@ -1,12 +1,15 @@
 """API v1 kimlik doğrulama, JWT refresh rotation ve oturum uç noktaları (/api/v1/auth/*)."""
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import AuthenticatedContext, get_current_auth
 from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
+from app.core.rate_limit import resolve_client_ip
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
@@ -21,15 +24,6 @@ from app.schemas.user import UserPublicResponse
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
-
-
-def _extract_client_ip(request: Request) -> str | None:
-    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return None
 
 
 @router.post(
@@ -57,8 +51,8 @@ def register_user(
     status_code=status.HTTP_200_OK,
     summary="Kullanıcı Girişi (JWT Access + Refresh Token)",
     description=(
-        "E-posta ve Argon2id parolasını doğrular, kısa ömürlü JWT access token ile "
-        "döndürülebilir JWT refresh token üretir (DB'de yalnızca SHA-256 özeti saklanır)."
+        "E-posta ve Argon2id parolasını doğrular, brute-force hesap kilitleme uygular ve "
+        "kısa ömürlü JWT access + döndürülebilir JWT refresh token üretir."
     ),
 )
 def login_user(
@@ -67,10 +61,11 @@ def login_user(
     db: Session = Depends(get_db),
     api_settings: ApiSettings = Depends(get_api_settings),
 ) -> LoginResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
     pair = AuthService(db, api_settings).login(
         payload,
         user_agent=request.headers.get("user-agent"),
-        ip_address=_extract_client_ip(request),
+        ip_address=client_ip,
     )
     return LoginResponse(
         token_type="Bearer",
@@ -100,10 +95,11 @@ def refresh_tokens(
     db: Session = Depends(get_db),
     api_settings: ApiSettings = Depends(get_api_settings),
 ) -> LoginResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
     pair = AuthService(db, api_settings).refresh(
         payload.refresh_token,
         user_agent=request.headers.get("user-agent"),
-        ip_address=_extract_client_ip(request),
+        ip_address=client_ip,
     )
     return LoginResponse(
         token_type="Bearer",
@@ -124,11 +120,13 @@ def refresh_tokens(
     description="Mevcut JWT oturum ailesini iptal eder; hem access hem refresh token geçersizleşir.",
 )
 def logout_current_session(
+    request: Request,
     auth: AuthenticatedContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
     api_settings: ApiSettings = Depends(get_api_settings),
 ) -> LogoutResponse:
-    revoked = AuthService(db, api_settings).logout(auth.session)
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    revoked = AuthService(db, api_settings).logout(auth.session, ip_address=client_ip)
     return LogoutResponse(message="Oturum başarıyla sonlandırıldı.", revoked_sessions=revoked)
 
 
@@ -140,11 +138,13 @@ def logout_current_session(
     description="Oturum açmış kullanıcının tüm aktif oturum ve refresh token ailelerini iptal eder.",
 )
 def logout_all_sessions(
+    request: Request,
     auth: AuthenticatedContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
     api_settings: ApiSettings = Depends(get_api_settings),
 ) -> LogoutResponse:
-    revoked = AuthService(db, api_settings).logout_all(auth.user)
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    revoked = AuthService(db, api_settings).logout_all(auth.user, ip_address=client_ip)
     return LogoutResponse(
         message="Tüm aktif oturumlar başarıyla sonlandırıldı.",
         revoked_sessions=revoked,
@@ -157,7 +157,7 @@ def logout_all_sessions(
     status_code=status.HTTP_200_OK,
     summary="Aktif Oturumları Listele",
     description=(
-        "Oturum açmış kullanıcının aktif oturumlarını listeler. "
+        "Oturum açmış kullanıcının yalnızca kendine ait aktif oturumlarını listeler. "
         "token_hash veya ham token asla döndürülmez."
     ),
 )
@@ -169,3 +169,29 @@ def list_my_sessions(
     rows = AuthService(db, api_settings).list_active_sessions(auth.user, auth.session)
     items = [SessionItemResponse(**row) for row in rows]
     return SessionListResponse(sessions=items, total=len(items))
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    response_model=LogoutResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Belirli Bir Oturumu Sonlandır (IDOR Korumalı)",
+    description=(
+        "Giriş yapmış kullanıcının yalnızca KENDİNE ait bir oturumu sonlandırmasına izin verir. "
+        "Başka kullanıcıya ait session_id gönderilirse 403 Forbidden döner ve denetim günlüğüne kaydedilir."
+    ),
+)
+def revoke_my_session(
+    session_id: uuid.UUID,
+    request: Request,
+    auth: AuthenticatedContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+) -> LogoutResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    revoked = AuthService(db, api_settings).revoke_session_by_id(
+        actor=auth.user,
+        session_id=session_id,
+        ip_address=client_ip,
+    )
+    return LogoutResponse(message="Seçilen oturum başarıyla sonlandırıldı.", revoked_sessions=revoked)

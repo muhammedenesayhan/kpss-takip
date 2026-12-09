@@ -1,14 +1,15 @@
 """FastAPI ve uygulama geneli merkezi yapılandırma köprüsü.
 
 Aşama 1'de kurulan app.config (DATABASE_URL, APP_ENV fail-closed, connection pooling)
-yapısını yeniden yazmadan sarar; REST API, Swagger görünürlüğü ve üretimde
-fail-closed JWT ayarlarını yönetir.
+yapısını yeniden yazmadan sarar; REST API, Swagger görünürlüğü, üretimde fail-closed
+JWT / ADMIN_PASSWORD / CORS sertleştirmesi ile rate limiting ve brute-force ayarlarını yönetir.
 """
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
 from functools import lru_cache
+from urllib.parse import urlparse
 
 from app.config import (
     BASE_DIR,
@@ -24,6 +25,7 @@ from app.config import (
 
 ALLOWED_JWT_ALGORITHMS: frozenset[str] = frozenset({"HS256", "HS384", "HS512"})
 JWT_SECRET_MIN_LENGTH = 32
+ADMIN_PASSWORD_MIN_LENGTH = 12
 _DEV_ONLY_JWT_SECRET = "dev-only-non-production-jwt-secret-key-do-not-use-in-prod-0000"
 _WEAK_SECRET_MARKERS = (
     "changeme",
@@ -36,10 +38,28 @@ _WEAK_SECRET_MARKERS = (
     "guclu-bir-jwt",
     "example-secret",
 )
+_WEAK_ADMIN_PASSWORDS = frozenset(
+    {
+        "admin",
+        "admin123",
+        "password",
+        "password123",
+        "123456",
+        "12345678",
+        "123456789012",
+        "changeme",
+        "change-me",
+        "secret",
+        "qwerty",
+        "root",
+        "guclu-bir-sifre-belirleyin",
+        "guclu-ve-benzersiz-bir-sifre-belirleyin",
+    }
+)
 
 
 class SecurityConfigurationError(RuntimeError):
-    """JWT veya güvenlik yapılandırması eksik, zayıf ya da üretim politikasına aykırı."""
+    """JWT, ADMIN_PASSWORD, CORS veya güvenlik yapılandırması üretim politikasına aykırı."""
 
 
 def _parse_bool(raw: str | None, default: bool) -> bool:
@@ -83,13 +103,7 @@ def resolve_jwt_algorithm(raw_alg: str | None) -> str:
 
 
 def resolve_jwt_secret_key(raw_secret: str | None, *, app_env: str = "development") -> str:
-    """Ortam kurallarına göre JWT_SECRET_KEY değerini doğrular.
-
-    - APP_ENV=production iken eksik, varsayılan/yer tutucu veya 32 karakterden
-      kısa anahtar kesinlikle reddedilir (fail-closed).
-    - Geliştirme/test ortamlarında açıkça kısa anahtar verilirse yine reddedilir;
-      hiç tanımlanmamışsa yalnızca yerel geliştirme/test anahtarı kullanılır.
-    """
+    """Ortam kurallarına göre JWT_SECRET_KEY değerini doğrular (production: fail-closed)."""
     is_prod = (app_env or "development").strip().lower() in PRODUCTION_ENVS
     secret = (raw_secret or "").strip()
 
@@ -124,9 +138,75 @@ def resolve_jwt_secret_key(raw_secret: str | None, *, app_env: str = "developmen
     return secret
 
 
+def validate_production_admin_password(raw_password: str | None, *, app_env: str = "development") -> None:
+    """Üretim ortamında boş, zayıf veya yer tutucu ADMIN_PASSWORD değerini reddeder (P0 fail-closed)."""
+    is_prod = (app_env or "development").strip().lower() in PRODUCTION_ENVS
+    if not is_prod:
+        return
+
+    pwd = (raw_password or "").strip()
+    if not pwd:
+        raise SecurityConfigurationError(
+            "Üretim ortamında (APP_ENV=production) ADMIN_PASSWORD boş bırakılamaz."
+        )
+    if len(pwd) < ADMIN_PASSWORD_MIN_LENGTH:
+        raise SecurityConfigurationError(
+            f"Üretim ortamında ADMIN_PASSWORD en az {ADMIN_PASSWORD_MIN_LENGTH} karakter olmalıdır."
+        )
+    low = pwd.lower()
+    if low in _WEAK_ADMIN_PASSWORDS or any(marker in low for marker in _WEAK_SECRET_MARKERS):
+        raise SecurityConfigurationError(
+            "Üretim ortamında zayıf veya yer tutucu ADMIN_PASSWORD kullanılamaz."
+        )
+    if len(set(pwd)) < 6:
+        raise SecurityConfigurationError(
+            "Üretim ortamında ADMIN_PASSWORD yeterli karmaşıklığa sahip olmalıdır."
+        )
+
+
+def resolve_cors_origins(
+    raw_origins: str | None,
+    *,
+    app_env: str = "development",
+    allow_credentials: bool = False,
+) -> list[str]:
+    """CORS origin listesini ortam güvenlik kurallarına göre doğrular.
+
+    - APP_ENV=production iken '*' (wildcard) veya geçersiz / http(s) dışı origin reddedilir.
+    - Tüm ortamlarda '*' + allow_credentials=True birleşimi kesinlikle yasaktır.
+    """
+    is_prod = (app_env or "development").strip().lower() in PRODUCTION_ENVS
+    origins = _parse_csv(raw_origins)
+    validated: list[str] = []
+
+    for origin in origins:
+        cleaned = origin.rstrip("/") if origin != "*" else "*"
+        if cleaned == "*" or "*" in cleaned:
+            if is_prod or allow_credentials:
+                raise SecurityConfigurationError(
+                    "CORS_ALLOWED_ORIGINS içinde wildcard ('*') üretim ortamında veya "
+                    "allow_credentials=true ile birlikte kullanılamaz."
+                )
+            validated.append(cleaned)
+            continue
+
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise SecurityConfigurationError(
+                f"Geçersiz CORS origin biçimi (yalnızca http:// veya https:// kabul edilir): {origin!r}"
+            )
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+            raise SecurityConfigurationError(
+                f"CORS origin yol/sorgu parametresi içeremez: {origin!r}"
+            )
+        validated.append(cleaned)
+
+    return validated
+
+
 @dataclass(frozen=True)
 class ApiSettings:
-    """FastAPI REST katmanı ve JWT yapılandırması."""
+    """FastAPI REST katmanı, JWT, rate limiting, brute-force ve güvenlik yapılandırması."""
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
@@ -135,6 +215,7 @@ class ApiSettings:
     app_env: str = "development"
     docs_enabled: bool = True
     cors_origins: list[str] = field(default_factory=list)
+    cors_allow_credentials: bool = False
     log_level: str = "INFO"
     log_json: bool = False
     session_ttl_hours: int = 168
@@ -146,6 +227,20 @@ class ApiSettings:
     jwt_refresh_token_expire_days: int = 14
     jwt_issuer: str = "kamu-firsat-api"
     jwt_audience: str = "kamu-firsat-clients"
+
+    # Rate limiting ve güvenilir proxy ayarları
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_login_per_min: int = 10
+    rate_limit_register_per_min: int = 5
+    rate_limit_refresh_per_min: int = 20
+    rate_limit_password_per_min: int = 5
+    rate_limit_general_per_min: int = 120
+    trusted_proxies: list[str] = field(default_factory=list)
+
+    # Brute-force hesap kilitleme politikası
+    login_max_failed_attempts: int = 5
+    login_lockout_minutes: int = 15
 
     @property
     def is_production(self) -> bool:
@@ -166,7 +261,7 @@ class ApiSettings:
 
 @lru_cache
 def get_api_settings() -> ApiSettings:
-    """Ortam değişkenlerinden API ve JWT ayarlarını üretir."""
+    """Ortam değişkenlerinden API, JWT ve üretim sertleştirme ayarlarını üretir."""
     base = get_settings()
     docs_raw = os.getenv("API_DOCS_ENABLED")
     if docs_raw is None:
@@ -179,8 +274,17 @@ def get_api_settings() -> ApiSettings:
         prefix = "/" + prefix
     prefix = prefix.rstrip("/") or "/api/v1"
 
+    # Üretimde P0 fail-closed kontroller: JWT_SECRET_KEY, ADMIN_PASSWORD ve CORS
     jwt_secret = resolve_jwt_secret_key(os.getenv("JWT_SECRET_KEY"), app_env=base.app_env)
     jwt_alg = resolve_jwt_algorithm(os.getenv("JWT_ALGORITHM"))
+    validate_production_admin_password(base.admin_password, app_env=base.app_env)
+
+    cors_allow_creds = _parse_bool(os.getenv("CORS_ALLOW_CREDENTIALS"), default=False)
+    cors_origins = resolve_cors_origins(
+        os.getenv("CORS_ALLOWED_ORIGINS"),
+        app_env=base.app_env,
+        allow_credentials=cors_allow_creds,
+    )
 
     return ApiSettings(
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
@@ -190,7 +294,8 @@ def get_api_settings() -> ApiSettings:
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
-        cors_origins=_parse_csv(os.getenv("CORS_ALLOWED_ORIGINS")),
+        cors_origins=cors_origins,
+        cors_allow_credentials=cors_allow_creds,
         log_level=base.log_level,
         log_json=_parse_bool(os.getenv("LOG_JSON"), default=False),
         session_ttl_hours=_parse_int(
@@ -207,6 +312,32 @@ def get_api_settings() -> ApiSettings:
         jwt_issuer=os.getenv("JWT_ISSUER", "kamu-firsat-api").strip() or "kamu-firsat-api",
         jwt_audience=os.getenv("JWT_AUDIENCE", "kamu-firsat-clients").strip()
         or "kamu-firsat-clients",
+        rate_limit_enabled=_parse_bool(os.getenv("RATE_LIMIT_ENABLED"), default=True),
+        rate_limit_window_seconds=_parse_int(
+            os.getenv("RATE_LIMIT_WINDOW_SECONDS"), default=60, minimum=1, maximum=3600
+        ),
+        rate_limit_login_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_LOGIN_PER_MIN"), default=10, minimum=1, maximum=10000
+        ),
+        rate_limit_register_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_REGISTER_PER_MIN"), default=5, minimum=1, maximum=10000
+        ),
+        rate_limit_refresh_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_REFRESH_PER_MIN"), default=20, minimum=1, maximum=10000
+        ),
+        rate_limit_password_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_PASSWORD_PER_MIN"), default=5, minimum=1, maximum=10000
+        ),
+        rate_limit_general_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_GENERAL_PER_MIN"), default=120, minimum=1, maximum=100000
+        ),
+        trusted_proxies=_parse_csv(os.getenv("TRUSTED_PROXIES")),
+        login_max_failed_attempts=_parse_int(
+            os.getenv("LOGIN_MAX_FAILED_ATTEMPTS"), default=5, minimum=1, maximum=50
+        ),
+        login_lockout_minutes=_parse_int(
+            os.getenv("LOGIN_LOCKOUT_MINUTES"), default=15, minimum=1, maximum=1440
+        ),
     )
 
 
@@ -217,6 +348,7 @@ def clear_settings_cache() -> None:
 
 
 __all__ = [
+    "ADMIN_PASSWORD_MIN_LENGTH",
     "ALLOWED_JWT_ALGORITHMS",
     "ApiSettings",
     "BASE_DIR",
@@ -231,7 +363,9 @@ __all__ = [
     "get_api_settings",
     "get_settings",
     "mask_database_url",
+    "resolve_cors_origins",
     "resolve_database_url",
     "resolve_jwt_algorithm",
     "resolve_jwt_secret_key",
+    "validate_production_admin_password",
 ]
