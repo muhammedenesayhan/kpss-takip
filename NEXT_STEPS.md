@@ -24,22 +24,19 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 ### Aşama 3.1 — Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu *(TAMAMLANDI)*
 - [x] `feature/stage-3-distributed-lock` (`18a7b6b`, CI `#48389825444` yeşil, `57/57` test, `0` uyarı).
 
-### Aşama 3.2 — Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-3-listings-schema-p94-shield`
-- [x] `listings` 6 eklemeli yapısal sütun + `user_bookmarks` (`UNIQUE(user_id, listing_id)`, `ON DELETE CASCADE`) + `user_preferences` (`ON DELETE CASCADE`) — Alembic `0005_listings_structured_and_bookmarks` (SQLite + PG 16 `alembic check` = `0` fark).
-- [x] `scripts/migrate_sqlite_to_pg.py` eski (0001 şemalı) SQLite aktarım uyumluluğu.
-- [x] `app/services/listing_enrichment.py`, `app/pipeline.py` otomatik zenginleştirme ve idempotent `scripts/backfill_listings_structured.py`.
-- [x] `tests/test_p94_shield_and_structured_stage3_2.py`: P94 + Lise regresyon kalkanı, 81 il/taban puan normalizasyonu, backfill idempotency ve FK/UNIQUE/CASCADE doğrulaması (**66/66 pytest PASSED, 0 uyarı**).
+### Aşama 3.2 — Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı *(TAMAMLANDI)*
+- [x] `feature/stage-3-listings-schema-p94-shield` (`a2f22eb`, CI `#48393366476` yeşil, `66/66` test, `0` uyarı).
 
-### Aşama 3.3 — İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-3-listings-rest-api`
-- `GET /api/v1/listings` (şehir, kurum, KPSS puan türü, KPSS'siz, maksimum/minimum puan, özel şart, son başvuru, metin araması, `?updated_since=` delta sync ve sayfalama), `GET /api/v1/listings/{id}` (doğrulanmış resmî kaynak bağlantısıyla).
-- `GET /api/v1/meta` (81 il, kurumlar, desteklenen KPSS puan türleri, son tarama durumu).
-- IDOR korumalı `GET/POST/DELETE /api/v1/bookmarks/*` ve `GET/PUT /api/v1/preferences`.
+### Aşama 3.3 — Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-3-listings-and-bookmarks-api`
+- [x] `get_optional_auth` (başlık yoksa `None`, geçersiz token'da `401`) ve `/api/v1/bookmarks*` + `/api/v1/preferences` için `Cache-Control: no-store`.
+- [x] `GET /api/v1/listings` (8 sekme, 81 il/`TÜRKİYE GENELİ`, kurum, KPSS, `max_min_score`, `include_special`, `q`, `updated_since` delta sync, 3 sıralama, sayfalama, `disclaimer`), `GET /api/v1/listings/{id}` ve `GET /api/v1/meta`.
+- [x] JWT + IDOR korumalı `GET/POST/PATCH/DELETE /api/v1/bookmarks*` ve doğrulamalı `GET/PUT /api/v1/preferences`.
+- [x] `tests/test_listings_bookmarks_preferences_stage3_3.py` (SQLite + PostgreSQL 16 — **72/72 pytest PASSED, 0 uyarı**, OpenAPI 23 yol, `alembic check` = `0` fark).
 
-### Aşama 3.4 — Paylaşımlı Redis `RateLimitStore` Adaptörü ve Aşama 3 Checkpoint'i
+### Aşama 3.4 — Paylaşımlı Redis `RateLimitStore` Adaptörü ve Aşama 3 Checkpoint'i *(SIRADAKİ)*
 **Planlanan Branch:** `feature/stage-3-redis-and-checkpoint`
-- Çoklu Uvicorn worker / konteyner için `RateLimitStore` arayüzü üzerinden isteğe bağlı Redis adaptörü + Aşama 3 E2E kapanış doğrulaması, API v1 dokümantasyon güncellemesi ve `develop` entegrasyonu.
+- Çoklu Uvicorn worker / konteyner için `RateLimitStore` arayüzü üzerinden isteğe bağlı Redis adaptörü + Aşama 3 uçtan uca kapanış doğrulaması, `develop` entegrasyonu ve doğrulanmış Aşama 3 ön-sürüm etiketi (`v2.0.0-alpha.3`).
 
 ---
 

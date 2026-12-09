@@ -4,6 +4,28 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 3.3: Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si (`feature/stage-3-listings-and-bookmarks-api`)
+
+### Eklenenler
+- **Opsiyonel Bearer Doğrulama ve Başlık Koruması (`app/api/v1/dependencies.py`, `app/main.py`):**
+  - `get_optional_auth`: Başlık yoksa kamuya açık `None`, geçersiz/süresi dolmuş/iptal edilmiş Bearer token gönderilirse katı `401 Unauthorized`.
+  - `/api/v1/bookmarks/*` ve `/api/v1/preferences` uçlarına `Cache-Control: no-store` ve `Pragma: no-cache` eklendi.
+- **İlan Listeleme, Detay ve Meta API (`app/schemas/listing.py`, `app/repositories/listing_repository.py`, `app/services/listing_service.py`, `app/api/v1/endpoints/listings.py`, `meta.py`):**
+  - `GET /api/v1/listings`: `duplicate_of IS NULL` + `eligible`/`attention` (opsiyonel `include_uncertain`), 8 sekme, Türkçe duyarlı şehir (`include_nationwide`), kurum, KPSS, `max_min_score`, `include_special`, `q`, Android delta sync `updated_since` (`last_seen_at` fallback), 3 sıralama, sayfalama (`limit <= 50`), opsiyonel `is_bookmarked`, `days_remaining` ve bağımsız bilgilendirme `disclaimer`.
+  - `GET /api/v1/listings/{listing_id}`: Tüm detay alanları, `positions[]`, `official_source_notice`, `disclaimer`, opsiyonel `include_raw_text`; olmayan veya `not_job`/`ineligible` ID için `404`.
+  - `GET /api/v1/meta`: 81 il, KPSS türleri, aktif kurumlardan tekil liste, sekme sayaçları, dahili log sızdırmayan `last_scan`, `sources_summary` ve `disclaimer`.
+- **Favoriler ve Tercihler API (`app/schemas/bookmark.py`, `preference.py`, `app/repositories/bookmark_repository.py`, `preference_repository.py`, `app/services/bookmark_service.py`, `preference_service.py`, `app/api/v1/endpoints/bookmarks.py`, `preferences.py`):**
+  - JWT + IDOR korumalı `GET/POST/PATCH/DELETE /api/v1/bookmarks*` (`201`/`200`/`401`/`404`/`409`/`422`).
+  - JWT + tam doğrulamalı `GET/PUT /api/v1/preferences` (81 il/`TÜRKİYE GENELİ`, KPSS, puan 0–100, özet saati 0–23, IANA `ZoneInfo`, `extra="forbid"`).
+- **Testler ve Dokümantasyon (`tests/test_listings_bookmarks_preferences_stage3_3.py`, `docs/API_V1_REFERENCE.md`):**
+  - 6 yeni kapsamlı SQLite + PostgreSQL 16 testi — **72/72 pytest PASSED, 0 uyarı**, OpenAPI 23 yol, `alembic check` = `0` fark.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 3.2 noktasına dönmek için: `git checkout feature/stage-3-listings-schema-p94-shield` (bu aşamada şema/Alembic değişikliği yoktur).
+- Aşama 2 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.2` (kararlı üretim tabanı: `git checkout v1.0.0`)
+
+---
+
 ## [Unreleased] — Aşama 3.2: Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı (`feature/stage-3-listings-schema-p94-shield`)
 
 ### Eklenenler

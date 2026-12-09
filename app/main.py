@@ -62,6 +62,8 @@ def _apply_security_headers(response, *, path: str, api_prefix: str, is_producti
         f"{api_prefix}/auth",
         f"{api_prefix}/users",
         f"{api_prefix}/admin",
+        f"{api_prefix}/bookmarks",
+        f"{api_prefix}/preferences",
     )
     if path.startswith(sensitive_prefixes):
         response.headers["Cache-Control"] = "no-store"
