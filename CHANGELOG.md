@@ -4,7 +4,32 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 3.3: Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si (`feature/stage-3-listings-and-bookmarks-api`)
+## [2.0.0-alpha.3] — 2026-12-09 (Aşama 3 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-3-checkpoint`)
+
+### Eklenenler (Aşama 3.4)
+- **Opsiyonel Çoklu-Worker Redis Rate Limit Adaptörü (`app/core/rate_limit.py`, `app/core/config.py`, `app/main.py`, `requirements.txt`, `.env.example`):**
+  - `redis>=5.0` bağımlılığı eklendi; `RATE_LIMIT_REDIS_URL` (fallback `REDIS_URL`) ve `RATE_LIMIT_REDIS_PREFIX` (`kamu_firsat:rl`) ayarları tanımlandı.
+  - Mevcut `RateLimitStore` protokolüyle birebir uyumlu atomik Redis Lua sliding-window (`ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE`) implementasyonu `RedisSlidingWindowStore` ve `build_rate_limit_store()` fabrikası eklendi.
+  - Redis erişim/zaman aşımı hatalarında servis çökmeden ve hız sınırı kapanmadan yerel `InMemorySlidingWindowStore` fallback'ine düşülüp parolasız uyarı logu yazılır.
+- **Redis Parola Maskeleme ve Logger Güvenliği (`app/core/logging.py`, `alembic/env.py`):**
+  - `SecretMaskingFilter` ve `mask_sensitive_text()` içine `redis://` ve `rediss://` URL parolalarını (`user:PASS@` ve `:PASS@`) maskeleyen kural eklendi.
+  - `alembic/env.py` içinde `fileConfig(..., disable_existing_loggers=False)` uygulanarak programatik migrasyonlar sonrası uygulama logger'larının devre dışı kalması engellendi.
+- **Aşama 3 Kapanış E2E, Paylaşımlı Redis, Alembic Tam Zincir ve OpenAPI Testleri (`tests/test_stage3_e2e_checkpoint.py`):**
+  - SQLite ve izole PostgreSQL 16 üzerinde tam Aşama 3 yaşam döngüsü E2E testi (çift-bağlantı `DistributedScanLock` &rarr; `_upsert_listing` &rarr; backfill idempotency &rarr; `/api/v1/meta` &rarr; `/api/v1/listings` &rarr; `/api/v1/listings/{id}` &rarr; JWT &rarr; `/api/v1/bookmarks*` & `/api/v1/preferences` + IDOR &rarr; `ENABLE_LEGACY_NOTIFICATIONS=false` sıfır ağ çağrısı).
+  - İki ayrı `create_app()` worker örneğinin ortak Redis deposu üzerinden toplam limiti paylaştığı (`429`), Redis hatasında yerel fallback'in çalıştığı ve `rediss://` parolasının yanıt/loglarda maskelendiği doğrulandı.
+  - Alembic `0001`–`0005` tam zincir (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark) ve OpenAPI 23-uç denetimi doğrulandı (**78/78 pytest PASSED, 0 uyarı**).
+- **Sürüm ve Dokümantasyon Güncellemesi:**
+  - Varsayılan `APP_VERSION` etiketi `2.0.0-alpha.3` ile hizalandı (`app/core/config.py`, `app/schemas/health.py`, `.env.example`).
+  - `docs/API_V1_REFERENCE.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `CHANGELOG.md` ve `README.md` güncellendi.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 3.3 noktasına dönmek için: `git checkout feature/stage-3-listings-and-bookmarks-api` (Aşama 3.4'te şema/Alembic değişikliği yoktur).
+- Aşama 2 checkpoint'ine dönmek için: `alembic downgrade 0004_security_hardening_and_audit_logs` ve `git checkout v2.0.0-alpha.2`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 3.3] — Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si (`feature/stage-3-listings-and-bookmarks-api@b79f616`, `2.0.0-alpha.3` içinde)
 
 ### Eklenenler
 - **Opsiyonel Bearer Doğrulama ve Başlık Koruması (`app/api/v1/dependencies.py`, `app/main.py`):**
@@ -26,7 +51,7 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 3.2: Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı (`feature/stage-3-listings-schema-p94-shield`)
+## [Aşama 3.2] — Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı (`feature/stage-3-listings-schema-p94-shield@a2f22eb`, `2.0.0-alpha.3` içinde)
 
 ### Eklenenler
 - **Alembic `0005_listings_structured_and_bookmarks` (`app/models.py`, `alembic/versions/0005_listings_structured_and_bookmarks.py`):**
@@ -48,7 +73,7 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 3.1: Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu (`feature/stage-3-distributed-lock`)
+## [Aşama 3.1] — Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu (`feature/stage-3-distributed-lock@18a7b6b`, `2.0.0-alpha.3` içinde)
 
 ### Eklenenler
 - **PostgreSQL Dağıtık Tarama Kilidi (`app/core/locks.py`, `app/pipeline.py`):**

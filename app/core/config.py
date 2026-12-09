@@ -212,7 +212,7 @@ class ApiSettings:
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
-    app_version: str = "2.0.0-alpha.2"
+    app_version: str = "2.0.0-alpha.3"
     api_v1_prefix: str = "/api/v1"
     app_env: str = "development"
     docs_enabled: bool = True
@@ -238,6 +238,8 @@ class ApiSettings:
     rate_limit_refresh_per_min: int = 20
     rate_limit_password_per_min: int = 5
     rate_limit_general_per_min: int = 120
+    rate_limit_redis_url: str = field(default="", repr=False)
+    rate_limit_redis_prefix: str = "kamu_firsat:rl"
     trusted_proxies: list[str] = field(default_factory=list)
 
     # Brute-force hesap kilitleme politikası
@@ -295,7 +297,7 @@ def get_api_settings() -> ApiSettings:
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
         or "Kamu Fırsat API (KPSS Ortaöğretim)",
         service_slug="kamu-firsat-api",
-        app_version=os.getenv("APP_VERSION", "2.0.0-alpha.2").strip() or "2.0.0-alpha.2",
+        app_version=os.getenv("APP_VERSION", "2.0.0-alpha.3").strip() or "2.0.0-alpha.3",
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
@@ -335,6 +337,12 @@ def get_api_settings() -> ApiSettings:
         ),
         rate_limit_general_per_min=_parse_int(
             os.getenv("RATE_LIMIT_GENERAL_PER_MIN"), default=120, minimum=1, maximum=100000
+        ),
+        rate_limit_redis_url=(
+            os.getenv("RATE_LIMIT_REDIS_URL") or os.getenv("REDIS_URL") or ""
+        ).strip(),
+        rate_limit_redis_prefix=(
+            os.getenv("RATE_LIMIT_REDIS_PREFIX", "kamu_firsat:rl").strip() or "kamu_firsat:rl"
         ),
         trusted_proxies=_parse_csv(os.getenv("TRUSTED_PROXIES")),
         login_max_failed_attempts=_parse_int(

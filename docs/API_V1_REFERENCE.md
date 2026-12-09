@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.2`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.3`)
 
-Bu belge, **Aşama 2 (2.1–2.5)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü) ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -288,3 +288,18 @@ Gelecek Android uygulaması (Aşama 5) sunucunun **Refresh Token Rotation + Reus
    - İstemci, `access_expires_at` süresine `< 60 sn` kaldığında arka planda tek kilitli yenileme yapabilir.
    - `429` yanıtlarında `Retry-After` başlığına saygı gösterilip kullanıcıya kalan bekleme süresi net biçimde gösterilmelidir (`error.code == "ACCOUNT_LOCKED"` veya `"RATE_LIMIT_EXCEEDED"`).
 5. **Çıkış (`Logout`):** Kullanıcı çıkış yaptığında önce `POST /api/v1/auth/logout` (veya tüm cihazlar için `/logout-all`) çağrılır; ağ hatası olsa dahi yerel şifreli token deposu ve Room önbelleğindeki kullanıcıya özel veriler temizlenir.
+
+---
+
+## 5. Çoklu Worker / Konteyner Hız Sınırlama (Opsiyonel Redis Adaptörü — Aşama 3.4)
+
+Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemorySlidingWindowStore` ile çalışır. Birden fazla Uvicorn worker veya konteyner kopyası arkasında ortak hız sınırı paylaşmak için `RATE_LIMIT_REDIS_URL` (veya `REDIS_URL`) ortam değişkeni tanımlanabilir:
+
+| Ortam Değişkeni | Varsayılan | Açıklama |
+| :--- | :--- | :--- |
+| `RATE_LIMIT_REDIS_URL` | `""` *(boş)* | Doluysa `RedisSlidingWindowStore` etkinleşir (`redis://` veya TLS `rediss://`); boşsa `InMemorySlidingWindowStore` kullanılır |
+| `RATE_LIMIT_REDIS_PREFIX` | `kamu_firsat:rl` | Redis anahtar öneki (ortam/servis çakışmalarını önler) |
+
+- **Atomik Sliding-Window:** Yarış durumlarını (race condition) önlemek için `ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE` adımları tek bir Redis Lua betiği içinde atomik çalıştırılır.
+- **Güvenli Hata Toleransı (Safe Fallback):** Redis geçici olarak erişilemez olursa (`ConnectionError`, `TimeoutError`) servis çökmez ve hız sınırı kapatılmaz; otomatik olarak yerel `InMemorySlidingWindowStore` fallback'ine düşülür ve `app.core.rate_limit` uyarı logu yazar.
+- **Sır Maskeleme:** `app/core/logging.py` içindeki `SecretMaskingFilter`, `redis://` ve `rediss://` URL'lerindeki parolaları (`user:PASS@` ve `:PASS@`) hem uyarı loglarında hem hata kayıtlarında otomatik olarak `***` ile maskeler.

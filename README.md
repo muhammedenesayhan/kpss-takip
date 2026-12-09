@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`develop@v2.0.0-alpha.2`) ve **Aşama 3.1–3.3** (PostgreSQL dağıtık tarama kilidi `pg_try_advisory_lock`, eski bildirim izolasyonu, yapısal ilan şeması `0005` + backfill + P94 kalkanı ve `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `/api/v1/preferences` REST API'si) tamamlanmıştır. Sıradaki adımlar Redis rate-limit + Aşama 3 checkpoint (3.4), FCM (Aşama 4) ve Android uygulamasıdır (Aşama 5).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`) ve **Aşama 3 (3.1–3.4)** (`develop@v2.0.0-alpha.3`: PostgreSQL dağıtık tarama kilidi `pg_try_advisory_lock`, eski bildirim izolasyonu, yapısal ilan şeması `0005` + backfill + P94 kalkanı, `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks/*`, `/api/v1/preferences` REST API'si ve opsiyonel Redis `RateLimitStore` adaptörü) tamamlanmıştır. Sıradaki adımlar FCM & `push_deliveries` / KVKK (Aşama 4) ve Android uygulaması + canlı yayındır (Aşama 5).
 
 ---
 
@@ -27,7 +27,7 @@ kpss-takip/
 │   │   ├── exceptions.py             # Merkezi hata sınıfları (400/401/403/404/409/429/503) ve güvenli JSON yakalayıcılar
 │   │   ├── locks.py                  # PostgreSQL pg_try_advisory_lock dağıtık tarama kilidi + SQLite fallback
 │   │   ├── logging.py                # Merkezi loglama, request_id korelasyonu ve parola/JWT/Argon2/secret maskeleme
-│   │   ├── rate_limit.py             # Thread-safe sliding-window rate limiter + TRUSTED_PROXIES anti-spoofing
+│   │   ├── rate_limit.py             # Thread-safe sliding-window rate limiter (InMemory + opsiyonel Redis Lua + fallback)
 │   │   └── security.py               # OWASP Argon2id + PyJWT access/refresh üretimi & katı doğrulama
 │   ├── api/
 │   │   └── v1/
@@ -58,6 +58,7 @@ kpss-takip/
 │   └── templates/                   # Web yönetim paneli HTML şablonları
 ├── scripts/
 │   ├── migrate_sqlite_to_pg.py      # SQLite -> PostgreSQL idempotent aktarım + doğrulama aracı
+│   ├── backfill_listings_structured.py # Mevcut listings kayıtları için idempotent yapısal alan backfill aracı
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
 │   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
 ├── docs/
@@ -80,7 +81,8 @@ kpss-takip/
 │   ├── test_user_auth_stage2_2.py   # Aşama 2.2 kullanıcı kayıt, Argon2id, oturum, profil ve maskeleme testleri
 │   ├── test_jwt_rbac_stage2_3.py    # Aşama 2.3 JWT access/refresh rotation, reuse detection ve RBAC admin testleri
 │   ├── test_security_hardening_stage2_4.py # Aşama 2.4 rate limit, brute-force, IDOR, CORS, başlıklar, ADMIN_PASSWORD ve audit log testleri
-│   └── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
+│   ├── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
+│   └── test_stage3_e2e_checkpoint.py       # Aşama 3.4 tam yaşam döngüsü E2E, paylaşımlı Redis rate limit ve Alembic 0001-0005 testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -112,10 +114,12 @@ DB_POOL_RECYCLE=1800
 
 # FastAPI REST API ayarları
 APP_NAME=Kamu Fırsat API (KPSS Ortaöğretim)
-APP_VERSION=2.0.0-alpha.2
+APP_VERSION=2.0.0-alpha.3
 API_V1_PREFIX=/api/v1
 API_DOCS_ENABLED=true
 CORS_ALLOWED_ORIGINS=
+RATE_LIMIT_REDIS_URL=
+RATE_LIMIT_REDIS_PREFIX=kamu_firsat:rl
 LOG_JSON=false
 JWT_SECRET_KEY=
 JWT_ALGORITHM=HS256
@@ -249,14 +253,14 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Mevcut Regresyon Testleri)
+# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Mevcut Regresyon Testleri — 78 test)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 2.5 uçtan uca E2E, OpenAPI ve fail-closed checkpoint testleri
-python -m pytest tests/test_stage2_e2e_checkpoint.py -v
+# Sadece Aşama 3.4 uçtan uca E2E, paylaşımlı Redis rate limit, Alembic 0001-0005 ve OpenAPI checkpoint testleri
+python -m pytest tests/test_stage3_e2e_checkpoint.py -v
 ```
 
 ---
@@ -264,6 +268,6 @@ python -m pytest tests/test_stage2_e2e_checkpoint.py -v
 ## 7. Git Branch Düzeni ve İlgili Belgeler
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
-- **`develop`**: Doğrulanmış entegrasyon dalı (`v2.0.0-alpha.2` Aşama 2 checkpoint'i).
-- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`).
+- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.3`** Aşama 3 checkpoint'i; önceki checkpoint: `v2.0.0-alpha.2`).
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`).
 - Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)

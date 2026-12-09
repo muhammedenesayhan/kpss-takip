@@ -17,29 +17,30 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 ### Aşama 2 (2.1–2.5) — FastAPI Backend, Argon2id, JWT/RBAC, Güvenlik Sertleştirmesi & Checkpoint *(TAMAMLANDI)*
 - [x] `develop@bbe862b` — **`v2.0.0-alpha.2`** (CI `#48388144205` yeşil, `53/53` test, `0` uyarı).
 
----
-
-## Aşama 3 — Dağıtık Kilit, Yapısal İlan Şeması, İlan REST API ve Ölçekleme
-
-### Aşama 3.1 — Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu *(TAMAMLANDI)*
-- [x] `feature/stage-3-distributed-lock` (`18a7b6b`, CI `#48389825444` yeşil, `57/57` test, `0` uyarı).
-
-### Aşama 3.2 — Yapısal İlan Alanları, Favori/Tercih Şeması (`0005` + Backfill) ve P94 Kalkanı *(TAMAMLANDI)*
-- [x] `feature/stage-3-listings-schema-p94-shield` (`a2f22eb`, CI `#48393366476` yeşil, `66/66` test, `0` uyarı).
-
-### Aşama 3.3 — Mobil İlan Filtreleme, Detay, Meta, Favori ve Tercih REST API'si *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-3-listings-and-bookmarks-api`
-- [x] `get_optional_auth` (başlık yoksa `None`, geçersiz token'da `401`) ve `/api/v1/bookmarks*` + `/api/v1/preferences` için `Cache-Control: no-store`.
-- [x] `GET /api/v1/listings` (8 sekme, 81 il/`TÜRKİYE GENELİ`, kurum, KPSS, `max_min_score`, `include_special`, `q`, `updated_since` delta sync, 3 sıralama, sayfalama, `disclaimer`), `GET /api/v1/listings/{id}` ve `GET /api/v1/meta`.
-- [x] JWT + IDOR korumalı `GET/POST/PATCH/DELETE /api/v1/bookmarks*` ve doğrulamalı `GET/PUT /api/v1/preferences`.
-- [x] `tests/test_listings_bookmarks_preferences_stage3_3.py` (SQLite + PostgreSQL 16 — **72/72 pytest PASSED, 0 uyarı**, OpenAPI 23 yol, `alembic check` = `0` fark).
-
-### Aşama 3.4 — Paylaşımlı Redis `RateLimitStore` Adaptörü ve Aşama 3 Checkpoint'i *(SIRADAKİ)*
-**Planlanan Branch:** `feature/stage-3-redis-and-checkpoint`
-- Çoklu Uvicorn worker / konteyner için `RateLimitStore` arayüzü üzerinden isteğe bağlı Redis adaptörü + Aşama 3 uçtan uca kapanış doğrulaması, `develop` entegrasyonu ve doğrulanmış Aşama 3 ön-sürüm etiketi (`v2.0.0-alpha.3`).
+### Aşama 3 (3.1–3.4) — Dağıtık Kilit, Yapısal İlan Şeması, Mobil REST API, Redis Rate Limit & Checkpoint *(TAMAMLANDI)*
+- [x] **Aşama 3.1:** `feature/stage-3-distributed-lock` (`18a7b6b`, CI `#48389825444`) — `pg_try_advisory_lock` + eski Telegram/SMTP izolasyonu (`57/57`).
+- [x] **Aşama 3.2:** `feature/stage-3-listings-schema-p94-shield` (`a2f22eb`, CI `#48393366476`) — Alembic `0005`, `user_bookmarks`, `user_preferences`, idempotent backfill ve P94 kalkanı (`66/66`).
+- [x] **Aşama 3.3:** `feature/stage-3-listings-and-bookmarks-api` (`b79f616`, CI `#48397981985`) — `/api/v1/listings`, `/api/v1/meta`, `/api/v1/bookmarks*`, `/api/v1/preferences` (`72/72`).
+- [x] **Aşama 3.4:** `feature/stage-3-checkpoint` &rarr; `develop` (**`v2.0.0-alpha.3`**) — Opsiyonel atomik Lua `RedisSlidingWindowStore` + güvenli in-memory fallback + `rediss://` parola maskeleme, Aşama 3 E2E kapanış testleri (**78/78 PASSED, 0 uyarı**), Alembic `0001`–`0005` tam zincir ve OpenAPI 23-uç denetimi.
 
 ---
 
-## Sonraki Aşamalar (Aşama 4–5)
-- **Aşama 4 — Firebase Cloud Messaging (FCM), `push_deliveries` ve KVKK:** `devices` & `push_deliveries` (`UNIQUE(device_id, listing_id, event_type, event_key)`), claim-before-send çift bildirim engeli, `DELETE /api/v1/devices/me` (KVKK cihaz token silme ile hesap silme ayrımı) ve şifre sıfırlama/e-posta doğrulama değerlendirmesi.
-- **Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room) ve Canlı Bulut Yayını (`v2.0.0`):** Offline-first Room, Retrofit/OkHttp single-flight JWT refresh, FCM, Google Play bağımsız bilgilendirme feragatnamesi, canlı bulut PostgreSQL + ilk veri aktarımı + backfill ve kullanıcı onayıyla `main` merge (`v2.0.0`).
+## Sıradaki Aşama — Aşama 4: Firebase Cloud Messaging (FCM), `push_deliveries` ve KVKK *(SIRADAKİ — Kullanıcı Onayı Bekliyor)*
+
+1. **Veritabanı Şeması ve Alembic `0006`:**
+   - `devices` tablosu (Android cihaz kaydı, FCM token SHA-256 / token yönetimi, aktiflik ve son görülme).
+   - `push_deliveries` tablosu ve `UNIQUE(device_id, listing_id, event_type, event_key)` kısıtı ile çoklu worker ortamında bile çift bildirim engeli.
+2. **Claim-Before-Send Bildirim Motoru & FCM Entegrasyonu:**
+   - Gönderim öncesi atomik teslimat kaydı oluşturma (`claim-before-send`), yeniden deneme (retry/backoff) ve geçersiz/iptal edilmiş FCM token temizliği.
+   - Firebase servis hesabı yalnızca gizli ortam değişkeni / dış yol üzerinden okunur; GitHub'a asla yüklenmez.
+3. **KVKK ve Cihaz Yaşam Döngüsü Uç Noktaları:**
+   - `POST /api/v1/devices/register` (JWT korumalı).
+   - `DELETE /api/v1/devices/me` (yalnızca cihaz/FCM token silme; kullanıcı hesabını silmeden bildirimleri durdurma) ve hesap silme süreci ayrımı.
+   - Şifre sıfırlama / e-posta doğrulama ve KVKK aydınlatma/veri saklama dokümantasyonu.
+
+---
+
+## Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room) ve Canlı Yayın (`v2.0.0`)
+
+- Offline-first Room önbelleği + `updated_since` delta sync, Retrofit/OkHttp single-flight JWT refresh (`Authenticator`), FCM bildirimleri ve Google Play *Government Apps* / *User Data* uyumu.
+- Canlı bulut PostgreSQL kurulumu, ilk SQLite&rarr;PostgreSQL aktarımı + backfill, üretim ortam değişkenleri ve açık kullanıcı onayıyla `main` merge + `v2.0.0` sürüm yayını.
