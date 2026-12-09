@@ -15,6 +15,8 @@ from app.config import (
     BASE_DIR,
     CONFIG_DIR,
     DATA_DIR,
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
     PRODUCTION_ENVS,
     DatabaseConfigurationError,
     Settings,
@@ -242,6 +244,9 @@ class ApiSettings:
     login_max_failed_attempts: int = 5
     login_lockout_minutes: int = 15
 
+    # Eski bildirim kanalları (Telegram / SMTP) yapısal izolasyon bayrağı
+    enable_legacy_notifications: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.app_env.strip().lower() in PRODUCTION_ENVS
@@ -338,6 +343,7 @@ def get_api_settings() -> ApiSettings:
         login_lockout_minutes=_parse_int(
             os.getenv("LOGIN_LOCKOUT_MINUTES"), default=15, minimum=1, maximum=1440
         ),
+        enable_legacy_notifications=base.enable_legacy_notifications,
     )
 
 
@@ -356,6 +362,8 @@ __all__ = [
     "DATA_DIR",
     "DatabaseConfigurationError",
     "JWT_SECRET_MIN_LENGTH",
+    "LEGACY_NOTIFICATIONS_DISABLED_CODE",
+    "LEGACY_NOTIFICATIONS_DISABLED_MESSAGE",
     "PRODUCTION_ENVS",
     "SecurityConfigurationError",
     "Settings",

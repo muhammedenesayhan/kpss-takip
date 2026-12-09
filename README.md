@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2 (2.1–2.5)** (`/api/v1` FastAPI çekirdeği, Argon2id, JWT access/refresh rotation & reuse detection, RBAC, rate limiting, brute-force kilitleme, IDOR/BOLA koruması, üretim sertleştirmesi, audit loglar ve E2E doğrulama) tamamlanarak `develop` üzerinde **`v2.0.0-alpha.2`** checkpoint'i oluşturulmuştur. Sıradaki aşama **Aşama 3** (ilan filtreleme API'si, `pg_advisory_lock` ve P94 kalkanı), ardından FCM ve Android uygulamasıdır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme) ve **Aşama 2 (2.1–2.5)** (`develop@v2.0.0-alpha.2`) tamamlanmış; **Aşama 3.1** ile PostgreSQL dağıtık tarama kilidi (`pg_try_advisory_lock`) ve eski Telegram/SMTP kanallarının `ENABLE_LEGACY_NOTIFICATIONS=false` yapısal izolasyonu eklenmiştir. Sıradaki adımlar ilan filtreleme API'si (Aşama 3.2–3.3), FCM (Aşama 4) ve Android uygulamasıdır (Aşama 5).
 
 ---
 
@@ -24,6 +24,7 @@ kpss-takip/
 │   │   ├── config.py                 # Merkezi API & fail-closed JWT/ADMIN_PASSWORD/CORS + rate limit yapılandırması
 │   │   ├── database.py               # FastAPI Depends(get_db / get_db_engine) köprüsü (app.db üzerine)
 │   │   ├── exceptions.py             # Merkezi hata sınıfları (400/401/403/404/409/429/503) ve güvenli JSON yakalayıcılar
+│   │   ├── locks.py                  # PostgreSQL pg_try_advisory_lock dağıtık tarama kilidi + SQLite fallback
 │   │   ├── logging.py                # Merkezi loglama, request_id korelasyonu ve parola/JWT/Argon2/secret maskeleme
 │   │   ├── rate_limit.py             # Thread-safe sliding-window rate limiter + TRUSTED_PROXIES anti-spoofing
 │   │   └── security.py               # OWASP Argon2id + PyJWT access/refresh üretimi & katı doğrulama
@@ -67,6 +68,7 @@ kpss-takip/
 ├── tests/
 │   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri
 │   ├── test_database_stage1.py      # Aşama 1 PostgreSQL, Alembic, aktarım ve yedek/geri yükleme testleri
+│   ├── test_distributed_lock_stage3_1.py # Aşama 3.1 PG16 advisory lock, SQLite fallback ve eski bildirim izolasyonu testleri
 │   ├── test_fastapi_core_stage2.py  # Aşama 2.1 FastAPI, sağlık uçları, sürümleme, Swagger ve hata testleri
 │   ├── test_user_auth_stage2_2.py   # Aşama 2.2 kullanıcı kayıt, Argon2id, oturum, profil ve maskeleme testleri
 │   ├── test_jwt_rbac_stage2_3.py    # Aşama 2.3 JWT access/refresh rotation, reuse detection ve RBAC admin testleri
@@ -121,6 +123,7 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=guclu-bir-sifre
 RUN_SCHEDULER=false
 CATCH_UP_MISSED_RUN=false
+ENABLE_LEGACY_NOTIFICATIONS=false
 ```
 
 > **Üretim Davranışı (`APP_ENV=production`):**

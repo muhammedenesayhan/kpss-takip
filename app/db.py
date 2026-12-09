@@ -197,8 +197,11 @@ def init_db(
 
 
 @contextmanager
-def session_scope():
-    s = SessionLocal()
+def session_scope(target_engine: Engine | None = None):
+    if target_engine is not None:
+        s = sessionmaker(bind=target_engine, expire_on_commit=False, future=True)()
+    else:
+        s = SessionLocal()
     try:
         yield s
         s.commit()

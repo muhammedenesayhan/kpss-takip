@@ -25,6 +25,11 @@ DEFAULT_BACKUP_DIR = Path(os.getenv("BACKUP_DIR", BASE_DIR / "backups"))
 load_dotenv(BASE_DIR / ".env")
 
 PRODUCTION_ENVS = {"production", "prod"}
+LEGACY_NOTIFICATIONS_DISABLED_CODE = "legacy_notifications_disabled"
+LEGACY_NOTIFICATIONS_DISABLED_MESSAGE = (
+    "Eski bildirim kanalları (Telegram/SMTP) devre dışıdır "
+    "(ENABLE_LEGACY_NOTIFICATIONS=false)."
+)
 
 
 class DatabaseConfigurationError(RuntimeError):
@@ -136,6 +141,7 @@ class Settings:
     app_env: str = "development"
 
     # gizli / ortam (eski bildirim alanları geriye dönük uyumluluk için korunur)
+    enable_legacy_notifications: bool = False
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_security: str = "starttls"
@@ -215,6 +221,14 @@ class Settings:
     def telegram_configured(self) -> bool:
         return bool(self.telegram_bot_token and self.telegram_chat_ids)
 
+    @property
+    def legacy_email_active(self) -> bool:
+        return bool(self.enable_legacy_notifications and self.email_configured)
+
+    @property
+    def legacy_telegram_active(self) -> bool:
+        return bool(self.enable_legacy_notifications and self.telegram_configured)
+
     def source_enabled(self, name: str) -> bool:
         return bool(self.sources_enabled.get(name, True))
 
@@ -252,6 +266,7 @@ def get_settings() -> Settings:
 
     return Settings(
         app_env=app_env,
+        enable_legacy_notifications=_bool(os.getenv("ENABLE_LEGACY_NOTIFICATIONS"), False),
         smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_security=os.getenv("SMTP_SECURITY", "starttls").lower(),

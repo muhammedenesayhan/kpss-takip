@@ -22,7 +22,11 @@ from sqlalchemy.orm import Session
 # Windows / bazı ISS ortamlarında api.telegram.org IPv6 zaman aşımına düşebildiği için IPv4 kullan
 urllib3_cn.allowed_gai_family = lambda: socket.AF_INET
 
-from .config import get_settings
+from .config import (
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+    get_settings,
+)
 from .models import EmailLog, utcnow_naive
 from .notifier import build_daily_report_payload
 
@@ -168,6 +172,10 @@ def build_telegram_chunks(payload: dict) -> list[str]:
 def send_telegram_messages(messages: list[str], *, bot_token: str | None = None, chat_ids: list[str] | None = None) -> tuple[bool, str]:
     """Telegram Bot API ile bir veya birden fazla mesaj parçasını gönderir."""
     settings = get_settings()
+    if not settings.enable_legacy_notifications:
+        logger.info("Telegram gönderimi engellendi: %s", LEGACY_NOTIFICATIONS_DISABLED_CODE)
+        return False, f"{LEGACY_NOTIFICATIONS_DISABLED_CODE}: {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"
+
     token = (bot_token or settings.telegram_bot_token).strip()
     targets = chat_ids or settings.telegram_chat_ids
 
@@ -232,6 +240,18 @@ def send_and_record_telegram_report(
 ) -> dict:
     """Günlük raporu Telegram'a gönderir, gönderim kaydını yazar ve başarılıysa bildirim işaretlerini günceller."""
     settings = get_settings()
+    if not settings.enable_legacy_notifications:
+        logger.info("Eski Telegram günlük rapor gönderimi engellendi (%s).", LEGACY_NOTIFICATIONS_DISABLED_CODE)
+        return {
+            "sent": False,
+            "disabled": True,
+            "reason": LEGACY_NOTIFICATIONS_DISABLED_CODE,
+            "error": LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+            "subject": "",
+            "chunks": 0,
+            "counts": {},
+        }
+
     payload = build_daily_report_payload(session)
     chunks = build_telegram_chunks(payload)
     ok, err = send_telegram_messages(chunks)

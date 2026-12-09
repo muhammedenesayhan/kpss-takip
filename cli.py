@@ -8,7 +8,12 @@ import os
 
 import uvicorn
 
-from app.config import DATA_DIR, get_settings
+from app.config import (
+    DATA_DIR,
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+    get_settings,
+)
 from app.db import init_db, session_scope
 from app.notifier import build_daily_report_payload, send_and_record_daily_report
 from app.pipeline import run_full_scan
@@ -42,10 +47,24 @@ def main() -> None:
     init_db()
 
     if args.test_telegram:
-        ok, err = send_telegram_test_ping()
-        print(json.dumps({"ok": ok, "error": err}, ensure_ascii=False, indent=2))
-        if not ok:
-            raise SystemExit(1)
+        if not settings.enable_legacy_notifications:
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "disabled": True,
+                        "reason": LEGACY_NOTIFICATIONS_DISABLED_CODE,
+                        "error": LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            ok, err = send_telegram_test_ping()
+            print(json.dumps({"ok": ok, "error": err}, ensure_ascii=False, indent=2))
+            if not ok:
+                raise SystemExit(1)
 
     if args.scan:
         only_set = {s.strip() for s in args.only.split(",") if s.strip()} or None

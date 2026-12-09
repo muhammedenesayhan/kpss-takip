@@ -4,6 +4,25 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 3.1: Dağıtık Tarama Kilidi (`pg_try_advisory_lock`) ve Eski Bildirim İzolasyonu (`feature/stage-3-distributed-lock`)
+
+### Eklenenler
+- **PostgreSQL Dağıtık Tarama Kilidi (`app/core/locks.py`, `app/pipeline.py`):**
+  - Deterministik 64-bit anahtarla (`kamu_firsat:full_scan_lock`) `pg_try_advisory_lock` / `pg_advisory_unlock` (dedicated `AUTOCOMMIT` bağlantısı, `idle in transaction` oluşmaz) ve `pg_locks` çapraz bağlantı durum sorgusu.
+  - Yerel SQLite geliştirme/test için veritabanı URL + kilit adına bağlı thread-safe `threading.Lock` fallback.
+  - `run_full_scan()` kilit başka bir süreç/worker tarafından tutuluyorsa bloklamadan `status="skipped_locked"`, `already_running=True` döner; istisna durumunda da kilit `finally` bloğunda kesinlikle serbest bırakılır.
+- **Eski Telegram/SMTP Bildirimlerinin Yapısal İzolasyonu (`app/config.py`, `app/core/config.py`, `app/pipeline.py`, `app/notifier.py`, `app/telegram_notifier.py`, `app/scheduler.py`, `cli.py`, `app/web/legacy_routes.py`, `.env.example`):**
+  - `ENABLE_LEGACY_NOTIFICATIONS` ortam değişkeni eklendi (**varsayılan: `false`**).
+  - Kapalıyken pipeline, scheduler, CLI ve eski web paneli aksiyonları hiçbir dış SMTP/Telegram isteği yapmadan güvenli `legacy_notifications_disabled` yanıtı döndürür; rapor payload üreticileri ve `tests/test_system.py` korunur.
+- **Testler (`tests/test_distributed_lock_stage3_1.py`):**
+  - Gerçek çift bağlantılı PostgreSQL 16 advisory lock çakışma & istisna sonrası serbest bırakma, SQLite fallback ve tüm giriş noktalarında Telegram/SMTP izolasyonu testleri — **57/57 pytest PASSED, 0 uyarı**, `alembic check` = `0` fark.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 2 checkpoint'ine (`v2.0.0-alpha.2`) dönmek için: `git checkout v2.0.0-alpha.2` (bu aşamada şema/Alembic değişikliği yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`
+
+---
+
 ## [2.0.0-alpha.2] — 2026-12-09 (Aşama 2 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-2-checkpoint`)
 
 ### Eklenenler
