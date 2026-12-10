@@ -45,9 +45,12 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Android derleme çıktıları (ilerleyen aşamalar için ön hazırlık)
+# Android derleme çıktıları ve yerel ayarlar (ASLA Git'e eklenmez)
 android/.gradle/
+android/build/
 android/**/build/
+android/local.properties
+android/.idea/
 *.apk
 *.aab
 

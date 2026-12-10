@@ -4,6 +4,29 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 5.1: Android Proje İskeleti, Güvenli Single-Flight JWT Ağ Katmanı ve Offline-First Room (`feature/stage-5-android-foundation`)
+
+### Eklenenler
+- **Android Gradle Proje İskeleti (`android/`):**
+  - `com.kamufirsat.app` (Kotlin `2.0.21`, AGP `8.7.3`, Gradle Wrapper `8.11.1`, `libs.versions.toml`, KSP, `minSdk = 26`, `compileSdk/targetSdk = 35`, JDK 17).
+  - `debug` (`http://10.0.2.2:8000/`) ve `release` (yalnızca `https://` zorunlu + `minifyEnabled = true` + ProGuard/R8 kuralları) yapılandırmaları.
+- **Ağ Güvenliği & Android Keystore Token Deposu (`android/app/src/main/res/xml/network_security_config.xml`, `debug/...`, `core/security/`):**
+  - Ana yapılandırmada `cleartextTrafficPermitted="false"`, `allowBackup="false"`; yalnızca debug'da yerel emülatör (`10.0.2.2`, `localhost`, `127.0.0.1`) izni.
+  - `EncryptedTokenStore` (`AES256-GCM` / `AES256-SIV`) ve `SessionEventBus` (`SessionExpired` akışı).
+- **Retrofit / OkHttp & Single-Flight JWT Yenileme (`core/network/`, `data/remote/`):**
+  - `docs/API_V1_REFERENCE.md` ile birebir uyumlu 7 Retrofit API arayüzü (`AuthApi`, `UserApi`, `ListingsApi`, `BookmarksApi`, `PreferencesApi`, `DevicesApi`, `NotificationsApi`), `ignoreUnknownKeys = true` Kotlinx Serialization DTO'ları ve `ApiErrorParser` (`401`/`403`/`409`/`422`/`429 Retry-After`).
+  - Backend Refresh Token Reuse Detection uyumlu `synchronized(refreshLock)` single-flight `TokenAuthenticator` (ayrı auth'suz refresh istemcisi, en fazla 1 retry, başarısızlıkta oturum temizliği).
+- **Offline-First Room & Repository Katmanı (`data/local/`, `data/mapper/`, `data/repository/`):**
+  - `KamuFirsatDatabase` (5 Entity/DAO + dışa aktarılan şema `1.json`), `ListingsRepository` (`updated_since` delta sync + offline fallback), `AuthRepository` (çıkış/hesap silme yerel veri temizliği), `UserDataRepository` ve minimal Material 3 açılış iskeleti (`MainActivity`, `KamuFirsatTheme`).
+- **Derleme, Birim Testleri ve Dokümantasyon (`android/app/src/test/...`, `android/README.md`):**
+  - `./gradlew :app:testDebugUnitTest` (**7/7 PASSED** — 5 paralel 401 &rarr; 1 refresh single-flight testi dahil), `./gradlew :app:assembleDebug` (**BUILD SUCCESSFUL**) ve Python `pytest -v` (**100/100 PASSED**, 0 uyarı).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (bu aşamada Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`.
+
+---
+
 ## [2.0.0-alpha.4] — 2026-12-10 (Aşama 4 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-4-checkpoint`)
 
 ### Eklenenler (Aşama 4.3)

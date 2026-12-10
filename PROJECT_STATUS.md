@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md — Kamu Fırsat (Güncel Proje Durumu)
 
 **Son Güncelleme:** 10.12.2026 (`Europe/Istanbul`)  
-**Proje:** Kamu Fırsat (Mevcut Python KPSS Takip Backend'i &rarr; Üretim PostgreSQL/FastAPI + Gelecek Android Uygulaması)  
-**Aktif Aşama:** **Aşama 4 (4.1–4.3) — Cihaz Kaydı, KVKK Veri Silme Ayrımı, Atomik Claim-Before-Send FCM Motoru ve Uyum Checkpoint'i (TAMAMLANDI — `develop@v2.0.0-alpha.4`, Aşama 5 Onayı Bekliyor)**
+**Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
+**Aktif Aşama:** **Aşama 5.1 — Android Proje İskeleti, Güvenli Ağ Katmanı (Single-Flight JWT Refresh) ve Offline-First Room Veritabanı (TAMAMLANDI — Kullanıcı Onayı Bekliyor)**
 
 ---
 
@@ -12,55 +12,42 @@
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
 | **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor)* |
-| **Entegrasyon Dalı (`develop`)** | **Aşama 4 Doğrulanmış Checkpoint:** Git tag **`v2.0.0-alpha.4`** *(önceki checkpoint'ler: `v2.0.0-alpha.3`, `v2.0.0-alpha.2`)* |
-| **Tamamlanan Aşama 4 Dalları** | `feature/stage-4-devices-and-kvkk@25b8b45` (CI `#48413842379`) · `feature/stage-4-fcm-push-engine@9a42e09` (CI `#48490081092`) · `feature/stage-4-checkpoint` |
+| **Entegrasyon Dalı (`develop`)** | `develop@4f94680` — Doğrulanmış Aşama 4 Backend Checkpoint: **`v2.0.0-alpha.4`** (CI `#48493287873`, *onay öncesi merge yapılmadı*) |
+| **Aktif Aşama 5.1 Dalı** | `feature/stage-5-android-foundation` *(Aşama 4 `develop` tabanından dallandı)* |
 
 ---
 
-## 2. Aşama 4 (4.1–4.3) Kapsamında Tamamlanan Altyapı, Push ve Uyum Katmanı
+## 2. Aşama 5.1 Kapsamında Tamamlanan Android Çekirdek Altyapısı (`android/`)
 
-1. **Cihazlar, `push_deliveries` (`UNIQUE`) ve KVKK Veri Silme Ayrımı (Aşama 4.1):**
-   - `alembic/versions/0006_devices_and_push_deliveries.py`: `devices` ve `push_deliveries` (`UNIQUE(dedup_key)` + `uq_push_deliveries_event`, `ON DELETE CASCADE`) tabloları; hem `listing_id` dolu hem `listing_id=NULL` (`daily_digest`) için çift kayıt engeli.
-   - `POST /api/v1/devices/register`, `PUT /api/v1/devices/fcm-token`, `GET /api/v1/devices`, `DELETE /api/v1/devices/me` (hesabı korur), `DELETE /api/v1/users/me` (Argon2id + sıkı `5/dk` hız sınırı + PII'siz `account_deleted` audit + `ON DELETE CASCADE`) ve `GET /api/v1/notifications`.
-2. **Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send (Aşama 4.2):**
-   - `app/notifications/` (`fcm_client.py`, `matcher.py`, `fcm_service.py`): `firebase-admin>=6.5`, `ENABLE_FCM_NOTIFICATIONS=false` (varsayılan kapalı), Android kanalları (`new_listings`, `deadline_urgent`, `daily_digest`, `status_alerts`) ve `kamufirsat://` deep linkleri.
-   - Veritabanı düzeyinde atomik `claim-before-send` (`ON CONFLICT DO NOTHING` + `IntegrityError`), gerçek 2-thread / 2-bağlantı PostgreSQL 16 eşzamanlı bariyer testi ile `0` çift bildirim doğrulaması, sınırlı üstel retry/backoff ve `token_invalid` otomatik cihaz temizliği.
-   - `run_full_scan(..., send_fcm=False)` ve `cli.py --notify-fcm`; eski Telegram/SMTP izolasyonu (`ENABLE_LEGACY_NOTIFICATIONS=false`) korunur.
-3. **Aşama 4 Kapanış E2E, KVKK/Google Play Uyum Belgeleri ve `v2.0.0-alpha.4` Checkpoint'i (Aşama 4.3):**
-   - `APP_VERSION` varsayılanı `2.0.0-alpha.4` ile hizalandı; yeni Alembic migrasyonu gerekmedi (`0006_devices_and_push_deliveries`, `alembic check` = **`0` fark**).
-   - `docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md` ve `docs/SECURITY_CHECKLIST_STAGE4.md` oluşturuldu; `docs/API_V1_REFERENCE.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `CHANGELOG.md` ve `README.md` güncellendi.
-   - `tests/test_stage4_e2e_checkpoint.py` ile SQLite + PostgreSQL 16 tam Aşama 4 E2E yaşam döngüsü, Alembic `0001`–`0006` tam zincir ve 28 yollu OpenAPI `2.0.0-alpha.4` denetimi doğrulandı.
-
----
-
-## 3. Doğrulanmış Test ve Güvenlik Durumu
-
-- **`pytest -v` (Yerel Windows + İzole PostgreSQL 16 `kpss_test` + SQLite):** **`100 / 100 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`):
-  - `tests/test_stage4_e2e_checkpoint.py`: **4 / 4 PASSED**
-  - `tests/test_fcm_push_engine_stage4_2.py`: **8 / 8 PASSED**
-  - `tests/test_devices_and_kvkk_stage4_1.py`: **10 / 10 PASSED**
-  - `tests/test_stage3_e2e_checkpoint.py`: **6 / 6 PASSED**
-  - `tests/test_listings_bookmarks_preferences_stage3_3.py`: **6 / 6 PASSED**
-  - `tests/test_p94_shield_and_structured_stage3_2.py`: **9 / 9 PASSED**
-  - `tests/test_distributed_lock_stage3_1.py`: **4 / 4 PASSED**
-  - `tests/test_stage2_e2e_checkpoint.py`: **5 / 5 PASSED**
-  - `tests/test_security_hardening_stage2_4.py`: **7 / 7 PASSED**
-  - `tests/test_jwt_rbac_stage2_3.py`: **7 / 7 PASSED**
-  - `tests/test_user_auth_stage2_2.py`: **7 / 7 PASSED**
-  - `tests/test_fastapi_core_stage2.py`: **7 / 7 PASSED**
-  - `tests/test_database_stage1.py`: **12 / 12 PASSED**
-  - `tests/test_system.py`: **8 / 8 PASSED**
-- **Alembic Tam Zincir (SQLite + PostgreSQL 16):** `0001` &rarr; `0006` (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark) doğrulandı.
-- **OpenAPI `/openapi.json` Denetimi:** Sürüm `2.0.0-alpha.4`, **28 yol**, sıfır legacy SSR, yanıt şemalarında sıfır `password_hash`/`token_hash`/`fcm_token`.
-- **Gizli Dosya Taraması (`git ls-files`):** `0` eşleşme (`SECRET_SCAN_CLEAN`).
+1. **Modern Gradle Kotlin DSL İskeleti (`android/`):**
+   - `com.kamufirsat.app`, `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, Gradle Wrapper `8.11.1`, AGP `8.7.3`, Kotlin `2.0.21`, KSP, Compose BOM `2024.10.01`, Room `2.6.1`, Retrofit `2.11.0`, OkHttp `4.12.0`, Kotlinx Serialization `1.7.3`.
+   - `debug`: `API_BASE_URL = "http://10.0.2.2:8000/"`; `release`: yalnızca `https://` zorunlu (fail-closed Gradle kontrolü), `minifyEnabled = true` + ProGuard/R8 kuralları.
+2. **Ağ Güvenliği & Android Keystore Şifreli Token Deposu:**
+   - Ana `network_security_config.xml` içinde `cleartextTrafficPermitted="false"` zorunlu; yalnızca `src/debug/res/xml/network_security_config.xml` içinde `10.0.2.2`/`localhost`/`127.0.0.1` izni.
+   - `EncryptedTokenStore` (`AES256-GCM` / `AES256-SIV`), `allowBackup="false"`, release'te 0 HTTP loglama, debug'da `Authorization` başlığı redakte.
+3. **Retrofit / OkHttp & Single-Flight JWT Yenileme (`TokenAuthenticator`):**
+   - `docs/API_V1_REFERENCE.md` ile birebir uyumlu 7 Retrofit API arayüzü (`AuthApi`, `UserApi`, `ListingsApi`, `BookmarksApi`, `PreferencesApi`, `DevicesApi`, `NotificationsApi`), `ignoreUnknownKeys = true` DTO'lar ve `ApiErrorParser` (`401`/`403`/`409`/`422`/`429 Retry-After`).
+   - `TokenAuthenticator`: `synchronized(refreshLock)` + ayrı auth'suz refresh istemcisiyle backend Refresh Token Reuse Detection uyumlu single-flight yenileme; başarısızlıkta `TokenStore` temizliği + `SessionEvent.SessionExpired`.
+4. **Offline-First Room Veritabanı & Repository Katmanı:**
+   - `KamuFirsatDatabase` (5 Entity: `ListingEntity`, `BookmarkEntity`, `PreferenceEntity`, `NotificationEntity`, `SyncMetadataEntity`, dışa aktarılan şema `app/schemas/.../1.json`) + 5 DAO.
+   - `ListingsRepository` (`updated_since` delta sync + ağ kesintisinde Room önbelleği), `AuthRepository` (çıkış & hesap silmede yerel kullanıcı verisi temizliği), `UserDataRepository` (favoriler, tercihler, bildirimler, KVKK cihaz silme) ve minimal Material 3 açılış iskeleti (`MainActivity`).
 
 ---
 
-## 4. Aşama 5 (Android + Canlı Bulut) Öncesi Kalan Açık Maddeler
+## 3. Doğrulanmış Derleme, Test ve Güvenlik Durumu
 
-| Öncelik | Konu | Durum | Hedef |
-| :--- | :--- | :--- | :--- |
-| **P0 (MANUEL)** | **Canlı Bulut PostgreSQL Kurulumu, İlk Veri Aktarımı + Backfill, Otomatik Yedekleme ve Üretim Ortam Değişkenleri** | **`OPEN (MANUEL - CANLI DAĞITIM)`** | Canlı açılış öncesi |
-| **P0 (MANUEL)** | **Firebase Projesi ve `FIREBASE_CREDENTIALS_JSON` / `FILE` Sunucu Sırrı Kurulumu** | **`OPEN (MANUEL - CANLI DAĞITIM)`** | Canlı açılış öncesi |
-| **P1** | **Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room + OkHttp Single-Flight Refresh + FCM)** | **`PLANNED (AŞAMA 5)`** | **Aşama 5** |
-| **P1** | **Harici Web Hesap Silme / Gizlilik Sayfası ve Yayın Günü Google Play *Government Apps* & *User Data* Son Kontrolü** | **`PLANNED (AŞAMA 5)`** | **Aşama 5** |
+- **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest`):** **`7 / 7 PASSED`** (`0 failures`, `0 errors`, `0 skipped`):
+  - `TokenAuthenticatorSingleFlightTest`: **3 / 3 PASSED** *(5 paralel 401 &rarr; yalnızca 1 refresh & 5x200 OK dahil)*
+  - `DtoSerializationAndErrorParserTest`: **2 / 2 PASSED**
+  - `OfflineFirstRepositoriesTest`: **2 / 2 PASSED**
+- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, 11,5 MB).
+- **Python Backend Regresyon (`python -m pytest -v`):** **`100 / 100 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`) — backend dosyalarına dokunulmadı.
+- **Gizli Dosya Taraması (`git ls-files`):** `0` eşleşme (`android/local.properties`, `android/build/`, `*.apk`, `.env`, `*.db`, Firebase/keystore dosyaları dışarıda).
+
+---
+
+## 4. Sonraki Aşamalar (Aşama 5.2–5.4)
+
+- **Aşama 5.2 (Sıradaki):** Jetpack Compose ekran UI'ları (Keşfet + 81 il/KPSS/puan filtreleri, 18 alanlı İlan Detay + Chrome Custom Tabs resmî bağlantı + bağımsız bilgilendirme feragatnamesi, Favoriler, Profil/Giriş-Kayıt, Ayarlar & KVKK veri silme ekranları).
+- **Aşama 5.3:** Android FCM istemcisi (`KamuFirsatMessagingService`), 4 bildirim kanalı, `kamufirsat://` deep link yönlendirmesi ve `WorkManager` periyodik delta sync.
+- **Aşama 5.4:** Canlı bulut PostgreSQL + Firebase kurulumu, harici web gizlilik/hesap silme URL'si, Google Play *Government Apps* & *Data Safety* son kontrolü ve kullanıcı onayıyla `main` (`v2.0.0`) yayını.

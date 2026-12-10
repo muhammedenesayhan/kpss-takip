@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kamu Fırsat</string>
+    <string name="app_tagline">Türkiye Geneli KPSS Ortaöğretim ve Kamu İlanları Takip</string>
+    <string name="independent_disclaimer">Kamu Fırsat bağımsız bir bilgilendirme uygulamasıdır; hiçbir devlet kurumunu temsil etmez. Tüm ilanlar kamuya açık resmî kaynaklardan derlenir; başvuru öncesinde ilanı mutlaka resmî kaynağından doğrulayınız.</string>
+</resources>
