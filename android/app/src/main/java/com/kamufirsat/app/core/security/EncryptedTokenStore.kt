@@ -87,6 +87,21 @@ class EncryptedTokenStore(
         created
     }
 
+    override fun getFcmToken(): String? = synchronized(lock) {
+        prefs.getString(KEY_FCM_TOKEN, null)?.takeIf { it.isNotBlank() }
+    }
+
+    override fun saveFcmToken(token: String) = synchronized(lock) {
+        val cleaned = token.trim()
+        if (cleaned.isNotEmpty()) {
+            prefs.edit().putString(KEY_FCM_TOKEN, cleaned).apply()
+        }
+    }
+
+    override fun clearFcmToken() = synchronized(lock) {
+        prefs.edit().remove(KEY_FCM_TOKEN).apply()
+    }
+
     private companion object {
         const val DEFAULT_PREFS_FILE = "kamu_firsat_secure_tokens"
         const val KEY_ACCESS_TOKEN = "access_token"
@@ -96,5 +111,6 @@ class EncryptedTokenStore(
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_ROLE = "user_role"
         const val KEY_DEVICE_INSTALL_ID = "device_install_id"
+        const val KEY_FCM_TOKEN = "fcm_token"
     }
 }

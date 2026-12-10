@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1–4** (`develop@v2.0.0-alpha.4`, **100/100** Python testi), **Aşama 5.1** (`android/` HTTPS/Keystore, single-flight JWT Retrofit/OkHttp ve offline-first Room çekirdeği) ve **Aşama 5.2** (Jetpack Compose Material 3 ekranları: Keşfet + 81 il/KPSS/puan filtreleri, 18 alanlı İlan Detay + Chrome Custom Tabs, Favoriler, Bildirimler, Giriş/Kayıt, Ayarlar & KVKK veri silme; **18/18** Android JVM testi + Debug APK) tamamlanmıştır. Sıradaki adımlar FCM/WorkManager/deep linkler (5.3) ve canlı bulut yayınıdır (5.4).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–4 Backend** (`100/100` Python testi) ve **Aşama 5.1–5.3 Native Android İstemcisi** (Kotlin + Jetpack Compose Material 3 + Room + Single-Flight JWT + Chrome Custom Tabs + FCM Push + 4 Bildirim Kanalı + `kamufirsat://` Deep Link + WorkManager + Android CI; **24/24** Android JVM testi + Debug APK) **`develop@v2.0.0-beta.1`** tam-yığın checkpoint'inde birleştirilmiştir. Sıradaki adım canlı bulut dağıtımı ve Google Play yayınıdır (Aşama 5.4).
 
 ---
 
@@ -11,10 +11,10 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 ```text
 kpss-takip/
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
-├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + Single-Flight JWT)
-│   ├── README.md                    # Android kurulum, birim test ve APK derleme talimatları
-│   ├── gradle/libs.versions.toml    # Merkezi bağımlılık kataloğu (AGP 8.7.3, Kotlin 2.0.21, Navigation, Room, Browser)
-│   └── app/src/                     # core/, data/, ui/ (discover, detail, bookmarks, notifications, auth, settings), test/
+├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + FCM + WorkManager)
+│   ├── README.md                    # Android kurulum, Firebase, ADB deep link, birim test ve APK derleme talimatları
+│   ├── gradle/libs.versions.toml    # Merkezi bağımlılık kataloğu (AGP 8.7.3, Kotlin 2.0.21, Compose, Room, FCM, WorkManager)
+│   └── app/src/                     # core/ (security, network, push, sync, navigation, util), data/, ui/, test/
 ├── alembic/
 │   ├── env.py                        # DATABASE_URL + app.db.Base.metadata bağlantısı
 │   └── versions/
@@ -79,7 +79,8 @@ kpss-takip/
 │   ├── DATABASE_BACKUP_RESTORE.md   # Yedekleme, şifreleme, saklama (14-30 gün) ve geri yükleme
 │   └── GITHUB_WORKFLOW.md           # Branch düzeni, commit kuralları, CI ve Secrets politikası
 ├── .github/workflows/
-│   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile otomatik test iş akışı
+│   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile Python backend & Alembic CI iş akışı
+│   ├── android-ci.yml               # Android gizli dosya kontrolü, :app:testDebugUnitTest ve :app:assembleDebug CI iş akışı
 │   └── daily_scan.yml               # Günlük 09.00 TR taraması (PostgreSQL zorunlu, SQLite cache yok)
 ├── tests/
 │   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri

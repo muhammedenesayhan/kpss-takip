@@ -1,0 +1,56 @@
+name: Android CI - Unit Test ve Debug APK Derleme
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  android-test-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Gizli dosya ve Android artifakt sızıntı kontrolü
+        run: |
+          LEAKS=$(git ls-files | grep -E '(google-services\.json$|local\.properties$|\.jks$|\.keystore$|keystore\.properties$|\.apk$|^android/.*/build/)' || true)
+          if [ -n "$LEAKS" ]; then
+            echo "::error::Repoda takip edilen yasaklı Android gizli/artifakt dosyası tespit edildi:"
+            echo "$LEAKS"
+            exit 1
+          fi
+          echo "Android gizli dosya ve artifakt kontrolü temiz."
+
+      - name: JDK 17 (Temurin) kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Gradle kurulumu ve önbellek
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Android gradlew çalıştırma iznini doğrula
+        run: chmod +x android/gradlew
+
+      - name: Android JVM birim testlerini çalıştır (:app:testDebugUnitTest)
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Android Debug APK derlemesini doğrula (:app:assembleDebug)
+        working-directory: android
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace

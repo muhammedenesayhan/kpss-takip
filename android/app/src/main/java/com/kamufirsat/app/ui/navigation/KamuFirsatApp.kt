@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -25,7 +26,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kamufirsat.app.core.di.AppContainer
+import com.kamufirsat.app.core.navigation.DeepLinkTarget
 import com.kamufirsat.app.core.security.SessionEvent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.kamufirsat.app.ui.auth.AuthScreen
 import com.kamufirsat.app.ui.auth.AuthViewModel
 import com.kamufirsat.app.ui.bookmarks.BookmarksScreen
@@ -43,10 +47,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun KamuFirsatApp(
     container: AppContainer,
+    pendingDeepLink: StateFlow<DeepLinkTarget?> = remember { MutableStateFlow(null) },
+    onDeepLinkConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val deepLinkTarget by pendingDeepLink.collectAsStateWithLifecycle()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -70,6 +77,28 @@ fun KamuFirsatApp(
             navController.navigate(AppRoutes.AUTH) {
                 launchSingleTop = true
             }
+        }
+    }
+
+    // Bildirim veya dış intent ile gelen kamufirsat:// deep link yönlendirmesi
+    LaunchedEffect(deepLinkTarget) {
+        when (val target = deepLinkTarget) {
+            is DeepLinkTarget.ListingDetail -> {
+                navController.navigate(AppRoutes.listingDetail(target.listingId)) {
+                    launchSingleTop = true
+                }
+                onDeepLinkConsumed()
+            }
+            DeepLinkTarget.Home -> {
+                navController.navigate(AppRoutes.DISCOVER) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                }
+                onDeepLinkConsumed()
+            }
+            null -> Unit
         }
     }
 

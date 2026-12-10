@@ -4,7 +4,34 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 5.2: Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları (`feature/stage-5-android-ui`)
+## [2.0.0-beta.1] — 2026-12-10 (Aşama 5.3 Doğrulanmış Tam-Yığın Checkpoint — `develop` / `feature/stage-5-android-fcm-workmanager`)
+
+### Eklenenler (Aşama 5.3)
+- **Koşullu Firebase & WorkManager Yapılandırması (`android/gradle/libs.versions.toml`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `proguard-rules.pro`):**
+  - Firebase BOM `33.7.0` + `firebase-messaging`, WorkManager `2.10.0` (`work-runtime-ktx` / `work-testing`) eklendi; `versionName = "2.0.0-beta.1"`.
+  - `com.google.gms.google-services` yalnızca `file("google-services.json").exists()` doğruysa uygulanır; CI ve Firebase'siz yerel ortamlar çökmeden derlenir (`FirebaseRuntimeHelper` güvenli degraded mod).
+- **4 Android Bildirim Kanalı, FCM Servisi ve Token Senkronizasyonu (`core/push/`, `core/security/`, `SettingsScreen.kt`):**
+  - `NotificationChannels`: `new_listings`, `deadline_urgent`, `daily_digest`, `status_alerts` kanalları `KamuFirsatApplication.onCreate()` içinde idempotent oluşturulur.
+  - `PushPayloadParser`: Backend Aşama 4.2 (`new_listing`, `deadline_3d`, `deadline_1d`, `daily_digest`, `cancelled`) data yüklerini doğru kanala ve doğrulanmış deep link'e ayrıştırır.
+  - `DevicePushRegistrar` + `EncryptedTokenStore`: Yeni FCM token'ı şifreli saklar (Logcat'e asla yazmaz), girişli kullanıcıda `PUT /api/v1/devices/fcm-token` (404'te `POST /api/v1/devices/register` fallback), girişte bekleyen token otomatik kaydı ve `DELETE /api/v1/devices/me` sonrası yerel token temizliği.
+  - `KamuFirsatMessagingService`: `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT` PendingIntent ile bildirim gösterir ve yerel Room `notifications` tablosuna önbellekler.
+  - `AndroidManifest.xml` & `SettingsScreen.kt`: `POST_NOTIFICATIONS` izni ve Android 13+ çalışma zamanı izin akışı eklendi.
+- **Deep Link (`kamufirsat://`) & Pil Dostu WorkManager (`core/navigation/`, `core/sync/`, `MainActivity.kt`, `KamuFirsatApp.kt`):**
+  - `DeepLinkParser`: Yalnızca `kamufirsat://listing/{pozitif_id}` ve `kamufirsat://home` hedeflerini kabul eder; geçersiz/negatif/yabancı şemaları güvenle reddeder.
+  - `MainActivity` (`launchMode="singleTop"`, `onCreate` & `onNewIntent`) üzerinden `KamuFirsatApp` navigasyonuna deep link iletimi eklendi.
+  - `ListingsSyncWorker` + `SyncScheduler`: 6 saatlik `ExistingPeriodicWorkPolicy.KEEP`, `NetworkType.CONNECTED` + `requiresBatteryNotLow = true`, geçici hatalarda sınırlı 3 retry.
+- **Android Birim Testleri ve Android GitHub Actions CI (`.github/workflows/android-ci.yml`):**
+  - `DeepLinkAndPushPayloadTest` (3/3) ve `DevicePushRegistrarAndSyncTest` (3/3) eklendi — toplam `./gradlew :app:testDebugUnitTest` **24/24 PASSED** (0 uyarı), `./gradlew :app:assembleDebug` **BUILD SUCCESSFUL**, Python `pytest -v` **100/100 PASSED** (0 uyarı).
+  - `.github/workflows/android-ci.yml`: Yasaklı gizli/artifakt kontrolü, JDK 17 Temurin, Gradle önbellek, `:app:testDebugUnitTest` ve `:app:assembleDebug`.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.2 Android UI noktasına dönmek için: `git checkout feature/stage-5-android-ui` (`320efec`).
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (Aşama 5'te Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 5.2] — Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları (`feature/stage-5-android-ui@320efec`, `2.0.0-beta.1` içinde)
 
 ### Eklenenler
 - **AndroidX UI & Güvenli Tarayıcı Bağımlılıkları (`android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`):**

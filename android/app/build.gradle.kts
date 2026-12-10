@@ -8,6 +8,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// KRİTİK GÜVENLİK VE CI KURALI:
+// Gerçek google-services.json dosyası .gitignore içindedir ve asla Git'e eklenmez.
+// Eklenti yalnızca dosya yerel olarak mevcutsa uygulanır; CI ve Firebase'siz kurulumlar güvenle derlenir.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 fun resolveBaseUrl(propName: String, defaultValue: String): String {
     val raw = (project.findProperty(propName) as String?)
         ?: System.getenv(propName)
@@ -32,7 +39,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "2.0.0-alpha.5"
+        versionName = "2.0.0-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -120,9 +127,15 @@ dependencies {
 
     implementation(libs.androidx.security.crypto)
 
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.androidx.work.testing)
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

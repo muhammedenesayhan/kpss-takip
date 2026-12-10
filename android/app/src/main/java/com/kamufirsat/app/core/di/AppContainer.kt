@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.kamufirsat.app.BuildConfig
 import com.kamufirsat.app.core.network.ApiServiceBundle
 import com.kamufirsat.app.core.network.NetworkFactory
+import com.kamufirsat.app.core.push.DevicePushRegistrar
 import com.kamufirsat.app.core.security.EncryptedTokenStore
 import com.kamufirsat.app.core.security.SessionEventBus
 import com.kamufirsat.app.core.security.TokenStore
@@ -57,6 +58,7 @@ class AppContainer(context: Context) {
             preferenceDao = database.preferenceDao(),
             notificationDao = database.notificationDao(),
             listingDao = database.listingDao(),
+            onAuthenticatedHook = { devicePushRegistrar.syncPendingTokenIfLoggedIn() },
         )
     }
 
@@ -72,6 +74,13 @@ class AppContainer(context: Context) {
             listingDao = database.listingDao(),
             tokenStore = tokenStore,
             json = apiBundle.json,
+        )
+    }
+
+    val devicePushRegistrar: DevicePushRegistrar by lazy {
+        DevicePushRegistrar(
+            userDataRepository = userDataRepository,
+            tokenStore = tokenStore,
         )
     }
 

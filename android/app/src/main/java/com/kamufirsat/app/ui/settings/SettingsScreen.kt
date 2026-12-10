@@ -1,5 +1,10 @@
 package com.kamufirsat.app.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,8 +25,11 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhonelinkErase
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -152,7 +160,12 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Kaynak Durumu Özeti (/api/v1/meta)
+            // 5. Cihaz Bildirim İzni (Android 13+ POST_NOTIFICATIONS)
+            item {
+                NotificationPermissionCard(onShowSnackbar = onShowSnackbar)
+            }
+
+            // 6. Kaynak Durumu Özeti (/api/v1/meta)
             item {
                 SourcesStatusSummaryCard(
                     meta = state.meta,
@@ -627,6 +640,83 @@ private fun KvkkDataManagementCard(
                 Icon(Icons.Outlined.DeleteForever, contentDescription = null)
                 Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                 Text("Hesabımı Kalıcı Olarak Sil")
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionCard(
+    onShowSnackbar: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val requiresRuntimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    var isGranted by remember {
+        mutableStateOf(
+            !requiresRuntimePermission || ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        isGranted = granted
+        onShowSnackbar(
+            if (granted) {
+                "Bildirim izni etkinleştirildi. Yeni ilan ve son başvuru uyarılarını alacaksınız."
+            } else {
+                "Bildirim izni verilmedi. Uygulamayı sorunsuz kullanmaya devam edebilir, izni dilediğiniz zaman Android ayarlarından açabilirsiniz."
+            },
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.NotificationsActive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Cihaz Bildirim İzni",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = when {
+                    !requiresRuntimePermission ->
+                        "Android 12 ve altı sürümlerde 4 bildirim kanalı otomatik olarak etkindir."
+                    isGranted ->
+                        "Bildirim izni açık. Yeni ilan, son 1–3 gün hatırlatmaları, günlük 09.00 özeti ve iptal uyarıları cihazınıza iletilebilir."
+                    else ->
+                        "Son başvuru tarihlerini ve yeni KPSS ilanlarını kaçırmamak için Android bildirim iznini verebilirsiniz. İzin vermeseniz bile uygulama eksiksiz çalışır."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (requiresRuntimePermission && !isGranted) {
+                OutlinedButton(
+                    onClick = {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Bildirim İznini Etkinleştir")
+                }
             }
         }
     }

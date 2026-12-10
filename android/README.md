@@ -1,37 +1,58 @@
 # Kamu Fırsat — Android Uygulaması (`android/`)
 
-Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanlarını takip eden **Kamu Fırsat** backend API'sinin (`/api/v1/*`) Native Android istemcisi (**Kotlin 2.0 + Jetpack Compose + Material 3 + Navigation Compose + Room + Retrofit/OkHttp + Chrome Custom Tabs**).
+Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanlarını takip eden **Kamu Fırsat** backend API'sinin (`/api/v1/*`) Native Android istemcisi (**Kotlin 2.0 + Jetpack Compose + Material 3 + Navigation Compose + Room + Retrofit/OkHttp + Chrome Custom Tabs + FCM + WorkManager**).
 
 > **Bağımsız Bilgilendirme Feragatnamesi:** Kamu Fırsat bağımsız bir bilgilendirme uygulamasıdır; hiçbir devlet kurumunu temsil etmez. Tüm ilanlar kamuya açık resmî kaynaklardan doğrulanır.
 
 ---
 
-## 1. Mimari ve Modüller (Aşama 5.1 & 5.2)
+## 1. Mimari ve Modüller (Aşama 5.1 – 5.3)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
-- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**
+- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-beta.1"`
 - **Ağ Güvenliği ve Güvenli URL Açıcı:**
   - `src/main/res/xml/network_security_config.xml`: Üretim ve varsayılan modda **`cleartextTrafficPermitted="false"`** (yalnızca HTTPS).
   - `src/debug/res/xml/network_security_config.xml`: Yalnızca debug derlemede yerel emülatör/geliştirme adresleri (`10.0.2.2`, `localhost`, `127.0.0.1`) için HTTP izni.
   - Release derlemede `API_BASE_URL` mutlaka `https://` ile başlamalıdır ve `minifyEnabled = true` + ProGuard/R8 aktiftir.
   - `core/util/SafeUrlOpener.kt`: Chrome Custom Tabs üzerinden yalnızca geçerli `http://` ve `https://` bağlantıları açar; `javascript:`, `file:`, `content:`, `data:`, `intent:` ve boş/bozuk URL'leri kesinlikle reddeder.
 - **Şifreli Oturum Deposu ve Single-Flight JWT Yenileme (`core/security/`, `core/network/`):**
-  - `EncryptedTokenStore`: Android Keystore (`AES256-GCM` / `AES256-SIV`) destekli `EncryptedSharedPreferences`.
-  - `TokenAuthenticator`: Backend Refresh Token Rotation + Reuse Detection uyumlu `synchronized(refreshLock)` koruması; başarısızlıkta `TokenStore` + yerel kullanıcı verisi temizliği ve `SessionEvent.SessionExpired` ile giriş ekranına güvenli geçiş.
+  - `EncryptedTokenStore`: Android Keystore (`AES256-GCM` / `AES256-SIV`) destekli `EncryptedSharedPreferences` (JWT oturumu, `deviceInstallId` ve şifreli `fcmToken`).
+  - `TokenAuthenticator`: Backend Refresh Token Rotation + Reuse Detection uyumlu `synchronized(refreshLock)` koruması; başarısızlıkta yerel temizlik ve `SessionEvent.SessionExpired`.
 - **Offline-First Room & Repository Katmanı (`data/local/`, `data/repository/`):**
   - 5 Room Entity (`ListingEntity`, `BookmarkEntity`, `PreferenceEntity`, `NotificationEntity`, `SyncMetadataEntity`) + KSP şema ihracı (`app/schemas/`).
   - `ListingsRepository`, `AuthRepository`, `UserDataRepository`: Ağ yokken Room önbelleğinden kesintisiz okuma (`ListingLocalFilter`) ve `updated_since` delta sync.
-- **Jetpack Compose Material 3 Ekranları ve MVVM Katmanı (`ui/`):**
-  - **Alt Gezinme Çubuğu (`ui/navigation/KamuFirsatApp.kt`):** Keşfet, Favoriler, Bildirimler, Ayarlar & Hesap + ek rotalar (`listing/{listingId}`, `auth`) + `SessionEventBus` dinleyicisi.
-  - **Keşfet (`ui/discover/`):** Pull-to-Refresh, çevrimdışı önbellek bilgi bandı, anlık arama (`q`), 8 kategori çipi, gelişmiş filtre Bottom Sheet'i (81 il + `TÜRKİYE GENELİ`, kurum, KPSS türü, taban puan üst sınırı, özel şartlar, sıralama) ve hızlı favori aksiyonu.
-  - **18 Alanlı İlan Detay (`ui/detail/`):** Kurum, başlık, durum/uygunluk, kadro özeti, kontenjan, iller, eğitim, KPSS, taban puan, yaş, özel şartlar uyarı kartı, başvuru yöntemi, tarihler/kalan gün, alt kadro listesi (`positions[]`), resmî doğrulama notu, Chrome Custom Tabs ("Resmî İlanı Aç" & "Doğrudan Başvur"), kişisel favori notu, paylaşım ve Google Play feragatnamesi.
-  - **Favoriler (`ui/bookmarks/`):** Çevrimdışı Room önbelleği + `/api/v1/bookmarks` senkronu, kalan gün geri sayımı, not düzenleme diyaloğu (`PATCH`) ve silme (`DELETE`).
-  - **Bildirim Merkezi (`ui/notifications/`):** `/api/v1/notifications` + çevrimdışı Room önbelleği ve ilan detayına geçiş. *(Canlı FCM alıcısı Aşama 5.3'te eklenecektir.)*
-  - **Giriş / Kayıt (`ui/auth/`) ve Ayarlar & KVKK (`ui/settings/`):** Anlık güçlü parola doğrulaması, 429 `Retry-After` Türkçe hata mesajları, profil düzenleme, parola değiştirme, aktif oturum listesi + tek oturum iptali + çıkış/tüm cihazlardan çıkış, bildirim/filtre tercihleri, `/api/v1/meta` kaynak sağlığı özeti, tam bağımsız bilgilendirme feragatnamesi ve iki ayrı KVKK akışı (**Cihaz ve Bildirim Verilerini Sil** `DELETE /api/v1/devices/me` [hesap & oturum korunur] vs **Hesabımı Kalıcı Olarak Sil** `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+- **Jetpack Compose Material 3 Ekranları ve MVVM (`ui/`):**
+  - **Keşfet, 18 Alanlı İlan Detayı, Favoriler, Bildirim Merkezi, Giriş/Kayıt ve Ayarlar & KVKK** (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+- **FCM Push Bildirimleri, 4 Bildirim Kanalı ve Deep Link (`core/push/`, `core/navigation/`):**
+  - Backend Aşama 4.2 (`app/notifications/fcm_client.py`) ile birebir aynı **4 Android Bildirim Kanalı**:
+    1. `new_listings` — *Yeni Kamu İlanları* (`IMPORTANCE_DEFAULT`)
+    2. `deadline_urgent` — *Yaklaşan Son Başvurular (1–3 Gün)* (`IMPORTANCE_HIGH`)
+    3. `daily_digest` — *Günlük 09.00 İlan Özeti* (`IMPORTANCE_DEFAULT`)
+    4. `status_alerts` — *İlan İptal ve Durum Uyarıları* (`IMPORTANCE_HIGH`)
+  - `KamuFirsatMessagingService` + `PushPayloadParser` + `DevicePushRegistrar`: Yeni FCM token şifreli `TokenStore`'da saklanır (Logcat'e asla yazılmaz), girişli kullanıcıda `PUT /api/v1/devices/fcm-token` (404'te `POST /api/v1/devices/register` fallback) çağrılır; `DELETE /api/v1/devices/me` sonrası yerel token temizlenir.
+  - Android 13+ (`API 33+`) için `POST_NOTIFICATIONS` izni Ayarlar ekranından yönetilir; reddedilse dahi uygulama sorunsuz çalışır.
+  - `DeepLinkParser`: `kamufirsat://listing/{pozitif_id}` ve `kamufirsat://home` hedeflerini doğrular; yabancı/geçersiz URI'leri reddeder. `MainActivity` (`singleTop`) soğuk başlatma (`onCreate`) ve açık uygulama (`onNewIntent`) deep link'lerini `KamuFirsatApp` navigasyonuna iletir.
+- **Pil Dostu WorkManager Periyodik Delta Senkronizasyonu (`core/sync/`):**
+  - `ListingsSyncWorker` + `SyncScheduler`: Uygulama açılışında `ExistingPeriodicWorkPolicy.KEEP` ile **6 saatte bir**, yalnızca `NetworkType.CONNECTED` ve `requiresBatteryNotLow = true` koşullarında `GET /api/v1/listings?updated_since=...` çalıştırır. Geçici ağ/5xx/429 hatalarında en fazla **3** kez yeniden dener; pil tüketen sonsuz döngü oluşturmaz.
 
 ---
 
-## 2. Yerel Kurulum, Test ve Derleme (Windows & Linux)
+## 2. Firebase (`google-services.json`) Kurulumu
+
+Gerçek `google-services.json` dosyası `.gitignore` ile engellidir ve **ASLA GitHub deposuna eklenmez**.
+
+1. Firebase Console üzerinden `com.kamufirsat.app` paket adıyla Android uygulamanızı oluşturun.
+2. İndirdiğiniz `google-services.json` dosyasını yerel makinenizde şu yola yerleştirin:
+   ```text
+   android/app/google-services.json
+   ```
+3. `android/app/build.gradle.kts` içindeki `com.google.gms.google-services` eklentisi **koşullu** yapılandırılmıştır:
+   - Dosya yerel olarak mevcutsa eklenti otomatik uygulanır ve canlı FCM push etkinleşir.
+   - Dosya yoksa (GitHub Actions CI veya Firebase'siz yerel ortamlar) eklenti atlanır ve uygulama `FirebaseRuntimeHelper` sayesinde çökmeden güvenli degraded modda derlenir ve çalışır.
+
+---
+
+## 3. Yerel Kurulum, Test, Derleme ve Deep Link Doğrulama
 
 ### Ön Gereksinimler
 - **JDK 17** (`JAVA_HOME` tanımlı)
@@ -41,12 +62,12 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
   sdk.dir=C\:\\Users\\<KULLANICI>\\AppData\\Local\\Android\\Sdk
   ```
 
-### Komutlar
+### Gradle Komutları
 
 ```powershell
 cd android
 
-# 1) Tüm Android JVM birim testlerini çalıştır (18/18 PASSED)
+# 1) Tüm Android JVM birim testlerini çalıştır (24/24 PASSED)
 .\gradlew.bat :app:testDebugUnitTest
 
 # 2) Debug APK derle (çıktı: app/build/outputs/apk/debug/app-debug.apk)
@@ -56,4 +77,14 @@ cd android
 .\gradlew.bat :app:assembleDebug -PKAMU_FIRSAT_DEBUG_API_URL=http://10.0.2.2:8000/
 ```
 
-> **Gizlilik Kuralı:** `local.properties`, `google-services.json`, `*.jks`, `*.keystore`, `keystore.properties` ve `build/` çıktıları `.gitignore` ile engellidir ve asla GitHub deposuna yüklenmez.
+### ADB ile Deep Link Test Komutları
+
+```bash
+# İlan Detay (ID=1) deep link testi
+adb shell am start -W -a android.intent.action.VIEW -d "kamufirsat://listing/1" com.kamufirsat.app
+
+# Ana Sayfa (Keşfet) deep link testi
+adb shell am start -W -a android.intent.action.VIEW -d "kamufirsat://home" com.kamufirsat.app
+```
+
+> **Gizlilik Kuralı:** `local.properties`, `google-services.json`, `*.jks`, `*.keystore`, `keystore.properties`, `*.apk` ve `build/` çıktıları `.gitignore` ve Android CI ile engellidir; asla GitHub deposuna yüklenmez.

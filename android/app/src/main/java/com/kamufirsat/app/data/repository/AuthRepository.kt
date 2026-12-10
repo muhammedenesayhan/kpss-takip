@@ -43,6 +43,7 @@ class AuthRepository(
     private val preferenceDao: PreferenceDao,
     private val notificationDao: NotificationDao,
     private val listingDao: ListingDao,
+    private val onAuthenticatedHook: (suspend () -> Unit)? = null,
 ) {
     private val _isLoggedIn = MutableStateFlow(tokenStore.getSession() != null)
     val isLoggedInFlow: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -75,6 +76,11 @@ class AuthRepository(
                 ),
             )
             _isLoggedIn.value = true
+            try {
+                onAuthenticatedHook?.invoke()
+            } catch (_: Exception) {
+                // Cihaz/FCM senkron hatası kullanıcı girişini engellemez
+            }
         }
         return result
     }
@@ -120,6 +126,7 @@ class AuthRepository(
             userApi.deleteAccount(AccountDeleteRequestDto(currentPassword = currentPassword))
         }
         if (result is ApiResult.Success) {
+            tokenStore.clearFcmToken()
             clearLocalUserState()
             sessionEventBus.emitSessionExpired("Hesabınız ve ilişkili verileriniz kalıcı olarak silindi.")
         }

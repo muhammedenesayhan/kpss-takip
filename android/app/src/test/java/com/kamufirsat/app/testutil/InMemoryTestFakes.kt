@@ -20,9 +20,11 @@ import java.util.UUID
 class InMemoryTokenStore(
     initialSession: StoredSession? = null,
     private var installId: String = "android-test-${UUID.randomUUID()}",
+    initialFcmToken: String? = null,
 ) : TokenStore {
     private val lock = Any()
     private var session: StoredSession? = initialSession
+    private var fcmToken: String? = initialFcmToken
 
     override fun getSession(): StoredSession? = synchronized(lock) { session }
     override fun getAccessToken(): String? = synchronized(lock) { session?.accessToken }
@@ -30,6 +32,12 @@ class InMemoryTokenStore(
     override fun saveSession(session: StoredSession) = synchronized(lock) { this.session = session }
     override fun clearSession() = synchronized(lock) { this.session = null }
     override fun getOrCreateDeviceInstallId(): String = synchronized(lock) { installId }
+    override fun getFcmToken(): String? = synchronized(lock) { fcmToken }
+    override fun saveFcmToken(token: String) = synchronized(lock) {
+        val cleaned = token.trim()
+        if (cleaned.isNotEmpty()) fcmToken = cleaned
+    }
+    override fun clearFcmToken() = synchronized(lock) { fcmToken = null }
 }
 
 class FakeListingDao : ListingDao {

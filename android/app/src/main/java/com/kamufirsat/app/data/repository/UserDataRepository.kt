@@ -196,6 +196,7 @@ class UserDataRepository(
         }
         if (result is ApiResult.Success) {
             notificationDao.clearAll()
+            tokenStore.clearFcmToken()
         }
         return result
     }

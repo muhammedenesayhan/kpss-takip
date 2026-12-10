@@ -26,4 +26,7 @@ interface TokenStore {
     fun saveSession(session: StoredSession)
     fun clearSession()
     fun getOrCreateDeviceInstallId(): String
+    fun getFcmToken(): String? = null
+    fun saveFcmToken(token: String) {}
+    fun clearFcmToken() {}
 }
