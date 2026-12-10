@@ -4,6 +4,27 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Unreleased] — Aşama 4.2: Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send (`feature/stage-4-fcm-push-engine`)
+
+### Eklenenler
+- **Firebase Bağımlılığı ve Güvenli Yapılandırma (`requirements.txt`, `app/config.py`, `app/core/config.py`, `app/core/logging.py`, `.env.example`):**
+  - `firebase-admin>=6.5` eklendi.
+  - `ENABLE_FCM_NOTIFICATIONS` (varsayılan `false`), `FIREBASE_CREDENTIALS_JSON` (`repr=False`, ham veya Base64 JSON), `FIREBASE_CREDENTIALS_FILE`, `FCM_MAX_RETRIES` (`3`, aralık `1..5`) ve `FCM_BATCH_SIZE` (`500`, aralık `1..500`) ayarları tanımlandı.
+  - `SecretMaskingFilter` içine `client_email` ve `FIREBASE_CREDENTIALS_JSON` ortam değişkeni maskelemesi eklendi.
+- **Modüler `app/notifications/` Paketi:**
+  - `fcm_client.py`: Test edilebilir `FcmTransport` protokolü, 500'lük toplu `messaging.send_each` destekli `FirebaseAdminTransport`, hata sınıflandırması (`sent` / `token_invalid` / `transient_error` / `permanent_error`), Android kanal eşlemesi (`new_listings`, `deadline_urgent`, `daily_digest`, `status_alerts`) ve tamamı `str` değerlerden oluşan `deep_link` veri yükü.
+  - `matcher.py`: Aktif kullanıcı + aktif `fcm_token` dolu cihaz + ana uygun (`eligible`/`attention`) ilan eşleştirmesi (81 il/`TÜRKİYE GENELİ`, KPSS, puan, özel şart, `notify_*` bayrakları, kullanıcının yerel saat dilimine göre `daily_digest`).
+  - `fcm_service.py`: Veritabanı düzeyinde atomik `claim-before-send` (`ON CONFLICT DO NOTHING` + `IntegrityError`), sınırlı üstel retry/backoff (enjekte edilebilir `sleep_fn`) ve `token_invalid` yanıtında `devices.is_active=False`, `fcm_token=None`, `fcm_token_hash=None` otomatik temizliği.
+- **Pipeline, CLI ve Testler (`app/pipeline.py`, `cli.py`, `tests/test_fcm_push_engine_stage4_2.py`):**
+  - `run_full_scan(..., send_fcm=False)` ve `cli.py --notify-fcm` eklendi (`ENABLE_FCM_NOTIFICATIONS=false` iken 0 ağ çağrısı; `ENABLE_LEGACY_NOTIFICATIONS=false` korunur).
+  - Gerçek PostgreSQL 16 iki ayrı iş parçacığı / bağlantı eşzamanlı bariyer testi dahil 8 yeni test — **96/96 pytest PASSED, 0 uyarı**, `alembic check` = `0` fark (yeni migrasyon yok).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4.1 noktasına dönmek için: `git checkout feature/stage-4-devices-and-kvkk` (Aşama 4.2'de şema/Alembic değişikliği yoktur).
+- Aşama 3 checkpoint'ine dönmek için: `alembic downgrade 0005_listings_structured_and_bookmarks` ve `git checkout v2.0.0-alpha.3` (kararlı üretim tabanı: `git checkout v1.0.0`).
+
+---
+
 ## [Unreleased] — Aşama 4.1: Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si (`feature/stage-4-devices-and-kvkk`)
 
 ### Eklenenler

@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`), **Aşama 3 (3.1–3.4)** (`develop@v2.0.0-alpha.3`) ve **Aşama 4.1** (`devices` + `push_deliveries` `UNIQUE` Alembic `0006`, Android cihaz kaydı, bildirim geçmişi ve KVKK cihaz/hesap silme ayrımı API'leri) tamamlanmıştır. Sıradaki adımlar FCM gönderim motoru (4.2–4.3) ve Android uygulaması + canlı yayındır (Aşama 5).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`), **Aşama 3 (3.1–3.4)** (`develop@v2.0.0-alpha.3`) ve **Aşama 4.1–4.2** (`devices` + `push_deliveries` `UNIQUE` Alembic `0006`, KVKK cihaz/hesap silme ayrımı API'leri ve atomik `claim-before-send` Firebase Cloud Messaging FCM v1 push motoru) tamamlanmıştır. Sıradaki adımlar Aşama 4 kapanış E2E checkpoint + KVKK belgeleri (4.3) ve Android uygulaması + canlı yayındır (Aşama 5).
 
 ---
 
@@ -48,6 +48,7 @@ kpss-takip/
 │   ├── schemas/                      # scraping, common, health, auth, user, admin, listing, bookmark, preference, device, notification
 │   ├── services/                     # health, auth, user, admin, audit, listing_enrichment, listing, bookmark, preference, device, notification
 │   ├── repositories/                 # health, user, session, audit, listing, bookmark, preference, device, notification
+│   ├── notifications/                # FCM v1 push motoru (fcm_client.py, matcher.py, fcm_service.py)
 │   ├── web/
 │   │   └── legacy_routes.py         # Mevcut SSR yönetim paneli rotaları (API'den ayrılmış, OpenAPI dışı)
 │   ├── config.py                    # Aşama 1 ortam ayarları + APP_ENV=production fail-closed koruması
@@ -86,7 +87,8 @@ kpss-takip/
 │   ├── test_security_hardening_stage2_4.py # Aşama 2.4 rate limit, brute-force, IDOR, CORS, başlıklar, ADMIN_PASSWORD ve audit log testleri
 │   ├── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
 │   ├── test_stage3_e2e_checkpoint.py       # Aşama 3.4 tam yaşam döngüsü E2E, paylaşımlı Redis rate limit ve Alembic 0001-0005 testleri
-│   └── test_devices_and_kvkk_stage4_1.py   # Aşama 4.1 Alembic 0006, UNIQUE push_deliveries, cihaz/IDOR ve KVKK silme testleri
+│   ├── test_devices_and_kvkk_stage4_1.py   # Aşama 4.1 Alembic 0006, UNIQUE push_deliveries, cihaz/IDOR ve KVKK silme testleri
+│   └── test_fcm_push_engine_stage4_2.py    # Aşama 4.2 FCM v1 push motoru, PG16 eşzamanlı claim-before-send, retry ve token temizliği testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -139,6 +141,11 @@ ADMIN_PASSWORD=guclu-bir-sifre
 RUN_SCHEDULER=false
 CATCH_UP_MISSED_RUN=false
 ENABLE_LEGACY_NOTIFICATIONS=false
+ENABLE_FCM_NOTIFICATIONS=false
+FIREBASE_CREDENTIALS_JSON=
+FIREBASE_CREDENTIALS_FILE=
+FCM_MAX_RETRIES=3
+FCM_BATCH_SIZE=500
 ```
 
 > **Üretim Davranışı (`APP_ENV=production`):**
@@ -263,14 +270,14 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Aşama 4.1 + Mevcut Regresyon Testleri — 88 test)
+# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Aşama 4.1–4.2 + Mevcut Regresyon Testleri — 96 test)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 4.1 cihaz, UNIQUE push_deliveries ve KVKK veri silme testleri
-python -m pytest tests/test_devices_and_kvkk_stage4_1.py -v
+# Sadece Aşama 4.2 FCM push motoru ve PG16 çoklu worker claim-before-send testleri
+python -m pytest tests/test_fcm_push_engine_stage4_2.py -v
 ```
 
 ---

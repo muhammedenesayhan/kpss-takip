@@ -24,24 +24,23 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 
 ## Aşama 4 — Cihaz Kaydı, `push_deliveries`, FCM Motoru ve KVKK
 
-### Aşama 4.1 — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-4-devices-and-kvkk`
-- [x] `devices` ve `push_deliveries` (hem `dedup_key` `UNIQUE` hem `uq_push_deliveries_event`, `ON DELETE CASCADE`) + Alembic `0006_devices_and_push_deliveries` (SQLite + PostgreSQL 16 `alembic check` = `0` fark).
-- [x] JWT + `Cache-Control: no-store` + IDOR korumalı `POST /api/v1/devices/register`, `PUT /api/v1/devices/fcm-token`, `GET /api/v1/devices`, `DELETE /api/v1/devices/me`, `DELETE /api/v1/users/me` (sıkı rate limit + Argon2id + CASCADE) ve `GET /api/v1/notifications`.
-- [x] `SecretMaskingFilter` içine PEM / Firebase `private_key` ve `fcm_token` maskeleme kuralları.
-- [x] `tests/test_devices_and_kvkk_stage4_1.py` (**88/88 pytest PASSED, 0 uyarı**, OpenAPI 28 yol, 0 gizli dosya).
+### Aşama 4.1 — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si *(TAMAMLANDI)*
+- [x] `feature/stage-4-devices-and-kvkk` (`25b8b45`, CI `#48413842379` yeşil, `88/88` test, `0` uyarı).
 
-### Aşama 4.2 — Firebase Cloud Messaging (FCM) Gönderim Motoru & Claim-Before-Send Worker *(SIRADAKİ)*
-- `firebase-admin` SDK entegrasyonu (servis hesabı yalnızca güvenli ortam değişkeni/dış yoldan okunur, GitHub'a yüklenmez).
-- Atomik `claim-before-send` teslimat akışı (çoklu worker yarışında sıfır çift bildirim), kullanıcı filtre eşleştirmesi (`user_preferences`), retry/backoff ve geçersiz (`UNREGISTERED`) FCM token'larının otomatik pasife alınması.
-- Tarama hattı (`pipeline.py`) ile yeni ilan / son 3 gün / son 1 gün / iptal / günlük özet push tetikleme bağlantısı.
+### Aşama 4.2 — Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-4-fcm-push-engine`
+- [x] `firebase-admin>=6.5` bağımlılığı ve güvenli varsayılan kapalı FCM yapılandırması (`ENABLE_FCM_NOTIFICATIONS=false`, `FIREBASE_CREDENTIALS_JSON`/`FILE`, `FCM_MAX_RETRIES`, `FCM_BATCH_SIZE`).
+- [x] `app/notifications/fcm_client.py` (`FcmTransport` protokolü, `FirebaseAdminTransport`, kanal eşlemesi, `deep_link` veri yükü, hata sınıflandırması).
+- [x] `app/notifications/matcher.py` (81 il + `TÜRKİYE GENELİ`, KPSS, puan, özel şart, `notify_*` bayrakları, yerel saat dilimli `daily_digest`).
+- [x] `app/notifications/fcm_service.py` (atomik `claim-before-send`, sınırlı üstel retry/backoff, `token_invalid` otomatik cihaz temizliği) + `pipeline.py` & `cli.py --notify-fcm`.
+- [x] `tests/test_fcm_push_engine_stage4_2.py` (**96/96 pytest PASSED, 0 uyarı**, gerçek PG16 2-worker eşzamanlı bariyer testi dahil, `alembic check` = `0` fark).
 
-### Aşama 4.3 — Aşama 4 Kapanış E2E Checkpoint ve `develop` Entegrasyonu (`v2.0.0-alpha.4`)
-- KVKK aydınlatma / veri saklama belgeleri, Aşama 4 E2E kapanış testleri, `develop` birleştirmesi ve `v2.0.0-alpha.4` etiketi.
+### Aşama 4.3 — Aşama 4 Kapanış E2E Checkpoint, KVKK Dokümantasyonu ve `develop` Entegrasyonu (`v2.0.0-alpha.4`) *(SIRADAKİ)*
+- KVKK aydınlatma / veri saklama ve Google Play *Government Apps* / *User Data* uyum belgeleri, uçtan uca Aşama 4 E2E kapanış testleri, `develop` birleştirmesi ve doğrulanmış `v2.0.0-alpha.4` etiketi.
 
 ---
 
 ## Aşama 5 — Kamu Fırsat Android Uygulaması (Kotlin + Jetpack Compose + Room) ve Canlı Yayın (`v2.0.0`)
 
-- Offline-first Room önbelleği + `updated_since` delta sync, Retrofit/OkHttp single-flight JWT refresh (`Authenticator`), FCM bildirimleri ve Google Play *Government Apps* / *User Data* uyumu.
-- Canlı bulut PostgreSQL kurulumu, ilk SQLite&rarr;PostgreSQL aktarımı + backfill, üretim ortam değişkenleri ve açık kullanıcı onayıyla `main` merge + `v2.0.0` sürüm yayını.
+- Offline-first Room önbelleği + `updated_since` delta sync, Retrofit/OkHttp single-flight JWT refresh (`Authenticator`), FCM bildirim kanalları/deep linkler ve Google Play uyumu.
+- Canlı bulut PostgreSQL + Firebase servis hesabı kurulumu, ilk SQLite&rarr;PostgreSQL aktarımı + backfill ve açık kullanıcı onayıyla `main` merge + `v2.0.0` sürüm yayını.
