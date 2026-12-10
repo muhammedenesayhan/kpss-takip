@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .classifier import ClassificationResult, classify_listing
 from .config import (
+    FCM_DISABLED_CODE,
     LEGACY_NOTIFICATIONS_DISABLED_CODE,
     LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
     get_settings,
@@ -261,6 +262,9 @@ def run_full_scan(
     trigger: str = "manual",
     send_email: bool = True,
     send_telegram: bool = True,
+    send_fcm: bool = False,
+    include_fcm_daily_digest: bool = False,
+    fcm_transport=None,
     only_sources: set[str] | None = None,
     target_engine: Engine | None = None,
 ) -> dict:
@@ -368,9 +372,20 @@ def run_full_scan(
         found_count = 0
         new_count = 0
         new_eligible_count = 0
+        new_eligible_ids: list[int] = []
         error_count = 0
         email_result: dict = {"sent": False, "error": "E-posta gönderimi istenmedi"}
         telegram_result: dict = {"sent": False, "error": "Telegram gönderimi istenmedi"}
+        fcm_result: dict = {
+            "status": "not_requested",
+            "candidates": 0,
+            "claimed": 0,
+            "sent": 0,
+            "skipped_duplicate": 0,
+            "token_invalid": 0,
+            "failed": 0,
+            "disabled_devices": 0,
+        }
 
         with session_scope(target_engine=target_engine) as session:
             now_utc = utcnow_naive()
@@ -414,6 +429,8 @@ def run_full_scan(
                         new_count += 1
                         if row.eligibility in (ELIGIBLE, ATTENTION) and row.verified:
                             new_eligible_count += 1
+                            if row.id is not None:
+                                new_eligible_ids.append(row.id)
 
             _refresh_lifecycle_statuses(session, now_local, active_sets)
             session.flush()
@@ -485,6 +502,39 @@ def run_full_scan(
                 run_row.status = "partial" if error_count > 0 else "success"
                 run_row.log = "\n".join(log_lines)[:30000]
 
+        # Tarama ve yaşam döngüsü commit edildikten sonra (hâlâ dağıtık kilit altında) FCM push dağıtımı
+        if send_fcm:
+            if not settings.enable_fcm_notifications:
+                fcm_result = {
+                    "status": FCM_DISABLED_CODE,
+                    "candidates": 0,
+                    "claimed": 0,
+                    "sent": 0,
+                    "skipped_duplicate": 0,
+                    "token_invalid": 0,
+                    "failed": 0,
+                    "disabled_devices": 0,
+                }
+                log_lines.append(f"[FCM] {FCM_DISABLED_CODE} (ENABLE_FCM_NOTIFICATIONS=false)")
+            else:
+                from .notifications.fcm_service import FcmNotificationService
+
+                fcm_service = FcmNotificationService(
+                    engine=target_engine,
+                    transport=fcm_transport,
+                    settings=settings,
+                )
+                fcm_result = fcm_service.dispatch_from_database(
+                    new_listing_ids=new_eligible_ids,
+                    include_daily_digest=include_fcm_daily_digest,
+                )
+                log_lines.append(
+                    f"[FCM] durum={fcm_result.get('status')} gönderildi={fcm_result.get('sent', 0)} "
+                    f"atlanan_mükerrer={fcm_result.get('skipped_duplicate', 0)} "
+                    f"geçersiz_token={fcm_result.get('token_invalid', 0)} "
+                    f"hata={fcm_result.get('failed', 0)}"
+                )
+
         return {
             "status": "ok",
             "run_id": run_id,
@@ -495,5 +545,6 @@ def run_full_scan(
             "error_count": error_count,
             "telegram": telegram_result,
             "email": email_result,
+            "fcm": fcm_result,
             "log": log_lines,
         }

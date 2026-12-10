@@ -15,6 +15,10 @@ from app.config import (
     BASE_DIR,
     CONFIG_DIR,
     DATA_DIR,
+    FCM_DISABLED_CODE,
+    FCM_DISABLED_MESSAGE,
+    FCM_NOT_CONFIGURED_CODE,
+    FCM_NOT_CONFIGURED_MESSAGE,
     LEGACY_NOTIFICATIONS_DISABLED_CODE,
     LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
     PRODUCTION_ENVS,
@@ -212,7 +216,7 @@ class ApiSettings:
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
-    app_version: str = "2.0.0-alpha.3"
+    app_version: str = "2.0.0-alpha.4"
     api_v1_prefix: str = "/api/v1"
     app_env: str = "development"
     docs_enabled: bool = True
@@ -248,6 +252,13 @@ class ApiSettings:
 
     # Eski bildirim kanalları (Telegram / SMTP) yapısal izolasyon bayrağı
     enable_legacy_notifications: bool = False
+
+    # Firebase Cloud Messaging (FCM v1) yapılandırması (varsayılan kapalı)
+    enable_fcm_notifications: bool = False
+    firebase_credentials_json: str = field(default="", repr=False)
+    firebase_credentials_file: str = ""
+    fcm_max_retries: int = 3
+    fcm_batch_size: int = 500
 
     @property
     def is_production(self) -> bool:
@@ -297,7 +308,7 @@ def get_api_settings() -> ApiSettings:
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
         or "Kamu Fırsat API (KPSS Ortaöğretim)",
         service_slug="kamu-firsat-api",
-        app_version=os.getenv("APP_VERSION", "2.0.0-alpha.3").strip() or "2.0.0-alpha.3",
+        app_version=os.getenv("APP_VERSION", "2.0.0-alpha.4").strip() or "2.0.0-alpha.4",
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
@@ -352,6 +363,11 @@ def get_api_settings() -> ApiSettings:
             os.getenv("LOGIN_LOCKOUT_MINUTES"), default=15, minimum=1, maximum=1440
         ),
         enable_legacy_notifications=base.enable_legacy_notifications,
+        enable_fcm_notifications=base.enable_fcm_notifications,
+        firebase_credentials_json=base.firebase_credentials_json,
+        firebase_credentials_file=base.firebase_credentials_file,
+        fcm_max_retries=base.fcm_max_retries,
+        fcm_batch_size=base.fcm_batch_size,
     )
 
 
@@ -369,6 +385,10 @@ __all__ = [
     "CONFIG_DIR",
     "DATA_DIR",
     "DatabaseConfigurationError",
+    "FCM_DISABLED_CODE",
+    "FCM_DISABLED_MESSAGE",
+    "FCM_NOT_CONFIGURED_CODE",
+    "FCM_NOT_CONFIGURED_MESSAGE",
     "JWT_SECRET_MIN_LENGTH",
     "LEGACY_NOTIFICATIONS_DISABLED_CODE",
     "LEGACY_NOTIFICATIONS_DISABLED_MESSAGE",

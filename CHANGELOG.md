@@ -4,6 +4,72 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-alpha.4] — 2026-12-10 (Aşama 4 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-4-checkpoint`)
+
+### Eklenenler (Aşama 4.3)
+- **Aşama 4 Kapanış E2E, Alembic `0001`–`0006` ve OpenAPI Denetim Testleri (`tests/test_stage4_e2e_checkpoint.py`):**
+  - Hem SQLite hem izole PostgreSQL 16 üzerinde tam Aşama 4 yaşam döngüsü E2E testi (kayıt &rarr; JWT giriş &rarr; `/preferences` &rarr; `/devices/register` &rarr; `/devices/fcm-token` &rarr; dağıtık kilit altında `run_full_scan(send_fcm=True)` + Android kanalları/deep link &rarr; `/notifications` &rarr; 2. turda `skipped_duplicate` &rarr; `UNREGISTERED` token temizliği &rarr; IDOR `403` + `idor_denied` audit &rarr; `DELETE /api/v1/devices/me` [hesap korunur] &rarr; `DELETE /api/v1/users/me` [Argon2id + CASCADE + PII'siz `account_deleted` audit + eski JWT anında `401`]).
+  - Alembic `0001` &rarr; `0006` tam zincir (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark; SQLite & PostgreSQL 16).
+  - OpenAPI `/openapi.json` tam denetimi (`version == "2.0.0-alpha.4"`, **28** API yolu, sıfır legacy SSR, yanıt şemalarında sıfır `password_hash`/`token_hash`/`fcm_token`) — **100/100 pytest PASSED, 0 uyarı**.
+- **KVKK, Google Play Uyum ve Aşama 4 Güvenlik Denetim Dokümantasyonu:**
+  - `docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md`: Kişisel veri envanteri, minimizasyon, veri saklama/silme politikası (`DELETE /api/v1/devices/me` vs `DELETE /api/v1/users/me`), Google Play *Government Apps* feragatname & resmî kaynak kuralları ve *Data Safety* / *Account Deletion* kontrol listesi.
+  - `docs/SECURITY_CHECKLIST_STAGE4.md`: Aşama 1–4 arası tüm backend güvenlik ve veri bütünlüğü kontrollerinin `VERIFIED` / `OPEN (MANUEL - CANLI DAĞITIM)` / `PLANNED (AŞAMA 5)` tablosu.
+- **Sürüm Hizalaması ve Proje Belgeleri:**
+  - Varsayılan `APP_VERSION` etiketi `2.0.0-alpha.4` ile hizalandı (`app/core/config.py`, `app/schemas/health.py`, `.env.example`).
+  - `docs/API_V1_REFERENCE.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `CHANGELOG.md` ve `README.md` güncellendi.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4.2 noktasına dönmek için: `git checkout feature/stage-4-fcm-push-engine` (Aşama 4.3'te şema/Alembic değişikliği yoktur).
+- Aşama 3 checkpoint'ine dönmek için: `alembic downgrade 0005_listings_structured_and_bookmarks` ve `git checkout v2.0.0-alpha.3`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 4.2] — Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send (`feature/stage-4-fcm-push-engine@9a42e09`, `2.0.0-alpha.4` içinde)
+
+### Eklenenler
+- **Firebase Bağımlılığı ve Güvenli Yapılandırma (`requirements.txt`, `app/config.py`, `app/core/config.py`, `app/core/logging.py`, `.env.example`):**
+  - `firebase-admin>=6.5` eklendi.
+  - `ENABLE_FCM_NOTIFICATIONS` (varsayılan `false`), `FIREBASE_CREDENTIALS_JSON` (`repr=False`, ham veya Base64 JSON), `FIREBASE_CREDENTIALS_FILE`, `FCM_MAX_RETRIES` (`3`, aralık `1..5`) ve `FCM_BATCH_SIZE` (`500`, aralık `1..500`) ayarları tanımlandı.
+  - `SecretMaskingFilter` içine `client_email` ve `FIREBASE_CREDENTIALS_JSON` ortam değişkeni maskelemesi eklendi.
+- **Modüler `app/notifications/` Paketi:**
+  - `fcm_client.py`: Test edilebilir `FcmTransport` protokolü, 500'lük toplu `messaging.send_each` destekli `FirebaseAdminTransport`, hata sınıflandırması (`sent` / `token_invalid` / `transient_error` / `permanent_error`), Android kanal eşlemesi (`new_listings`, `deadline_urgent`, `daily_digest`, `status_alerts`) ve tamamı `str` değerlerden oluşan `deep_link` veri yükü.
+  - `matcher.py`: Aktif kullanıcı + aktif `fcm_token` dolu cihaz + ana uygun (`eligible`/`attention`) ilan eşleştirmesi (81 il/`TÜRKİYE GENELİ`, KPSS, puan, özel şart, `notify_*` bayrakları, kullanıcının yerel saat dilimine göre `daily_digest`).
+  - `fcm_service.py`: Veritabanı düzeyinde atomik `claim-before-send` (`ON CONFLICT DO NOTHING` + `IntegrityError`), sınırlı üstel retry/backoff (enjekte edilebilir `sleep_fn`) ve `token_invalid` yanıtında `devices.is_active=False`, `fcm_token=None`, `fcm_token_hash=None` otomatik temizliği.
+- **Pipeline, CLI ve Testler (`app/pipeline.py`, `cli.py`, `tests/test_fcm_push_engine_stage4_2.py`):**
+  - `run_full_scan(..., send_fcm=False)` ve `cli.py --notify-fcm` eklendi (`ENABLE_FCM_NOTIFICATIONS=false` iken 0 ağ çağrısı; `ENABLE_LEGACY_NOTIFICATIONS=false` korunur).
+  - Gerçek PostgreSQL 16 iki ayrı iş parçacığı / bağlantı eşzamanlı bariyer testi dahil 8 yeni test — **96/96 pytest PASSED, 0 uyarı**, `alembic check` = `0` fark (yeni migrasyon yok).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4.1 noktasına dönmek için: `git checkout feature/stage-4-devices-and-kvkk` (Aşama 4.2'de şema/Alembic değişikliği yoktur).
+- Aşama 3 checkpoint'ine dönmek için: `alembic downgrade 0005_listings_structured_and_bookmarks` ve `git checkout v2.0.0-alpha.3` (kararlı üretim tabanı: `git checkout v1.0.0`).
+
+---
+
+## [Aşama 4.1] — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si (`feature/stage-4-devices-and-kvkk@25b8b45`, `2.0.0-alpha.4` içinde)
+
+### Eklenenler
+- **Veritabanı Modelleri ve Alembic `0006_devices_and_push_deliveries` (`app/models.py`, `alembic/versions/0006_devices_and_push_deliveries.py`):**
+  - `devices` tablosu (`Uuid` PK, `user_id` FK `ON DELETE CASCADE`, benzersiz `device_install_id`, `fcm_token`, SHA-256 `fcm_token_hash`, `ix_devices_user_active`).
+  - `push_deliveries` tablosu (`device_id`/`user_id`/`listing_id` `ON DELETE CASCADE`, `listing_id` `daily_digest` için nullable, deterministik benzersiz `dedup_key` `"{device_id}:{listing_id or 0}:{event_type}:{event_key}"`, `uq_push_deliveries_event` ve `ix_push_deliveries_user_claimed`).
+  - Hem SQLite hem PostgreSQL 16 üzerinde `alembic upgrade head` &rarr; `alembic check` (`0` fark) &rarr; `alembic downgrade -1` &rarr; `alembic upgrade head` doğrulandı.
+- **Cihaz, Bildirim Geçmişi ve KVKK Veri Silme API (`app/schemas/device.py`, `notification.py`, `user.py`, `app/repositories/device_repository.py`, `notification_repository.py`, `app/services/device_service.py`, `notification_service.py`, `user_service.py`, `app/api/v1/endpoints/devices.py`, `notifications.py`, `users.py`):**
+  - `POST /api/v1/devices/register` (`201`/`200` idempotent; cihaz el değiştirdiğinde önceki sahibin cihaz ve `push_deliveries` kayıtları temizlenir + `device_reassigned` audit; ham token dönmez).
+  - `PUT /api/v1/devices/fcm-token` (`200`, IDOR korumalı — başka kullanıcıda `403` + `idor_denied` audit).
+  - `GET /api/v1/devices` (`200`, ham `fcm_token` olmadan maskeli önizleme).
+  - `DELETE /api/v1/devices/me` (`200`, KVKK cihaz/push silme — hesap korunur, `device_deleted` audit).
+  - `DELETE /api/v1/users/me` (`200`, KVKK kalıcı hesap silme — Argon2id parola doğrulama + sıkı `5/dk` rate limit + önce kişisel verisiz `account_deleted` audit + `ON DELETE CASCADE` ile tüm çocuk tabloların temizlenmesi + eski JWT anında `401`).
+  - `GET /api/v1/notifications` (`200`, sayfalanmış kullanıcı bildirim geçmişi, dahili alan/hata sızıntısı yok).
+- **Güvenlik Sertleştirmesi ve Testler (`app/core/logging.py`, `app/core/rate_limit.py`, `app/main.py`, `tests/test_devices_and_kvkk_stage4_1.py`):**
+  - PEM / Firebase `private_key`, `private_key_id` ve `fcm_token` log maskeleme kuralları, `/api/v1/devices/*` & `/api/v1/notifications` `Cache-Control: no-store` ve `DELETE /api/v1/users/me` sıkı hız sınırı eklendi.
+  - 10 yeni kapsamlı SQLite + PostgreSQL 16 testi — **88/88 pytest PASSED, 0 uyarı**, OpenAPI 28 yol.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanı şemasını `0005_listings_structured_and_bookmarks` sürümüne döndürmek için: `alembic downgrade -1`
+- Aşama 3 checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.3` (kararlı üretim tabanı: `git checkout v1.0.0`).
+
+---
+
 ## [2.0.0-alpha.3] — 2026-12-09 (Aşama 3 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-3-checkpoint`)
 
 ### Eklenenler (Aşama 3.4)

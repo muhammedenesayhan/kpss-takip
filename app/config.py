@@ -30,6 +30,16 @@ LEGACY_NOTIFICATIONS_DISABLED_MESSAGE = (
     "Eski bildirim kanalları (Telegram/SMTP) devre dışıdır "
     "(ENABLE_LEGACY_NOTIFICATIONS=false)."
 )
+FCM_DISABLED_CODE = "fcm_disabled"
+FCM_DISABLED_MESSAGE = (
+    "Firebase Cloud Messaging (FCM) bildirimleri devre dışıdır "
+    "(ENABLE_FCM_NOTIFICATIONS=false)."
+)
+FCM_NOT_CONFIGURED_CODE = "fcm_not_configured"
+FCM_NOT_CONFIGURED_MESSAGE = (
+    "Firebase servis hesabı kimlik bilgileri tanımlı veya geçerli değil "
+    "(FIREBASE_CREDENTIALS_JSON / FIREBASE_CREDENTIALS_FILE)."
+)
 
 
 class DatabaseConfigurationError(RuntimeError):
@@ -42,12 +52,20 @@ def _bool(v: str | None, default: bool = False) -> bool:
     return v.strip().lower() in {"1", "true", "yes", "evet", "on"}
 
 
-def _int(v: str | None, default: int, *, minimum: int | None = None) -> int:
+def _int(
+    v: str | None,
+    default: int,
+    *,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int:
     if v is None or v.strip() == "":
         return default
     val = int(v.strip())
     if minimum is not None and val < minimum:
         raise ValueError(f"Değer en az {minimum} olmalıdır (verilen: {val})")
+    if maximum is not None and val > maximum:
+        raise ValueError(f"Değer en fazla {maximum} olabilir (verilen: {val})")
     return val
 
 
@@ -142,6 +160,12 @@ class Settings:
 
     # gizli / ortam (eski bildirim alanları geriye dönük uyumluluk için korunur)
     enable_legacy_notifications: bool = False
+    # Firebase Cloud Messaging (FCM v1) yapılandırması (varsayılan kapalı)
+    enable_fcm_notifications: bool = False
+    firebase_credentials_json: str = field(default="", repr=False)
+    firebase_credentials_file: str = ""
+    fcm_max_retries: int = 3
+    fcm_batch_size: int = 500
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_security: str = "starttls"
@@ -229,6 +253,14 @@ class Settings:
     def legacy_telegram_active(self) -> bool:
         return bool(self.enable_legacy_notifications and self.telegram_configured)
 
+    @property
+    def fcm_configured(self) -> bool:
+        return bool(self.firebase_credentials_json or self.firebase_credentials_file)
+
+    @property
+    def fcm_active(self) -> bool:
+        return bool(self.enable_fcm_notifications and self.fcm_configured)
+
     def source_enabled(self, name: str) -> bool:
         return bool(self.sources_enabled.get(name, True))
 
@@ -267,6 +299,11 @@ def get_settings() -> Settings:
     return Settings(
         app_env=app_env,
         enable_legacy_notifications=_bool(os.getenv("ENABLE_LEGACY_NOTIFICATIONS"), False),
+        enable_fcm_notifications=_bool(os.getenv("ENABLE_FCM_NOTIFICATIONS"), False),
+        firebase_credentials_json=os.getenv("FIREBASE_CREDENTIALS_JSON", "").strip(),
+        firebase_credentials_file=os.getenv("FIREBASE_CREDENTIALS_FILE", "").strip(),
+        fcm_max_retries=_int(os.getenv("FCM_MAX_RETRIES"), 3, minimum=1, maximum=5),
+        fcm_batch_size=_int(os.getenv("FCM_BATCH_SIZE"), 500, minimum=1, maximum=500),
         smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_security=os.getenv("SMTP_SECURITY", "starttls").lower(),

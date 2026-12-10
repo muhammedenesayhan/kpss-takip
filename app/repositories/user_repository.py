@@ -26,6 +26,9 @@ class UserRepository:
         self._db.add(user)
         return user
 
+    def delete(self, user: User) -> None:
+        self._db.delete(user)
+
     def list_paginated(
         self,
         *,

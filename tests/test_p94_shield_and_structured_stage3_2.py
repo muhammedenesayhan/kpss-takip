@@ -162,9 +162,8 @@ def test_alembic_0005_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                     min_score="65,5",
                 )
 
-            # Upgrade -> 0005 + alembic check (0 fark)
-            command.upgrade(cfg, "head")
-            command.check(cfg)
+            # Upgrade -> 0005 (mevcut 0004 kayıtları korunmalı)
+            command.upgrade(cfg, REV_0005)
 
             insp = inspect(eng)
             tables = set(insp.get_table_names())
@@ -206,7 +205,10 @@ def test_alembic_0005_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 assert conn.execute(text("SELECT COUNT(*) FROM listings WHERE uid='pre-0005-listing'")).scalar() == 1
                 assert conn.execute(text("SELECT COUNT(*) FROM users WHERE email='pre0005@example.com'")).scalar() == 1
 
-            # Re-upgrade -> 0005 + alembic check (0 fark)
+            # Re-upgrade -> 0005 ve ardından head + alembic check (0 fark)
+            command.upgrade(cfg, REV_0005)
+            with eng.connect() as conn:
+                assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == REV_0005
             command.upgrade(cfg, "head")
             command.check(cfg)
         finally:

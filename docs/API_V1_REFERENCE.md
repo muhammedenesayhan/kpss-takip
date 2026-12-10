@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.3`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.4`)
 
-Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü) ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2 (2.1–2.5)**, **Aşama 3 (3.1–3.4)** ve **Aşama 4 (4.1–4.3)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **28** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -27,6 +27,12 @@ Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamam
 | `GET` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Oturum açmış kullanıcının kendi profili (`password_hash` hariç) |
 | `PATCH` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Güvenli profil alanlarını günceller (`extra="forbid"` mass-assignment engeli) |
 | `POST` | `/api/v1/users/me/password` | Bearer (`user`/`admin`) | `5 / dk` | `200 OK` | Mevcut parolayı doğrular, Argon2id ile günceller, diğer oturumları iptal eder |
+| `DELETE` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `5 / dk` | `200 OK` | KVKK kalıcı hesap silme (Argon2id doğrulama zorunlu, tüm veriler CASCADE silinir, `account_deleted` audit) |
+| `POST` | `/api/v1/devices/register` | Bearer (`user`/`admin`) | `120 / dk` | `201` / `200` | Android cihaz kaydı / idempotent güncelleme (hesap değişiminde eski geçmiş temizlenir; ham token dönmez) |
+| `PUT` | `/api/v1/devices/fcm-token` | Bearer (Sahip) | `120 / dk` | `200 OK` | Kullanıcının kendi cihazının FCM token'ını günceller (IDOR korumalı; başka kullanıcı: `403`) |
+| `GET` | `/api/v1/devices` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının kayıtlı cihaz listesi (yalnızca `has_fcm_token` ve maskeli `fcm_token_preview`) |
+| `DELETE` | `/api/v1/devices/me` | Bearer (Sahip) | `120 / dk` | `200 OK` | KVKK cihaz & push verisi silme (`?device_install_id=...` veya tüm cihazlar; hesap korunur) |
+| `GET` | `/api/v1/notifications` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının sayfalanmış bildirim geçmişi (ham token ve iç hata detayı dönmez) |
 | `GET` | `/api/v1/listings` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Ana ilan listeleme, Türkçe filtreleme, delta sync (`updated_since`) ve sayfalama |
 | `GET` | `/api/v1/listings/{listing_id}` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Tüm ilan detayları, `positions[]`, resmî kaynak bildirimi ve opsiyonel `raw_text` |
 | `GET` | `/api/v1/meta` | Herkese açık | `120 / dk` | `200 OK` | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama & kaynak özeti |
@@ -52,7 +58,7 @@ Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamam
   - `X-Frame-Options: DENY`
   - `Referrer-Policy: strict-origin-when-cross-origin`
   - `Permissions-Policy: geolocation=(), microphone=(), camera=()`
-- **Hassas Uçlarda (`/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/admin/*`, `/api/v1/bookmarks/*`, `/api/v1/preferences`):**
+- **Hassas Uçlarda (`/api/v1/auth/*`, `/api/v1/users/*`, `/api/v1/admin/*`, `/api/v1/bookmarks/*`, `/api/v1/preferences`, `/api/v1/devices/*`, `/api/v1/notifications`):**
   - `Cache-Control: no-store`
   - `Pragma: no-cache`
 - **Üretim Ortamında (`APP_ENV=production`):**
@@ -268,6 +274,25 @@ Yanıt:
   - `GET /api/v1/preferences` (`200 OK` — kayıt yoksa varsayılanlar döner)
   - `PUT /api/v1/preferences` (`200 OK` — `cities`, `kpss_types` >= 1, `user_kpss_score` 0–100, `digest_hour` 0–23, `timezone` IANA `ZoneInfo` doğrulamalı; geçersiz veri `422`)
 
+### 3.8 Android Cihaz Kaydı, Bildirim Geçmişi ve KVKK Veri Silme (Aşama 4.1)
+
+Tüm uç noktalar geçerli Access JWT (`401`) ve `Cache-Control: no-store` zorunlu kılar:
+
+- **`POST /api/v1/devices/register`** (`201 Created` / mevcut cihaz güncellenirse `200 OK`):
+  - Gövde (`extra="forbid"`): `device_install_id` (`8–128`), opsiyonel `fcm_token` (`20–4096`), `platform` (`"android"`), `app_version`, `os_version`.
+  - Aynı `device_install_id` başka kullanıcıya aitse önceki sahibin cihazı ve bağlı `push_deliveries` kayıtları silinerek yeni kullanıcıya sıfırdan kayıt açılır (`device_reassigned` audit); eski kullanıcının geçmişi yeni kullanıcıya asla sızmaz.
+  - Yanıt ham `fcm_token` içermez; yalnızca `has_fcm_token` ve `fcm_token_preview` (`"abcd...wxyz"`) döndürür.
+- **`PUT /api/v1/devices/fcm-token`** (`200 OK`, IDOR korumalı):
+  - Gövde (`extra="forbid"`): `device_install_id`, `fcm_token`. Cihaz başka kullanıcıya aitse `403 Forbidden` + `idor_denied` audit.
+- **`GET /api/v1/devices`** (`200 OK`): Yalnızca oturum açmış kullanıcının cihazlarını döndürür (ham token yok).
+- **`DELETE /api/v1/devices/me`** (`200 OK`, KVKK Cihaz/Push Silme — **Hesabı Silmez**):
+  - `?device_install_id=...` verilirse yalnızca ilgili cihaz ve bağlı `push_deliveries` silinir (başka kullanıcı: `403`); verilmezse (veya `?all_devices=true`) kullanıcının tüm cihaz ve push geçmişi kalıcı silinir. Hesap ve oturum çalışmaya devam eder (`account_preserved: true`, `device_deleted` audit).
+- **`DELETE /api/v1/users/me`** (`200 OK`, KVKK Kalıcı Hesap Silme — Sıkı Rate Limit `5 / dk`):
+  - Gövde (`extra="forbid"`): `{"current_password": "..."}` (Argon2id doğrulama zorunlu; yanlış parola `401`).
+  - Önce kişisel veri içermeyen `account_deleted` denetim kaydı yazılır; ardından `ON DELETE CASCADE` ile `user_sessions`, `user_bookmarks`, `user_preferences`, `devices` ve `push_deliveries` tamamen silinir. Eski JWT'ler anında `401` döner.
+- **`GET /api/v1/notifications?page=1&limit=20`** (`200 OK`):
+  - Yalnızca oturum açmış kullanıcının `push_deliveries` geçmişini (`id`, `listing_id`, `event_type`, `title`, `body`, `status`, `sent_at`, `claimed_at`) sayfalanmış döndürür; `fcm_token`, `fcm_message_id`, `dedup_key` ve iç `error` sızdırmaz.
+
 ---
 
 ## 4. Android İstemcisi (Retrofit + OkHttp) için JWT Oturum Akışı
@@ -303,3 +328,18 @@ Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemoryS
 - **Atomik Sliding-Window:** Yarış durumlarını (race condition) önlemek için `ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE` adımları tek bir Redis Lua betiği içinde atomik çalıştırılır.
 - **Güvenli Hata Toleransı (Safe Fallback):** Redis geçici olarak erişilemez olursa (`ConnectionError`, `TimeoutError`) servis çökmez ve hız sınırı kapatılmaz; otomatik olarak yerel `InMemorySlidingWindowStore` fallback'ine düşülür ve `app.core.rate_limit` uyarı logu yazar.
 - **Sır Maskeleme:** `app/core/logging.py` içindeki `SecretMaskingFilter`, `redis://` ve `rediss://` URL'lerindeki parolaları (`user:PASS@` ve `:PASS@`) hem uyarı loglarında hem hata kayıtlarında otomatik olarak `***` ile maskeler.
+
+---
+
+## 6. Android FCM v1 Push Yükü ve Deep Link Sözleşmesi (Aşama 4.2–4.3)
+
+`ENABLE_FCM_NOTIFICATIONS=true` ve Firebase servis hesabı yapılandırıldığında `app/notifications/` motoru tüm `data` alanlarını FCM v1 standardına uygun olarak `string` değerlerle gönderir:
+
+| Olay Türü (`data.type`) | Android Kanalı (`channel_id`) | `screen` | `deep_link` |
+| :--- | :--- | :--- | :--- |
+| `new_listing` | `new_listings` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `deadline_3d` / `deadline_1d` | `deadline_urgent` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `cancelled` | `status_alerts` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `daily_digest` (`listing_id=""`) | `daily_digest` | `home` | `kamufirsat://home` |
+
+- İlgili uyum ve KVKK ayrıntıları için: [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](KVKK_AND_PLAY_STORE_COMPLIANCE.md) ve [docs/SECURITY_CHECKLIST_STAGE4.md](SECURITY_CHECKLIST_STAGE4.md).

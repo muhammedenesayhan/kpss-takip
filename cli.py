@@ -31,6 +31,11 @@ def main() -> None:
     parser.add_argument("--send-telegram", action="store_true", help="Günlük raporu Telegram botundan gönder")
     parser.add_argument("--test-telegram", action="store_true", help="Telegram bağlantısını test etmek için tek satırlık deneme mesajı gönder")
     parser.add_argument("--send-email", action="store_true", help="Günlük raporu SMTP e-posta ile gönder")
+    parser.add_argument(
+        "--notify-fcm",
+        action="store_true",
+        help="Android cihazlara Firebase Cloud Messaging (FCM) push bildirimlerini gönder (ENABLE_FCM_NOTIFICATIONS=true gerektirir)",
+    )
     parser.add_argument("--only", type=str, default="", help="Yalnızca virgülle ayrılmış kaynakları tara (ör: kariyerkapisi,iskur,resmigazete)")
     parser.add_argument("--preview-email", action="store_true", help="Günlük e-posta raporunu data/son_rapor_onizleme.html dosyasına üret")
     parser.add_argument("--preview-telegram", action="store_true", help="Günlük Telegram mesaj bloklarını data/son_telegram_onizleme.txt dosyasına üret")
@@ -74,9 +79,19 @@ def main() -> None:
             trigger="cli",
             send_email=do_email,
             send_telegram=do_tg,
+            send_fcm=args.notify_fcm,
+            include_fcm_daily_digest=args.notify_fcm,
             only_sources=only_set,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
+
+    if args.notify_fcm and not args.scan:
+        from app.notifications.fcm_service import FcmNotificationService
+
+        res = FcmNotificationService(settings=settings).dispatch_from_database(
+            include_daily_digest=True,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
 
     if args.send_telegram and not args.scan:
         with session_scope() as session:
@@ -117,6 +132,7 @@ def main() -> None:
         args.send_telegram,
         args.test_telegram,
         args.send_email,
+        args.notify_fcm,
         args.preview_email,
         args.preview_telegram,
     ])
