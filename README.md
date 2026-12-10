@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`), **Aşama 3 (3.1–3.4)** (`v2.0.0-alpha.3`) ve **Aşama 4 (4.1–4.3)** (`develop@v2.0.0-alpha.4`: `devices` + `push_deliveries` `UNIQUE` Alembic `0006`, KVKK cihaz/hesap silme ayrımı API'leri, atomik `claim-before-send` Firebase Cloud Messaging FCM v1 push motoru ve KVKK/Google Play uyum dokümantasyonu) tamamlanmıştır. Backend çekirdeği **100/100 testle** doğrulanmış olup sıradaki adım **Aşama 5 (Kamu Fırsat Android uygulaması + canlı bulut yayını)** aşamasıdır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–4 Backend** (`100/100` Python testi) ve **Aşama 5.1–5.3 Native Android İstemcisi** (Kotlin + Jetpack Compose Material 3 + Room + Single-Flight JWT + Chrome Custom Tabs + FCM Push + 4 Bildirim Kanalı + `kamufirsat://` Deep Link + WorkManager + Android CI; **24/24** Android JVM testi + Debug APK) **`develop@v2.0.0-beta.1`** tam-yığın checkpoint'inde birleştirilmiştir. Sıradaki adım canlı bulut dağıtımı ve Google Play yayınıdır (Aşama 5.4).
 
 ---
 
@@ -11,6 +11,10 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 ```text
 kpss-takip/
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
+├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + FCM + WorkManager)
+│   ├── README.md                    # Android kurulum, Firebase, ADB deep link, birim test ve APK derleme talimatları
+│   ├── gradle/libs.versions.toml    # Merkezi bağımlılık kataloğu (AGP 8.7.3, Kotlin 2.0.21, Compose, Room, FCM, WorkManager)
+│   └── app/src/                     # core/ (security, network, push, sync, navigation, util), data/, ui/, test/
 ├── alembic/
 │   ├── env.py                        # DATABASE_URL + app.db.Base.metadata bağlantısı
 │   └── versions/
@@ -75,7 +79,8 @@ kpss-takip/
 │   ├── DATABASE_BACKUP_RESTORE.md   # Yedekleme, şifreleme, saklama (14-30 gün) ve geri yükleme
 │   └── GITHUB_WORKFLOW.md           # Branch düzeni, commit kuralları, CI ve Secrets politikası
 ├── .github/workflows/
-│   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile otomatik test iş akışı
+│   ├── ci.yml                       # İzole PostgreSQL 16 servisi ile Python backend & Alembic CI iş akışı
+│   ├── android-ci.yml               # Android gizli dosya kontrolü, :app:testDebugUnitTest ve :app:assembleDebug CI iş akışı
 │   └── daily_scan.yml               # Günlük 09.00 TR taraması (PostgreSQL zorunlu, SQLite cache yok)
 ├── tests/
 │   ├── test_system.py               # Mevcut sınıflandırma, tekilleştirme ve panel regresyon testleri
@@ -289,5 +294,5 @@ python -m pytest tests/test_stage4_e2e_checkpoint.py -v
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
 - **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.4`** Aşama 4 checkpoint'i; önceki checkpoint'ler: `v2.0.0-alpha.3`, `v2.0.0-alpha.2`).
-- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`, `feature/stage-4-*`).
-- Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md) · [docs/SECURITY_CHECKLIST_STAGE4.md](docs/SECURITY_CHECKLIST_STAGE4.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`, `feature/stage-4-*`, `feature/stage-5-*`).
+- Belgeler: [android/README.md](android/README.md) · [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md) · [docs/SECURITY_CHECKLIST_STAGE4.md](docs/SECURITY_CHECKLIST_STAGE4.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)

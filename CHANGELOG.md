@@ -4,6 +4,79 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-beta.1] — 2026-12-10 (Aşama 5.3 Doğrulanmış Tam-Yığın Checkpoint — `develop` / `feature/stage-5-android-fcm-workmanager`)
+
+### Eklenenler (Aşama 5.3)
+- **Koşullu Firebase & WorkManager Yapılandırması (`android/gradle/libs.versions.toml`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `proguard-rules.pro`):**
+  - Firebase BOM `33.7.0` + `firebase-messaging`, WorkManager `2.10.0` (`work-runtime-ktx` / `work-testing`) eklendi; `versionName = "2.0.0-beta.1"`.
+  - `com.google.gms.google-services` yalnızca `file("google-services.json").exists()` doğruysa uygulanır; CI ve Firebase'siz yerel ortamlar çökmeden derlenir (`FirebaseRuntimeHelper` güvenli degraded mod).
+- **4 Android Bildirim Kanalı, FCM Servisi ve Token Senkronizasyonu (`core/push/`, `core/security/`, `SettingsScreen.kt`):**
+  - `NotificationChannels`: `new_listings`, `deadline_urgent`, `daily_digest`, `status_alerts` kanalları `KamuFirsatApplication.onCreate()` içinde idempotent oluşturulur.
+  - `PushPayloadParser`: Backend Aşama 4.2 (`new_listing`, `deadline_3d`, `deadline_1d`, `daily_digest`, `cancelled`) data yüklerini doğru kanala ve doğrulanmış deep link'e ayrıştırır.
+  - `DevicePushRegistrar` + `EncryptedTokenStore`: Yeni FCM token'ı şifreli saklar (Logcat'e asla yazmaz), girişli kullanıcıda `PUT /api/v1/devices/fcm-token` (404'te `POST /api/v1/devices/register` fallback), girişte bekleyen token otomatik kaydı ve `DELETE /api/v1/devices/me` sonrası yerel token temizliği.
+  - `KamuFirsatMessagingService`: `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT` PendingIntent ile bildirim gösterir ve yerel Room `notifications` tablosuna önbellekler.
+  - `AndroidManifest.xml` & `SettingsScreen.kt`: `POST_NOTIFICATIONS` izni ve Android 13+ çalışma zamanı izin akışı eklendi.
+- **Deep Link (`kamufirsat://`) & Pil Dostu WorkManager (`core/navigation/`, `core/sync/`, `MainActivity.kt`, `KamuFirsatApp.kt`):**
+  - `DeepLinkParser`: Yalnızca `kamufirsat://listing/{pozitif_id}` ve `kamufirsat://home` hedeflerini kabul eder; geçersiz/negatif/yabancı şemaları güvenle reddeder.
+  - `MainActivity` (`launchMode="singleTop"`, `onCreate` & `onNewIntent`) üzerinden `KamuFirsatApp` navigasyonuna deep link iletimi eklendi.
+  - `ListingsSyncWorker` + `SyncScheduler`: 6 saatlik `ExistingPeriodicWorkPolicy.KEEP`, `NetworkType.CONNECTED` + `requiresBatteryNotLow = true`, geçici hatalarda sınırlı 3 retry.
+- **Android Birim Testleri ve Android GitHub Actions CI (`.github/workflows/android-ci.yml`):**
+  - `DeepLinkAndPushPayloadTest` (3/3) ve `DevicePushRegistrarAndSyncTest` (3/3) eklendi — toplam `./gradlew :app:testDebugUnitTest` **24/24 PASSED** (0 uyarı), `./gradlew :app:assembleDebug` **BUILD SUCCESSFUL**, Python `pytest -v` **100/100 PASSED** (0 uyarı).
+  - `.github/workflows/android-ci.yml`: Yasaklı gizli/artifakt kontrolü, JDK 17 Temurin, Gradle önbellek, `:app:testDebugUnitTest` ve `:app:assembleDebug`.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.2 Android UI noktasına dönmek için: `git checkout feature/stage-5-android-ui` (`320efec`).
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (Aşama 5'te Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 5.2] — Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları (`feature/stage-5-android-ui@320efec`, `2.0.0-beta.1` içinde)
+
+### Eklenenler
+- **AndroidX UI & Güvenli Tarayıcı Bağımlılıkları (`android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`):**
+  - `androidx.navigation:navigation-compose`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`, `material-icons-extended` ve `androidx.browser` (Chrome Custom Tabs) eklendi.
+- **Navigasyon, Tema, Güvenli URL Açıcı ve Google Play Uyumu (`core/util/`, `ui/theme/`, `ui/components/`, `ui/navigation/`):**
+  - 4 sekmeli Material 3 `NavigationBar` (`discover`, `bookmarks`, `notifications`, `settings`) + `listing/{listingId}` & `auth` rotaları + `SessionEventBus` oturum dinleyicisi (`KamuFirsatApp.kt`, `MainActivity.kt`).
+  - `SafeUrlOpener`: Chrome Custom Tabs ile yalnızca geçerli `http://`/`https://` bağlantıları açar; `javascript:`, `file:`, `content:`, `data:`, `intent:` ve boş URL'leri reddeder.
+  - `DisclaimerBanner` / `DisclaimerCard` (Google Play *Government Apps* feragatnamesi), `ListingFormatters` (81 il, geri sayım, `positions[]` ayrıştırıcı, `429 Retry-After` formatlayıcı), `PasswordValidator` ve çevrimdışı `ListingLocalFilter`.
+- **Ekranlar & MVVM ViewModel Katmanı:**
+  - **Keşfet (`ui/discover/`):** Pull-to-Refresh, çevrimdışı Room önbellek bilgi bandı, anlık arama (`q`), 8 kategori çipi, gelişmiş filtre Bottom Sheet'i (81 il + `TÜRKİYE GENELİ`, kurum, KPSS, puan üst sınırı, özel şartlar, sıralama) ve hızlı favori aksiyonu.
+  - **18 Alanlı İlan Detay (`ui/detail/`):** Tüm 18 detay alanı, `positions[]` alt kadro dağılımı, özel şartlar uyarı kartı, Chrome Custom Tabs ("Resmî İlanı Aç" & "Doğrudan Başvur"), favori/kişisel not diyaloğu, paylaşım ve resmî doğrulama/feragatname kartı.
+  - **Favoriler (`ui/bookmarks/`), Bildirim Merkezi (`ui/notifications/`), Giriş/Kayıt (`ui/auth/`) ve Ayarlar & KVKK (`ui/settings/`):** Profil düzenleme, parola değiştirme, aktif oturumlar + tek oturum iptali + çıkış/tüm cihazlardan çıkış, bildirim/filtre tercihleri, `/api/v1/meta` kaynak sağlığı özeti ve ayrıştırılmış KVKK işlemleri (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+- **Derleme ve Birim Testleri (`android/app/src/test/...`):**
+  - `DiscoverViewModelTest` (4/4), `AuthAndSettingsViewModelTest` (3/3), `SafeUrlAndFormattersTest` (4/4) eklendi — toplam `./gradlew :app:testDebugUnitTest` **18/18 PASSED** (0 uyarı), `./gradlew :app:assembleDebug` **BUILD SUCCESSFUL** ve Python `pytest -v` **100/100 PASSED** (0 uyarı).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.1 Android çekirdek altyapısına dönmek için: `git checkout feature/stage-5-android-foundation` (`d32d84c`).
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`.
+
+---
+
+## [Aşama 5.1] — Android Proje İskeleti, Güvenli Single-Flight JWT Ağ Katmanı ve Offline-First Room (`feature/stage-5-android-foundation@d32d84c`)
+
+### Eklenenler
+- **Android Gradle Proje İskeleti (`android/`):**
+  - `com.kamufirsat.app` (Kotlin `2.0.21`, AGP `8.7.3`, Gradle Wrapper `8.11.1`, `libs.versions.toml`, KSP, `minSdk = 26`, `compileSdk/targetSdk = 35`, JDK 17).
+  - `debug` (`http://10.0.2.2:8000/`) ve `release` (yalnızca `https://` zorunlu + `minifyEnabled = true` + ProGuard/R8 kuralları) yapılandırmaları.
+- **Ağ Güvenliği & Android Keystore Token Deposu (`android/app/src/main/res/xml/network_security_config.xml`, `debug/...`, `core/security/`):**
+  - Ana yapılandırmada `cleartextTrafficPermitted="false"`, `allowBackup="false"`; yalnızca debug'da yerel emülatör (`10.0.2.2`, `localhost`, `127.0.0.1`) izni.
+  - `EncryptedTokenStore` (`AES256-GCM` / `AES256-SIV`) ve `SessionEventBus` (`SessionExpired` akışı).
+- **Retrofit / OkHttp & Single-Flight JWT Yenileme (`core/network/`, `data/remote/`):**
+  - `docs/API_V1_REFERENCE.md` ile birebir uyumlu 7 Retrofit API arayüzü (`AuthApi`, `UserApi`, `ListingsApi`, `BookmarksApi`, `PreferencesApi`, `DevicesApi`, `NotificationsApi`), `ignoreUnknownKeys = true` Kotlinx Serialization DTO'ları ve `ApiErrorParser` (`401`/`403`/`409`/`422`/`429 Retry-After`).
+  - Backend Refresh Token Reuse Detection uyumlu `synchronized(refreshLock)` single-flight `TokenAuthenticator` (ayrı auth'suz refresh istemcisi, en fazla 1 retry, başarısızlıkta oturum temizliği).
+- **Offline-First Room & Repository Katmanı (`data/local/`, `data/mapper/`, `data/repository/`):**
+  - `KamuFirsatDatabase` (5 Entity/DAO + dışa aktarılan şema `1.json`), `ListingsRepository` (`updated_since` delta sync + offline fallback), `AuthRepository` (çıkış/hesap silme yerel veri temizliği), `UserDataRepository` ve minimal Material 3 açılış iskeleti (`MainActivity`, `KamuFirsatTheme`).
+- **Derleme, Birim Testleri ve Dokümantasyon (`android/app/src/test/...`, `android/README.md`):**
+  - `./gradlew :app:testDebugUnitTest` (**7/7 PASSED** — 5 paralel 401 &rarr; 1 refresh single-flight testi dahil), `./gradlew :app:assembleDebug` (**BUILD SUCCESSFUL**) ve Python `pytest -v` (**100/100 PASSED**, 0 uyarı).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (bu aşamada Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`.
+
+---
+
 ## [2.0.0-alpha.4] — 2026-12-10 (Aşama 4 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-4-checkpoint`)
 
 ### Eklenenler (Aşama 4.3)
