@@ -1,9 +1,13 @@
+# Kamu Fırsat v2.0.0 Railway Dağıtım Yapılandırması
+# Güvenli üretim varsayılanları Dockerfile üzerinden devralınır:
+# APP_ENV=production, RUN_SCHEDULER=false, CATCH_UP_MISSED_RUN=false,
+# AUTO_CREATE_TABLES=false, API_DOCS_ENABLED=false, ENABLE_LEGACY_NOTIFICATIONS=false
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
 startCommand = "python cli.py --serve"
-healthcheckPath = "/healthz"
+healthcheckPath = "/health"
 healthcheckTimeout = 60
 restartPolicyType = "ALWAYS"

@@ -4,6 +4,30 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-rc.1] — 2026-12-10 (Aşama 5.4 Doğrulanmış Release Candidate — `develop` / `feature/stage-5-production-readiness`)
+
+### Eklenenler (Aşama 5.4)
+- **Bulut Dağıtım Manifestoları ve Günlük Tarama Sertleştirmesi (`Dockerfile`, `docker-compose.yml`, `render.yaml`, `railway.toml`, `.github/workflows/daily_scan.yml`):**
+  - Sağlık kontrolleri `/health` JSON ucuna geçirildi; güvenli üretim varsayılanları (`APP_ENV=production`, `RUN_SCHEDULER=false`, `CATCH_UP_MISSED_RUN=false`, `AUTO_CREATE_TABLES=false`, `API_DOCS_ENABLED=false`, `ENABLE_LEGACY_NOTIFICATIONS=false`) tanımlandı.
+  - `render.yaml` içine üretim gizli ortam değişkenleri (`sync: false`, 0 gerçek sır) eklendi.
+  - `daily_scan.yml`: `ENABLE_LEGACY_NOTIFICATIONS="false"` sabitlendi; GitHub Secrets üzerinden opsiyonel `ENABLE_FCM_NOTIFICATIONS` + `FIREBASE_CREDENTIALS_JSON` varsa `--scan --notify-fcm`, yoksa 0 dış bildirimle yalnızca `--scan` çalışır.
+- **Üretim Hazırlık Ön-Kontrol Betiği (`scripts/check_production_readiness.py`):**
+  - Ortam değişkenlerini, PostgreSQL bağlantısını (`SELECT 1`) ve Alembic head (`0006`) durumunu sıfır sır sızıntısıyla denetleyen CLI aracı eklendi.
+- **Google Play Zorunlu Yasal HTML Sayfaları (`app/web/legal_routes.py`, `app/templates/legal_*.html`, `app/main.py`):**
+  - Kamuya açık, OpenAPI dışı (`include_in_schema=False`) `GET /legal/privacy`, `GET /legal/kvkk` ve `GET /legal/delete-account` HTML sayfaları eklendi (bağımsız bilgilendirme feragatnamesi, `.gov.tr` kaynakları ve HTTP güvenlik başlıkları dahil).
+- **Android Release İmzalama Şablonu & `2.0.0-rc.1` Sürüm Hizalaması (`android/app/build.gradle.kts`, `android/keystore.properties.example`, `SettingsScreen.kt`, `app/core/config.py`, `app/schemas/health.py`, `.env.example`):**
+  - Backend `APP_VERSION` ve Android `versionName` `2.0.0-rc.1` ile hizalandı.
+  - Yerel gitignored `android/keystore.properties` varsa otomatik release `signingConfig` yüklenir; yoksa debug/CI etkilenmez.
+  - Ayarlar ekranına `/legal/privacy` ve `/legal/delete-account` için güvenli `SafeUrlOpener` bağlantıları eklendi.
+- **Operasyon Rehberleri ve Testler (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`, `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`, `tests/test_production_readiness_stage5_4.py`):**
+  - Python `pytest -v` (**104/104 PASSED**, 0 uyarı), Alembic `check` (0 fark, `0006`), Android `testDebugUnitTest` (**24/24 PASSED**, 0 uyarı) ve `assembleDebug` (**BUILD SUCCESSFUL**) doğrulandı.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.3 beta checkpoint'ine dönmek için: `git checkout v2.0.0-beta.1` (Aşama 5.4'te yeni Alembic migrasyonu yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
 ## [2.0.0-beta.1] — 2026-12-10 (Aşama 5.3 Doğrulanmış Tam-Yığın Checkpoint — `develop` / `feature/stage-5-android-fcm-workmanager`)
 
 ### Eklenenler (Aşama 5.3)

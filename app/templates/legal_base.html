@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }} — Kamu Fırsat</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-alt: #eef3fa;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0f4c81;
+      --accent: #1f6f50;
+      --warn-bg: #fef3c7;
+      --warn-text: #78350f;
+      --danger: #b91c1c;
+      --border: #cbd5e1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220;
+        --surface: #121c30;
+        --surface-alt: #1e293b;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --primary: #9ec5ff;
+        --accent: #7cd9b0;
+        --warn-bg: #451a03;
+        --warn-text: #fef3c7;
+        --danger: #fca5a5;
+        --border: #334155;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+    .brand {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0 0 6px;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    nav a {
+      text-decoration: none;
+      color: var(--primary);
+      background: var(--surface-alt);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    nav a.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      nav a.active { color: #002b54; }
+    }
+    .disclaimer {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      font-size: 0.93rem;
+    }
+    main {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 22px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.5rem;
+      color: var(--primary);
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin-top: 24px;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    p, li { font-size: 0.96rem; }
+    ul, ol { padding-left: 20px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--surface-alt); }
+    code {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }
+    .box {
+      background: var(--surface-alt);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 12px 0;
+    }
+    .danger-title { color: var(--danger); font-weight: 700; }
+    footer {
+      margin-top: 20px;
+      padding: 16px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    footer a { color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <p class="brand">Kamu Fırsat</p>
+      <p class="subtitle">Türkiye Geneli KPSS Ortaöğretim ve Kamu İlanları Takip Uygulaması · Sürüm {{ app_version }}</p>
+      <nav aria-label="Yasal sayfalar">
+        <a href="/legal/privacy" class="{% if active_page == 'privacy' %}active{% endif %}">Gizlilik Politikası</a>
+        <a href="/legal/kvkk" class="{% if active_page == 'kvkk' %}active{% endif %}">KVKK Aydınlatma Metni</a>
+        <a href="/legal/delete-account" class="{% if active_page == 'delete' %}active{% endif %}">Hesap ve Veri Silme</a>
+      </nav>
+    </header>
+
+    <div class="disclaimer" role="note">
+      <strong>Bağımsız Bilgilendirme Feragatnamesi:</strong> {{ disclaimer }}
+    </div>
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+      <p>
+        Doğrulanmış Resmî Kamu Kaynakları:
+        <a href="https://kariyerkapisi.cbiko.gov.tr" target="_blank" rel="noopener noreferrer">Kariyer Kapısı (cbiko.gov.tr)</a> ·
+        <a href="https://www.osym.gov.tr" target="_blank" rel="noopener noreferrer">ÖSYM (osym.gov.tr)</a> ·
+        <a href="https://www.resmigazete.gov.tr" target="_blank" rel="noopener noreferrer">Resmî Gazete (resmigazete.gov.tr)</a> ·
+        <a href="https://esube.iskur.gov.tr" target="_blank" rel="noopener noreferrer">İŞKUR e-Şube (iskur.gov.tr)</a>
+      </p>
+      <p>Son Güncelleme: {{ updated_date }} · Kamu Fırsat bağımsız bir bilgilendirme uygulamasıdır.</p>
+    </footer>
+  </div>
+</body>
+</html>

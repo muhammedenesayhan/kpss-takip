@@ -1,0 +1,44 @@
+{% extends "legal_base.html" %}
+{% block content %}
+<h1>Gizlilik Politikası</h1>
+<p>
+  <strong>Kamu Fırsat</strong>, kullanıcı gizliliğini ve veri minimizasyonunu temel alan bağımsız bir kamu ilanı
+  bilgilendirme uygulamasıdır. Bu politika, Android uygulaması ve REST API (<code>/api/v1/*</code>) üzerinden
+  işlenen minimum verileri, teknik güvenlik önlemlerini ve kullanıcı haklarını açıklar.
+</p>
+
+<h2>1. Toplanan ve İşlenen Veriler (Veri Minimizasyonu)</h2>
+<ul>
+  <li><strong>Hesap Bilgileri (İsteğe Bağlı Kayıt):</strong> E-posta adresi, ad soyad ve yalnızca tek yönlü özetlenmiş parola (düz metin parola asla saklanmaz). İlan listeleme ve inceleme işlemleri hesap açmadan da kullanılabilir.</li>
+  <li><strong>İlan Filtre &amp; Bildirim Tercihleri:</strong> İsteğe bağlı KPSS puan türü (<code>P94</code>, <code>P93</code>, <code>P3</code>, <code>NONE</code>), KPSS puanı, takip edilen iller, favori ilanlar ve kişisel notlar.</li>
+  <li><strong>Bildirim &amp; Cihaz Verileri:</strong> Yalnızca Android push bildirimleri için cihaz kurulum kimliği (UUID), Firebase Cloud Messaging (FCM) cihaz anahtarı, uygulama sürümü ve işletim sistemi sürümü.</li>
+  <li><strong>Güvenlik Kayıtları:</strong> Yetkisiz erişim ve kaba kuvvet saldırılarını önlemek amacıyla IP adresi ve anonim olay türü (e-posta, parola, JWT veya FCM token içermeden) kaydedilir.</li>
+</ul>
+<p>
+  <strong>Toplanmayan Veriler:</strong> T.C. kimlik numarası, telefon numarası, hassas GPS konumu, kişi rehberi,
+  kamera/mikrofon verisi veya ödeme/kart bilgisi <strong>toplanmaz</strong>. Kullanıcı verileri üçüncü taraflara
+  satılmaz ve reklam hedeflemesi amacıyla kullanılmaz.
+</p>
+
+<h2>2. Teknik Güvenlik Önlemleri</h2>
+<ul>
+  <li><strong>Parola Güvenliği:</strong> Parolalar endüstri standardı <strong>OWASP Argon2id</strong> algoritması ile tek yönlü olarak özetlenir.</li>
+  <li><strong>Oturum ve Token Koruması:</strong> Kısa ömürlü JWT access token ve döndürülebilir refresh token kullanılır; sunucu veritabanında ham refresh token yerine yalnızca <strong>SHA-256</strong> özeti tutulur. Android cihazda oturum bilgileri <strong>Android Keystore (AES-256)</strong> ile şifrelenerek saklanır.</li>
+  <li><strong>Aktarım Güvenliği (TLS/HTTPS):</strong> Üretim Android derlemesinde düz metin HTTP trafiği kapalıdır (<code>cleartextTrafficPermitted="false"</code>); tüm API iletişimi şifreli HTTPS üzerinden yürütülür.</li>
+</ul>
+
+<h2>3. Üçüncü Taraf Hizmetler</h2>
+<p>
+  Yalnızca Android cihazlara anlık kamu ilanı ve son başvuru tarihi bildirimlerini ulaştırmak amacıyla
+  <strong>Google Firebase Cloud Messaging (FCM)</strong> kullanılır. FCM üzerinden gönderilen bildirimler yalnızca
+  ilgili cihaz anahtarına ve bildirim metnine/ilan yönlendirme kimliğine dayanır.
+</p>
+
+<h2>4. Verilerin Silinmesi ve Kullanıcı Kontrolü</h2>
+<p>
+  Kullanıcılar uygulama içinden istedikleri anda cihaz/bildirim verilerini hesaplarını koruyarak silebilir
+  (<code>DELETE /api/v1/devices/me</code>) veya hesaplarını tüm ilişkili verileriyle birlikte kalıcı olarak
+  kaldırabilir (<code>DELETE /api/v1/users/me</code>). Ayrıntılı adımlar için
+  <a href="/legal/delete-account">Hesap ve Veri Silme Rehberi</a> sayfasını inceleyebilirsiniz.
+</p>
+{% endblock %}

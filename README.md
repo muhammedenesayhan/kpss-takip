@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–4 Backend** (`100/100` Python testi) ve **Aşama 5.1–5.3 Native Android İstemcisi** (Kotlin + Jetpack Compose Material 3 + Room + Single-Flight JWT + Chrome Custom Tabs + FCM Push + 4 Bildirim Kanalı + `kamufirsat://` Deep Link + WorkManager + Android CI; **24/24** Android JVM testi + Debug APK) **`develop@v2.0.0-beta.1`** tam-yığın checkpoint'inde birleştirilmiştir. Sıradaki adım canlı bulut dağıtımı ve Google Play yayınıdır (Aşama 5.4).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–4 Backend**, **Aşama 5.1–5.3 Native Android İstemcisi** ve **Aşama 5.4 Üretim Sertleştirmesi + Play Store Yasal Sayfaları (`/legal/*`) + Release İmzalama Şablonu + Dağıtım Rehberleri** **`develop@v2.0.0-rc.1`** (Release Candidate — **104/104** Python testi, **24/24** Android JVM testi, Python CI & Android CI yeşil) olarak doğrulanmıştır. Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
 
 ---
 
@@ -54,6 +54,7 @@ kpss-takip/
 │   ├── repositories/                 # health, user, session, audit, listing, bookmark, preference, device, notification
 │   ├── notifications/                # FCM v1 push motoru (fcm_client.py, matcher.py, fcm_service.py)
 │   ├── web/
+│   │   ├── legal_routes.py          # Google Play / KVKK yasal HTML sayfaları (/legal/privacy, /kvkk, /delete-account)
 │   │   └── legacy_routes.py         # Mevcut SSR yönetim paneli rotaları (API'den ayrılmış, OpenAPI dışı)
 │   ├── config.py                    # Aşama 1 ortam ayarları + APP_ENV=production fail-closed koruması
 │   ├── db.py                        # Aşama 1 SQLAlchemy 2.0 (PostgreSQL havuz + SQLite dev/test)
@@ -65,11 +66,14 @@ kpss-takip/
 │   ├── scrapers/                    # Kariyer Kapısı, İŞKUR, Resmî Gazete, ÖSYM, 55 kurum, keşif
 │   └── templates/                   # Web yönetim paneli HTML şablonları
 ├── scripts/
+│   ├── check_production_readiness.py # Üretim ortam değişkeni, PostgreSQL ve Alembic head (0006) ön-kontrol aracı
 │   ├── migrate_sqlite_to_pg.py      # SQLite -> PostgreSQL idempotent aktarım + doğrulama aracı
 │   ├── backfill_listings_structured.py # Mevcut listings kayıtları için idempotent yapısal alan backfill aracı
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
 │   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
 ├── docs/
+│   ├── PRODUCTION_DEPLOYMENT_RUNBOOK.md # Canlı bulut PostgreSQL, Docker/Render/Railway, Firebase ve yedekleme kılavuzu
+│   ├── GOOGLE_PLAY_RELEASE_CHECKLIST.md # Android release imzalama (.aab) ve Play Console yayın kontrol listesi
 │   ├── API_V1_REFERENCE.md          # Tüm 28 /api/v1/* ucu, hata kodları, FCM yükü ve Android JWT refresh akışı
 │   ├── KVKK_AND_PLAY_STORE_COMPLIANCE.md # KVKK veri envanteri, silme politikası ve Google Play uyum rehberi
 │   ├── SECURITY_CHECKLIST_STAGE4.md # Aşama 1-4 güvenlik, veri bütünlüğü, FCM ve KVKK denetim listesi

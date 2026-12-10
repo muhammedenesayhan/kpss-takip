@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kamufirsat.app.BuildConfig
 import com.kamufirsat.app.core.util.ListingFormatters
+import com.kamufirsat.app.core.util.SafeUrlOpener
 import com.kamufirsat.app.core.util.TurkeyProvinces
 import com.kamufirsat.app.data.local.entity.PreferenceEntity
 import com.kamufirsat.app.data.remote.dto.MetaResponseDto
@@ -173,13 +174,47 @@ fun SettingsScreen(
                 )
             }
 
-            // 6. Bağımsız Bilgilendirme Feragatnamesi & Sürüm
+            // 7. Bağımsız Bilgilendirme Feragatnamesi, Yasal Sayfalar ve Sürüm
             item {
-                DisclaimerCard(
-                    text = state.meta?.disclaimer?.ifBlank { OFFICIAL_DISCLAIMER_TEXT }
-                        ?: OFFICIAL_DISCLAIMER_TEXT,
-                    extraNotice = "Uygulama Sürümü: ${BuildConfig.VERSION_NAME} · KVKK (6698 Sayılı Kanun) & Google Play uyumlu bağımsız bilgilendirme uygulaması.",
-                )
+                val legalContext = LocalContext.current
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DisclaimerCard(
+                        text = state.meta?.disclaimer?.ifBlank { OFFICIAL_DISCLAIMER_TEXT }
+                            ?: OFFICIAL_DISCLAIMER_TEXT,
+                        extraNotice = "Uygulama Sürümü: ${BuildConfig.VERSION_NAME} · KVKK (6698 Sayılı Kanun) & Google Play uyumlu bağımsız bilgilendirme uygulaması.",
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                val opened = SafeUrlOpener.openInCustomTab(
+                                    legalContext,
+                                    "${BuildConfig.API_BASE_URL}legal/privacy",
+                                )
+                                if (!opened) {
+                                    onShowSnackbar("Gizlilik politikası bağlantısı açılamadı.")
+                                }
+                            },
+                        ) {
+                            Text("Gizlilik Politikası")
+                        }
+                        TextButton(
+                            onClick = {
+                                val opened = SafeUrlOpener.openInCustomTab(
+                                    legalContext,
+                                    "${BuildConfig.API_BASE_URL}legal/delete-account",
+                                )
+                                if (!opened) {
+                                    onShowSnackbar("Veri silme rehberi bağlantısı açılamadı.")
+                                }
+                            },
+                        ) {
+                            Text("Veri Silme Rehberi")
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }

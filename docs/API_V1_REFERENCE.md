@@ -1,11 +1,11 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.4`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1`)
 
-Bu belge, **Aşama 2 (2.1–2.5)**, **Aşama 3 (3.1–3.4)** ve **Aşama 4 (4.1–4.3)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **28** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2–5.4** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **28** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
 - **Kimlik Doğrulama Şeması:** `Authorization: Bearer <access_token>` (`HTTPBearer`, JWT `HS256` varsayılan)
-- **OpenAPI / Swagger:** Geliştirmede `/docs`, `/redoc`, `/openapi.json` açıktır; `APP_ENV=production` iken varsayılan olarak **kapalıdır (`404`)**. Eski Jinja2 SSR yönetim paneli rotaları (`/dashboard`, `/sources`, `/actions/*`, `/email-preview`, `/healthz`) OpenAPI şemasından izoledir.
+- **OpenAPI / Swagger:** Geliştirmede `/docs`, `/redoc`, `/openapi.json` açıktır; `APP_ENV=production` iken varsayılan olarak **kapalıdır (`404`)**. Eski Jinja2 SSR yönetim paneli rotaları (`/dashboard`, `/sources`, `/actions/*`, `/email-preview`, `/healthz`) ile kamuya açık Play Store yasal HTML sayfaları (`/legal/privacy`, `/legal/kvkk`, `/legal/delete-account`) OpenAPI şemasından izoledir (`include_in_schema=False`).
 
 ---
 
