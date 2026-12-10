@@ -1,4 +1,4 @@
-# 7/24 Bulut ve VPS Dağıtımı İçin Docker İmajı (PostgreSQL + Alembic uyumlu)
+# 7/24 Bulut ve VPS Dağıtımı İçin Sertleştirilmiş Docker İmajı (v2.0.0 — PostgreSQL + Alembic + FastAPI)
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -6,6 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=Europe/Istanbul \
     PORT=8000 \
     APP_ENV=production \
+    RUN_SCHEDULER=false \
+    CATCH_UP_MISSED_RUN=false \
+    AUTO_CREATE_TABLES=false \
+    API_DOCS_ENABLED=false \
+    ENABLE_LEGACY_NOTIFICATIONS=false \
     KPSS_DATA_DIR=/app/data
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -31,6 +36,6 @@ USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:${PORT}/healthz || exit 1
+  CMD curl -fsS http://127.0.0.1:${PORT}/health || exit 1
 
 CMD ["python", "cli.py", "--serve"]

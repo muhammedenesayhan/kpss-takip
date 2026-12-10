@@ -36,6 +36,7 @@ from app.web.legacy_routes import (
     security as legacy_basic_security,
     verify_admin,
 )
+from app.web.legal_routes import legal_router
 
 logger = logging.getLogger(__name__)
 _SAFE_REQ_ID = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
@@ -214,6 +215,9 @@ def create_app(
 
     # ---- Sürümlendirilmiş REST API (/api/v1/*) ----
     application.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
+
+    # ---- Kamuya Açık Yasal / KVKK / Play Store Sayfaları (/legal/*, OpenAPI Dışı) ----
+    application.include_router(legal_router)
 
     # ---- Mevcut Web Yönetim Paneli (Geriye Dönük Uyumlu, OpenAPI Dışı) ----
     application.include_router(legacy_router)

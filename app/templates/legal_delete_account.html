@@ -1,0 +1,54 @@
+{% extends "legal_base.html" %}
+{% block content %}
+<h1>Hesap ve Cihaz Verisi Silme Rehberi</h1>
+<p>
+  <strong>Kamu Fırsat</strong> uygulamasında kişisel verileriniz üzerinde tam kontrole sahipsiniz.
+  Google Play <em>Account Deletion</em> politikası ve 6698 sayılı KVKK Madde 7 uyarınca,
+  cihaz/bildirim verisi silme ile kalıcı hesap silme işlemleri birbirinden açıkça ayrılmıştır.
+</p>
+
+<h2>Seçenek 1 — Hesabınızı Silmeden Cihaz ve Bildirim Verilerini Silme</h2>
+<div class="box">
+  <p><strong>Uygulama İçi Adımlar:</strong></p>
+  <ol>
+    <li>Kamu Fırsat Android uygulamasını açın ve alt menüden <strong>Ayarlar</strong> sekmesine dokunun.</li>
+    <li><strong>KVKK Veri Yönetimi ve Silme Hakları</strong> bölümünde <strong>"Cihaz ve Bildirim Verilerini Sil"</strong> butonuna dokunun.</li>
+    <li>Onay penceresinde işlemi onaylayın (<code>DELETE /api/v1/devices/me</code>).</li>
+  </ol>
+  <p>
+    <strong>Silinen Veriler:</strong> Kayıtlı cihaz kurulum kimlikleriniz (<code>devices</code>), FCM push anahtarlarınız
+    ve bildirim teslimat geçmişiniz (<code>push_deliveries</code>) anında silinir; Android cihazdaki yerel FCM token
+    ve bildirim önbelleği temizlenir.<br />
+    <strong>Korunan Veriler:</strong> Kullanıcı hesabınız, aktif oturumunuz, favori ilanlarınız ve filtre tercihleriniz
+    <strong>korunmaya devam eder</strong>.
+  </p>
+</div>
+
+<h2>Seçenek 2 — Hesabımı ve Tüm İlişkili Verileri Kalıcı Olarak Silme</h2>
+<div class="box">
+  <p class="danger-title">Bu işlem geri alınamaz.</p>
+  <p><strong>Uygulama İçi Adımlar:</strong></p>
+  <ol>
+    <li>Kamu Fırsat Android uygulamasında <strong>Ayarlar</strong> sekmesine gidin.</li>
+    <li><strong>KVKK Veri Yönetimi ve Silme Hakları</strong> bölümünde <strong>"Hesabımı Kalıcı Olarak Sil"</strong> butonuna dokunun.</li>
+    <li>Güvenlik doğrulaması için mevcut parolanızı girip işlemi onaylayın (<code>DELETE /api/v1/users/me</code>).</li>
+  </ol>
+  <p><strong>Anında Kalıcı Olarak Silinen Veriler (<code>ON DELETE CASCADE</code>):</strong></p>
+  <ul>
+    <li>Kullanıcı hesabı ve profil bilgileri (<code>users</code> — e-posta, ad soyad, Argon2id parola özeti, KPSS bilgisi)</li>
+    <li>Tüm aktif ve geçmiş oturumlar (<code>user_sessions</code> — eski JWT anahtarları anında geçersiz olur)</li>
+    <li>Tüm favori ilan kayıtları ve kişisel notlar (<code>user_bookmarks</code>)</li>
+    <li>Tüm şehir, KPSS ve bildirim tercihleri (<code>user_preferences</code>)</li>
+    <li>Tüm kayıtlı cihazlar, FCM anahtarları ve bildirim geçmişi (<code>devices</code>, <code>push_deliveries</code>)</li>
+    <li>Android cihazdaki şifreli yerel oturum deposu (<code>EncryptedTokenStore</code>) ve yerel kullanıcı Room tabloları</li>
+  </ul>
+</div>
+
+<h2>PII'siz Güvenlik Denetim Kaydı Notu</h2>
+<p>
+  Bilgi güvenliği yükümlülükleri kapsamında, hesap silme işleminin gerçekleştirildiğine dair yalnızca
+  <strong>kişisel veri (PII) içermeyen</strong> anonim bir sistem olayı (<code>account_deleted</code>,
+  e-posta/ad soyad/parola/token olmaksızın) <code>security_audit_logs</code> tablosunda 180–365 gün
+  süreyle saklanabilir. Bu kayıt hiçbir gerçek kişi kimliği veya iletişim bilgisi içermez.
+</p>
+{% endblock %}

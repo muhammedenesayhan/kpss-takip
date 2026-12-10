@@ -9,7 +9,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 ## 1. Mimari ve Modüller (Aşama 5.1 – 5.3)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
-- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-beta.1"`
+- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-rc.1"`
 - **Ağ Güvenliği ve Güvenli URL Açıcı:**
   - `src/main/res/xml/network_security_config.xml`: Üretim ve varsayılan modda **`cleartextTrafficPermitted="false"`** (yalnızca HTTPS).
   - `src/debug/res/xml/network_security_config.xml`: Yalnızca debug derlemede yerel emülatör/geliştirme adresleri (`10.0.2.2`, `localhost`, `127.0.0.1`) için HTTP izni.
@@ -75,7 +75,12 @@ cd android
 
 # 3) Özel yerel API adresiyle debug derleme (opsiyonel)
 .\gradlew.bat :app:assembleDebug -PKAMU_FIRSAT_DEBUG_API_URL=http://10.0.2.2:8000/
+
+# 4) Release .aab üretimi (yerel android/keystore.properties + https:// zorunlu)
+.\gradlew.bat :app:bundleRelease -PKAMU_FIRSAT_RELEASE_API_URL=https://api.kamufirsat.app/
 ```
+
+> **Release İmzalama Şablonu:** `android/keystore.properties.example` dosyasını yerel olarak `android/keystore.properties` adıyla kopyalayıp doldurun. Ayrıntılar için `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md` belgesine bakın.
 
 ### ADB ile Deep Link Test Komutları
 

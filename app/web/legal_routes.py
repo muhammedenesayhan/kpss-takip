@@ -1,0 +1,61 @@
+"""Google Play Store ve KVKK uyumu için kamuya açık yasal HTML sayfaları (/legal/*).
+
+OpenAPI şemasına (28 REST API yolu) dahil edilmez (include_in_schema=False).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+from app.core.config import get_api_settings
+from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+legal_router = APIRouter(prefix="/legal", include_in_schema=False)
+LEGAL_UPDATED_DATE = "10.12.2026"
+
+
+def _base_context(*, page_title: str, active_page: str) -> dict[str, str]:
+    cfg = get_api_settings()
+    return {
+        "page_title": page_title,
+        "active_page": active_page,
+        "app_version": cfg.app_version,
+        "disclaimer": INDEPENDENT_APP_DISCLAIMER,
+        "updated_date": LEGAL_UPDATED_DATE,
+    }
+
+
+@legal_router.get("/privacy", response_class=HTMLResponse)
+def legal_privacy(request: Request) -> HTMLResponse:
+    """Google Play Gizlilik Politikası sayfası."""
+    return templates.TemplateResponse(
+        request,
+        "legal_privacy.html",
+        _base_context(page_title="Gizlilik Politikası", active_page="privacy"),
+    )
+
+
+@legal_router.get("/kvkk", response_class=HTMLResponse)
+def legal_kvkk(request: Request) -> HTMLResponse:
+    """6698 Sayılı KVKK Aydınlatma Metni sayfası."""
+    return templates.TemplateResponse(
+        request,
+        "legal_kvkk.html",
+        _base_context(page_title="KVKK Aydınlatma Metni", active_page="kvkk"),
+    )
+
+
+@legal_router.get("/delete-account", response_class=HTMLResponse)
+def legal_delete_account(request: Request) -> HTMLResponse:
+    """Google Play Account Deletion ve KVKK Veri Silme Rehberi sayfası."""
+    return templates.TemplateResponse(
+        request,
+        "legal_delete_account.html",
+        _base_context(page_title="Hesap ve Veri Silme", active_page="delete"),
+    )

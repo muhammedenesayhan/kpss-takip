@@ -31,9 +31,18 @@ services:
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-kpss_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD ortam degiskeni zorunludur}@postgres:5432/${POSTGRES_DB:-kpss_prod}
       - RUN_SCHEDULER=${RUN_SCHEDULER:-false}
       - CATCH_UP_MISSED_RUN=${CATCH_UP_MISSED_RUN:-false}
+      - AUTO_CREATE_TABLES=false
+      - API_DOCS_ENABLED=${API_DOCS_ENABLED:-false}
+      - ENABLE_LEGACY_NOTIFICATIONS=false
       - KPSS_DATA_DIR=/app/data
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
     volumes:
       - ./config:/app/config:ro
       - ./backups:/app/backups

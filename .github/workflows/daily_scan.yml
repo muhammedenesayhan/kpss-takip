@@ -33,7 +33,11 @@ jobs:
       RUN_SCHEDULER: "false"
       CATCH_UP_MISSED_RUN: "false"
       AUTO_CREATE_TABLES: "false"
+      API_DOCS_ENABLED: "false"
+      ENABLE_LEGACY_NOTIFICATIONS: "false"
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ENABLE_FCM_NOTIFICATIONS: ${{ secrets.ENABLE_FCM_NOTIFICATIONS }}
+      FIREBASE_CREDENTIALS_JSON: ${{ secrets.FIREBASE_CREDENTIALS_JSON }}
 
     steps:
       - name: Kodu indir
@@ -75,5 +79,13 @@ jobs:
       - name: Kamu ilanlarını tara ve PostgreSQL veritabanına kaydet
         if: ${{ github.event.inputs.mode != 'db_check' }}
         run: |
-          # Aşama 1 kuralı: Eski Telegram ve SMTP bildirim kanalları yeniden etkinleştirilmez.
-          python -u cli.py --scan
+          # Eski Telegram ve SMTP kanalları yapısal olarak kapalıdır (ENABLE_LEGACY_NOTIFICATIONS=false).
+          # Yalnızca GitHub Secrets üzerinden ENABLE_FCM_NOTIFICATIONS=true ve FIREBASE_CREDENTIALS_JSON
+          # birlikte tanımlanmışsa Android FCM push dağıtımı (--notify-fcm) çalıştırılır.
+          if [ "${ENABLE_FCM_NOTIFICATIONS}" = "true" ] && [ -n "${FIREBASE_CREDENTIALS_JSON}" ]; then
+            echo "FCM push bildirimleri etkin; PostgreSQL tarama + Android FCM dağıtımı başlatılıyor."
+            python -u cli.py --scan --notify-fcm
+          else
+            echo "FCM yapılandırılmadı veya devre dışı; yalnızca PostgreSQL tarama ve kayıt çalıştırılıyor (0 dış bildirim)."
+            python -u cli.py --scan
+          fi
