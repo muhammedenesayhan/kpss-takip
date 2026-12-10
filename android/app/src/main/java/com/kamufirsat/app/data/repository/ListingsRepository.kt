@@ -18,6 +18,28 @@ data class DeltaSyncReport(
     val serverTimeUtc: String?,
 )
 
+data class ListingQueryParams(
+    val tab: String = "active",
+    val city: String? = null,
+    val includeNationwide: Boolean = true,
+    val institution: String? = null,
+    val kpssType: String? = null,
+    val maxMinScore: Double? = null,
+    val includeSpecial: Boolean = true,
+    val query: String? = null,
+    val sort: String = "deadline_asc",
+    val page: Int = 1,
+    val limit: Int = 30,
+)
+
+data class ListingPageResult(
+    val items: List<ListingEntity>,
+    val total: Int,
+    val hasNext: Boolean,
+    val serverTimeUtc: String,
+    val disclaimer: String,
+)
+
 /**
  * Offline-first ilan deposu:
  * - UI akışları her zaman yerel Room veritabanından (Flow) beslenir.
@@ -50,8 +72,53 @@ class ListingsRepository(
     fun observeListingDetail(listingId: Int): Flow<ListingEntity?> =
         listingDao.observeById(listingId)
 
+    suspend fun getCachedListing(listingId: Int): ListingEntity? =
+        listingDao.getById(listingId)
+
     fun observeSyncMetadata(): Flow<SyncMetadataEntity?> =
         syncMetadataDao.observe(SyncMetadataEntity.KEY_LISTINGS_SYNC)
+
+    suspend fun fetchFilteredListings(params: ListingQueryParams): ApiResult<ListingPageResult> {
+        return when (
+            val result = safeApiCall {
+                listingsApi.getListings(
+                    tab = params.tab,
+                    city = params.city?.takeIf { it.isNotBlank() },
+                    includeNationwide = if (params.city.isNullOrBlank()) null else params.includeNationwide,
+                    institution = params.institution?.trim()?.takeIf { it.isNotBlank() },
+                    kpssType = params.kpssType?.takeIf { it.isNotBlank() },
+                    maxMinScore = params.maxMinScore,
+                    includeSpecial = params.includeSpecial,
+                    query = params.query?.trim()?.takeIf { it.isNotBlank() },
+                    sort = params.sort,
+                    page = params.page,
+                    limit = params.limit,
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val body = result.data
+                val entities = body.items.map { dto ->
+                    val existing = listingDao.getById(dto.id)
+                    dto.toEntity(json = json, existing = existing)
+                }
+                if (entities.isNotEmpty()) {
+                    listingDao.upsertAll(entities)
+                }
+                ApiResult.Success(
+                    ListingPageResult(
+                        items = entities,
+                        total = body.total,
+                        hasNext = body.hasNext,
+                        serverTimeUtc = body.serverTimeUtc,
+                        disclaimer = body.disclaimer,
+                    ),
+                )
+            }
+            is ApiResult.Error -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
 
     suspend fun syncListingsDelta(
         tab: String = "all",

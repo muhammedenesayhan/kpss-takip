@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 10.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Aşama 5.1 — Android Proje İskeleti, Güvenli Ağ Katmanı (Single-Flight JWT Refresh) ve Offline-First Room Veritabanı (TAMAMLANDI — Kullanıcı Onayı Bekliyor)**
+**Aktif Aşama:** **Aşama 5.2 — Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları (TAMAMLANDI — Kullanıcı Onayı Bekliyor)**
 
 ---
 
@@ -13,41 +13,45 @@
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
 | **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor)* |
 | **Entegrasyon Dalı (`develop`)** | `develop@4f94680` — Doğrulanmış Aşama 4 Backend Checkpoint: **`v2.0.0-alpha.4`** (CI `#48493287873`, *onay öncesi merge yapılmadı*) |
-| **Aktif Aşama 5.1 Dalı** | `feature/stage-5-android-foundation` *(Aşama 4 `develop` tabanından dallandı)* |
+| **Önceki Aşama 5.1 Dalı** | `feature/stage-5-android-foundation@d32d84c` *(CI `#48496600001` yeşil)* |
+| **Aktif Aşama 5.2 Dalı** | `feature/stage-5-android-ui` *(Aşama 5.1 tabanından dallandı)* |
 
 ---
 
-## 2. Aşama 5.1 Kapsamında Tamamlanan Android Çekirdek Altyapısı (`android/`)
+## 2. Aşama 5.2 Kapsamında Tamamlanan Android UI ve MVVM Katmanı (`android/`)
 
-1. **Modern Gradle Kotlin DSL İskeleti (`android/`):**
-   - `com.kamufirsat.app`, `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, Gradle Wrapper `8.11.1`, AGP `8.7.3`, Kotlin `2.0.21`, KSP, Compose BOM `2024.10.01`, Room `2.6.1`, Retrofit `2.11.0`, OkHttp `4.12.0`, Kotlinx Serialization `1.7.3`.
-   - `debug`: `API_BASE_URL = "http://10.0.2.2:8000/"`; `release`: yalnızca `https://` zorunlu (fail-closed Gradle kontrolü), `minifyEnabled = true` + ProGuard/R8 kuralları.
-2. **Ağ Güvenliği & Android Keystore Şifreli Token Deposu:**
-   - Ana `network_security_config.xml` içinde `cleartextTrafficPermitted="false"` zorunlu; yalnızca `src/debug/res/xml/network_security_config.xml` içinde `10.0.2.2`/`localhost`/`127.0.0.1` izni.
-   - `EncryptedTokenStore` (`AES256-GCM` / `AES256-SIV`), `allowBackup="false"`, release'te 0 HTTP loglama, debug'da `Authorization` başlığı redakte.
-3. **Retrofit / OkHttp & Single-Flight JWT Yenileme (`TokenAuthenticator`):**
-   - `docs/API_V1_REFERENCE.md` ile birebir uyumlu 7 Retrofit API arayüzü (`AuthApi`, `UserApi`, `ListingsApi`, `BookmarksApi`, `PreferencesApi`, `DevicesApi`, `NotificationsApi`), `ignoreUnknownKeys = true` DTO'lar ve `ApiErrorParser` (`401`/`403`/`409`/`422`/`429 Retry-After`).
-   - `TokenAuthenticator`: `synchronized(refreshLock)` + ayrı auth'suz refresh istemcisiyle backend Refresh Token Reuse Detection uyumlu single-flight yenileme; başarısızlıkta `TokenStore` temizliği + `SessionEvent.SessionExpired`.
-4. **Offline-First Room Veritabanı & Repository Katmanı:**
-   - `KamuFirsatDatabase` (5 Entity: `ListingEntity`, `BookmarkEntity`, `PreferenceEntity`, `NotificationEntity`, `SyncMetadataEntity`, dışa aktarılan şema `app/schemas/.../1.json`) + 5 DAO.
-   - `ListingsRepository` (`updated_since` delta sync + ağ kesintisinde Room önbelleği), `AuthRepository` (çıkış & hesap silmede yerel kullanıcı verisi temizliği), `UserDataRepository` (favoriler, tercihler, bildirimler, KVKK cihaz silme) ve minimal Material 3 açılış iskeleti (`MainActivity`).
+1. **Bağımlılıklar & Navigasyon (`libs.versions.toml`, `ui/navigation/`, `MainActivity.kt`):**
+   - `navigation-compose`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`, `material-icons-extended` ve `androidx.browser` (Chrome Custom Tabs) eklendi.
+   - 4 sekmeli Material 3 `NavigationBar` (**Keşfet**, **Favoriler**, **Bildirimler**, **Ayarlar**), ek rotalar (`listing/{listingId}`, `auth`), koyu/açık tema ve `SessionEventBus` dinleyicisi (`SessionExpired` &rarr; yerel temizlik + Türkçe snackbar + giriş ekranı) kuruldu.
+2. **Güvenlik, Formatlayıcılar & Google Play Uyumu (`core/util/`, `ui/components/`):**
+   - `SafeUrlOpener`: Chrome Custom Tabs ile yalnızca geçerli `http://`/`https://` bağlantıları açar; `javascript:`, `file:`, `content:`, `data:`, `intent:` ve boş URL'leri reddeder.
+   - `DisclaimerBanner` / `DisclaimerCard`: Google Play *Government Apps* bağımsız bilgilendirme feragatnamesi tüm akışlara eklendi.
+   - `ListingFormatters`, `TurkeyProvinces` (81 il + `TÜRKİYE GENELİ`), `PasswordValidator` ve `ListingLocalFilter` (çevrimdışı Room önbelleği filtreleme/sıralama).
+3. **Ekranlar & MVVM ViewModel'ler (`ui/discover/`, `ui/detail/`, `ui/bookmarks/`, `ui/notifications/`, `ui/auth/`, `ui/settings/`):**
+   - **Keşfet (`DiscoverScreen` + `DiscoverViewModel`):** Pull-to-Refresh, çevrimdışı önbellek bilgi bandı, anlık arama (`q`), 8 kategori çipi, gelişmiş filtre Bottom Sheet'i (81 il + `TÜRKİYE GENELİ`, kurum, KPSS türü, taban puan üst sınırı, özel şartlar, sıralama) ve hızlı favori aksiyonu.
+   - **18 Alanlı İlan Detay (`ListingDetailScreen` + `ListingDetailViewModel`):** Tüm 18 detay alanı, `positions[]` alt kadro/kontenjan listesi, özel şartlar uyarı kartı, Chrome Custom Tabs ("Resmî İlanı Aç" / "Doğrudan Başvur"), kişisel favori notu, paylaşım (`Intent.ACTION_SEND`) ve resmî doğrulama/feragatname kartı.
+   - **Favoriler (`BookmarksScreen` + `BookmarksViewModel`):** Girişsiz yönlendirme kartı, Room + `/api/v1/bookmarks` senkronu, not düzenleme (`PATCH`) ve silme (`DELETE`).
+   - **Bildirim Merkezi (`NotificationsScreen` + `NotificationsViewModel`):** `/api/v1/notifications` + çevrimdışı Room önbelleği ve ilan detayına geçiş.
+   - **Giriş / Kayıt (`AuthScreen` + `AuthViewModel`) ve Ayarlar & KVKK (`SettingsScreen` + `SettingsViewModel`):** Canlı güçlü parola doğrulaması, 429 `Retry-After` Türkçe hata mesajları, profil düzenleme (`PATCH /api/v1/users/me`), parola değiştirme, aktif oturumlar + tek oturum iptali + çıkış / tüm cihazlardan çıkış, bildirim/filtre tercihleri (`GET/PUT /api/v1/preferences`), `/api/v1/meta` kaynak sağlığı özeti ve ayrıştırılmış iki KVKK akışı (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
 
 ---
 
 ## 3. Doğrulanmış Derleme, Test ve Güvenlik Durumu
 
-- **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest`):** **`7 / 7 PASSED`** (`0 failures`, `0 errors`, `0 skipped`):
-  - `TokenAuthenticatorSingleFlightTest`: **3 / 3 PASSED** *(5 paralel 401 &rarr; yalnızca 1 refresh & 5x200 OK dahil)*
+- **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest`):** **`18 / 18 PASSED`** (`0 failures`, `0 errors`, `0 skipped`, `0` Kotlin derleme uyarısı):
+  - `DiscoverViewModelTest`: **4 / 4 PASSED**
+  - `AuthAndSettingsViewModelTest`: **3 / 3 PASSED** *(KVKK `DELETE /devices/me` oturum koruma vs `DELETE /users/me` tam temizlik dahil)*
+  - `SafeUrlAndFormattersTest`: **4 / 4 PASSED**
+  - `TokenAuthenticatorSingleFlightTest`: **3 / 3 PASSED**
   - `DtoSerializationAndErrorParserTest`: **2 / 2 PASSED**
   - `OfflineFirstRepositoriesTest`: **2 / 2 PASSED**
-- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, 11,5 MB).
-- **Python Backend Regresyon (`python -m pytest -v`):** **`100 / 100 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`) — backend dosyalarına dokunulmadı.
+- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, 19,2 MB).
+- **Python Backend Regresyon (`python -m pytest -v`, SQLite + PG16):** **`100 / 100 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`) — Python backend dosyalarına dokunulmadı.
 - **Gizli Dosya Taraması (`git ls-files`):** `0` eşleşme (`android/local.properties`, `android/build/`, `*.apk`, `.env`, `*.db`, Firebase/keystore dosyaları dışarıda).
 
 ---
 
-## 4. Sonraki Aşamalar (Aşama 5.2–5.4)
+## 4. Sonraki Aşamalar (Aşama 5.3–5.4)
 
-- **Aşama 5.2 (Sıradaki):** Jetpack Compose ekran UI'ları (Keşfet + 81 il/KPSS/puan filtreleri, 18 alanlı İlan Detay + Chrome Custom Tabs resmî bağlantı + bağımsız bilgilendirme feragatnamesi, Favoriler, Profil/Giriş-Kayıt, Ayarlar & KVKK veri silme ekranları).
-- **Aşama 5.3:** Android FCM istemcisi (`KamuFirsatMessagingService`), 4 bildirim kanalı, `kamufirsat://` deep link yönlendirmesi ve `WorkManager` periyodik delta sync.
+- **Aşama 5.3 (Sıradaki):** Android FCM istemcisi (`KamuFirsatMessagingService`), 4 Android Notification Channel, `POST_NOTIFICATIONS` izni, `kamufirsat://` deep link intent filtreleri, `WorkManager` periyodik delta sync, Android GitHub Actions CI iş akışı ve `develop` (`v2.0.0-beta.1`) checkpoint'i.
 - **Aşama 5.4:** Canlı bulut PostgreSQL + Firebase kurulumu, harici web gizlilik/hesap silme URL'si, Google Play *Government Apps* & *Data Safety* son kontrolü ve kullanıcı onayıyla `main` (`v2.0.0`) yayını.

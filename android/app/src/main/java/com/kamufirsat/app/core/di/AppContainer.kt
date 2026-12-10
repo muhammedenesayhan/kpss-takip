@@ -1,6 +1,7 @@
 package com.kamufirsat.app.core.di
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
 import com.kamufirsat.app.BuildConfig
 import com.kamufirsat.app.core.network.ApiServiceBundle
 import com.kamufirsat.app.core.network.NetworkFactory
@@ -11,6 +12,12 @@ import com.kamufirsat.app.data.local.KamuFirsatDatabase
 import com.kamufirsat.app.data.repository.AuthRepository
 import com.kamufirsat.app.data.repository.ListingsRepository
 import com.kamufirsat.app.data.repository.UserDataRepository
+import com.kamufirsat.app.ui.auth.AuthViewModel
+import com.kamufirsat.app.ui.bookmarks.BookmarksViewModel
+import com.kamufirsat.app.ui.detail.ListingDetailViewModel
+import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.notifications.NotificationsViewModel
+import com.kamufirsat.app.ui.settings.SettingsViewModel
 
 /**
  * Hafif bağımlılık kapsayıcısı (Aşama 5.1 çekirdek katmanları).
@@ -67,4 +74,22 @@ class AppContainer(context: Context) {
             json = apiBundle.json,
         )
     }
+
+    fun discoverViewModelFactory(): ViewModelProvider.Factory =
+        DiscoverViewModel.factory(listingsRepository, userDataRepository, authRepository)
+
+    fun listingDetailViewModelFactory(listingId: Int): ViewModelProvider.Factory =
+        ListingDetailViewModel.factory(listingId, listingsRepository, userDataRepository, authRepository)
+
+    fun bookmarksViewModelFactory(): ViewModelProvider.Factory =
+        BookmarksViewModel.factory(userDataRepository, listingsRepository, authRepository)
+
+    fun notificationsViewModelFactory(): ViewModelProvider.Factory =
+        NotificationsViewModel.factory(userDataRepository, authRepository)
+
+    fun authViewModelFactory(): ViewModelProvider.Factory =
+        AuthViewModel.factory(authRepository)
+
+    fun settingsViewModelFactory(): ViewModelProvider.Factory =
+        SettingsViewModel.factory(authRepository, userDataRepository, listingsRepository)
 }

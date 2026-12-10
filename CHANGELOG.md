@@ -4,7 +4,30 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 5.1: Android Proje İskeleti, Güvenli Single-Flight JWT Ağ Katmanı ve Offline-First Room (`feature/stage-5-android-foundation`)
+## [Unreleased] — Aşama 5.2: Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları (`feature/stage-5-android-ui`)
+
+### Eklenenler
+- **AndroidX UI & Güvenli Tarayıcı Bağımlılıkları (`android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`):**
+  - `androidx.navigation:navigation-compose`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`, `material-icons-extended` ve `androidx.browser` (Chrome Custom Tabs) eklendi.
+- **Navigasyon, Tema, Güvenli URL Açıcı ve Google Play Uyumu (`core/util/`, `ui/theme/`, `ui/components/`, `ui/navigation/`):**
+  - 4 sekmeli Material 3 `NavigationBar` (`discover`, `bookmarks`, `notifications`, `settings`) + `listing/{listingId}` & `auth` rotaları + `SessionEventBus` oturum dinleyicisi (`KamuFirsatApp.kt`, `MainActivity.kt`).
+  - `SafeUrlOpener`: Chrome Custom Tabs ile yalnızca geçerli `http://`/`https://` bağlantıları açar; `javascript:`, `file:`, `content:`, `data:`, `intent:` ve boş URL'leri reddeder.
+  - `DisclaimerBanner` / `DisclaimerCard` (Google Play *Government Apps* feragatnamesi), `ListingFormatters` (81 il, geri sayım, `positions[]` ayrıştırıcı, `429 Retry-After` formatlayıcı), `PasswordValidator` ve çevrimdışı `ListingLocalFilter`.
+- **Ekranlar & MVVM ViewModel Katmanı:**
+  - **Keşfet (`ui/discover/`):** Pull-to-Refresh, çevrimdışı Room önbellek bilgi bandı, anlık arama (`q`), 8 kategori çipi, gelişmiş filtre Bottom Sheet'i (81 il + `TÜRKİYE GENELİ`, kurum, KPSS, puan üst sınırı, özel şartlar, sıralama) ve hızlı favori aksiyonu.
+  - **18 Alanlı İlan Detay (`ui/detail/`):** Tüm 18 detay alanı, `positions[]` alt kadro dağılımı, özel şartlar uyarı kartı, Chrome Custom Tabs ("Resmî İlanı Aç" & "Doğrudan Başvur"), favori/kişisel not diyaloğu, paylaşım ve resmî doğrulama/feragatname kartı.
+  - **Favoriler (`ui/bookmarks/`), Bildirim Merkezi (`ui/notifications/`), Giriş/Kayıt (`ui/auth/`) ve Ayarlar & KVKK (`ui/settings/`):** Profil düzenleme, parola değiştirme, aktif oturumlar + tek oturum iptali + çıkış/tüm cihazlardan çıkış, bildirim/filtre tercihleri, `/api/v1/meta` kaynak sağlığı özeti ve ayrıştırılmış KVKK işlemleri (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+- **Derleme ve Birim Testleri (`android/app/src/test/...`):**
+  - `DiscoverViewModelTest` (4/4), `AuthAndSettingsViewModelTest` (3/3), `SafeUrlAndFormattersTest` (4/4) eklendi — toplam `./gradlew :app:testDebugUnitTest` **18/18 PASSED** (0 uyarı), `./gradlew :app:assembleDebug` **BUILD SUCCESSFUL** ve Python `pytest -v` **100/100 PASSED** (0 uyarı).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.1 Android çekirdek altyapısına dönmek için: `git checkout feature/stage-5-android-foundation` (`d32d84c`).
+- Aşama 4 backend checkpoint'ine dönmek için: `git checkout v2.0.0-alpha.4` (Python backend veya Alembic şemasında değişiklik yoktur).
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0`.
+
+---
+
+## [Aşama 5.1] — Android Proje İskeleti, Güvenli Single-Flight JWT Ağ Katmanı ve Offline-First Room (`feature/stage-5-android-foundation@d32d84c`)
 
 ### Eklenenler
 - **Android Gradle Proje İskeleti (`android/`):**

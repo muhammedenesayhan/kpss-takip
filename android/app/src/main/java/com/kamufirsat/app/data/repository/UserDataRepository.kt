@@ -41,6 +41,7 @@ class UserDataRepository(
     private val json: Json,
 ) {
     fun observeBookmarks(): Flow<List<BookmarkEntity>> = bookmarkDao.observeAll()
+    suspend fun getCachedBookmark(listingId: Int): BookmarkEntity? = bookmarkDao.getByListingId(listingId)
     fun observePreferences(): Flow<PreferenceEntity?> = preferenceDao.observe()
     fun observeNotifications(): Flow<List<NotificationEntity>> = notificationDao.observeAll()
 

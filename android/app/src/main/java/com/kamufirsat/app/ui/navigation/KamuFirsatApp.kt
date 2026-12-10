@@ -1,0 +1,207 @@
+package com.kamufirsat.app.ui.navigation
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.kamufirsat.app.core.di.AppContainer
+import com.kamufirsat.app.core.security.SessionEvent
+import com.kamufirsat.app.ui.auth.AuthScreen
+import com.kamufirsat.app.ui.auth.AuthViewModel
+import com.kamufirsat.app.ui.bookmarks.BookmarksScreen
+import com.kamufirsat.app.ui.bookmarks.BookmarksViewModel
+import com.kamufirsat.app.ui.detail.ListingDetailScreen
+import com.kamufirsat.app.ui.detail.ListingDetailViewModel
+import com.kamufirsat.app.ui.discover.DiscoverScreen
+import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.notifications.NotificationsScreen
+import com.kamufirsat.app.ui.notifications.NotificationsViewModel
+import com.kamufirsat.app.ui.settings.SettingsScreen
+import com.kamufirsat.app.ui.settings.SettingsViewModel
+import kotlinx.coroutines.launch
+
+@Composable
+fun KamuFirsatApp(
+    container: AppContainer,
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val bottomRoutes = remember { BottomNavTab.entries.map { it.route }.toSet() }
+    val showBottomBar = currentRoute in bottomRoutes
+
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
+
+    fun openAuthWithNotice(notice: String? = null) {
+        if (!notice.isNullOrBlank()) {
+            showMessage(notice)
+        }
+        if (navController.currentDestination?.route != AppRoutes.AUTH) {
+            navController.navigate(AppRoutes.AUTH) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    // Oturum süresi dolduğunda veya hesap silindiğinde güvenli geçiş
+    LaunchedEffect(container.sessionEventBus) {
+        container.sessionEventBus.events.collect { event ->
+            when (event) {
+                is SessionEvent.SessionExpired -> {
+                    container.authRepository.clearLocalUserState()
+                    val reason = event.reason.ifBlank {
+                        "Oturum süreniz doldu. Lütfen yeniden giriş yapın."
+                    }
+                    snackbarHostState.showSnackbar(
+                        message = reason,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (navController.currentDestination?.route != AppRoutes.AUTH) {
+                        navController.navigate(AppRoutes.AUTH) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    BottomNavTab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (!selected) {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label, maxLines = 1) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = AppRoutes.DISCOVER,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            composable(AppRoutes.DISCOVER) {
+                val vm: DiscoverViewModel = viewModel(factory = container.discoverViewModelFactory())
+                DiscoverScreen(
+                    viewModel = vm,
+                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onRequireAuth = { msg -> openAuthWithNotice(msg) },
+                    onShowSnackbar = ::showMessage,
+                )
+            }
+
+            composable(AppRoutes.BOOKMARKS) {
+                val vm: BookmarksViewModel = viewModel(factory = container.bookmarksViewModelFactory())
+                BookmarksScreen(
+                    viewModel = vm,
+                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onNavigateToAuth = { openAuthWithNotice() },
+                    onShowSnackbar = ::showMessage,
+                )
+            }
+
+            composable(AppRoutes.NOTIFICATIONS) {
+                val vm: NotificationsViewModel = viewModel(factory = container.notificationsViewModelFactory())
+                NotificationsScreen(
+                    viewModel = vm,
+                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onNavigateToAuth = { openAuthWithNotice() },
+                )
+            }
+
+            composable(AppRoutes.SETTINGS) {
+                val vm: SettingsViewModel = viewModel(factory = container.settingsViewModelFactory())
+                SettingsScreen(
+                    viewModel = vm,
+                    onNavigateToAuth = { openAuthWithNotice() },
+                    onShowSnackbar = ::showMessage,
+                )
+            }
+
+            composable(
+                route = AppRoutes.LISTING_DETAIL_PATTERN,
+                arguments = listOf(navArgument("listingId") { type = NavType.IntType }),
+            ) { entry ->
+                val listingId = entry.arguments?.getInt("listingId") ?: return@composable
+                val vm: ListingDetailViewModel = viewModel(
+                    key = "listing_detail_$listingId",
+                    factory = container.listingDetailViewModelFactory(listingId),
+                )
+                ListingDetailScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onRequireAuth = { msg -> openAuthWithNotice(msg) },
+                    onShowSnackbar = ::showMessage,
+                )
+            }
+
+            composable(AppRoutes.AUTH) {
+                val vm: AuthViewModel = viewModel(factory = container.authViewModelFactory())
+                AuthScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onAuthenticated = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoutes.DISCOVER) {
+                                popUpTo(AppRoutes.AUTH) { inclusive = true }
+                            }
+                        }
+                    },
+                    onShowSnackbar = ::showMessage,
+                )
+            }
+        }
+    }
+}

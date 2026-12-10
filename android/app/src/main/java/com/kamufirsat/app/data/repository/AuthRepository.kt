@@ -15,12 +15,17 @@ import com.kamufirsat.app.data.remote.dto.AccountDeleteRequestDto
 import com.kamufirsat.app.data.remote.dto.AccountDeleteResponseDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
 import com.kamufirsat.app.data.remote.dto.LoginResponseDto
+import com.kamufirsat.app.data.remote.dto.LogoutResponseDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeRequestDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeResponseDto
 import com.kamufirsat.app.data.remote.dto.RegisterRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterResponseDto
+import com.kamufirsat.app.data.remote.dto.SessionListResponseDto
 import com.kamufirsat.app.data.remote.dto.UserProfileUpdateRequestDto
 import com.kamufirsat.app.data.remote.dto.UserPublicDto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Kimlik doğrulama, oturum yaşam döngüsü ve KVKK kalıcı hesap silme deposu.
@@ -39,7 +44,16 @@ class AuthRepository(
     private val notificationDao: NotificationDao,
     private val listingDao: ListingDao,
 ) {
+    private val _isLoggedIn = MutableStateFlow(tokenStore.getSession() != null)
+    val isLoggedInFlow: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
+
     fun isLoggedIn(): Boolean = tokenStore.getSession() != null
+
+    fun refreshAuthState(): Boolean {
+        val active = tokenStore.getSession() != null
+        _isLoggedIn.value = active
+        return active
+    }
 
     suspend fun register(request: RegisterRequestDto): ApiResult<RegisterResponseDto> =
         safeApiCall { authApi.register(request) }
@@ -60,6 +74,7 @@ class AuthRepository(
                     userRole = body.user.role,
                 ),
             )
+            _isLoggedIn.value = true
         }
         return result
     }
@@ -76,6 +91,12 @@ class AuthRepository(
             is ApiResult.NetworkError -> remoteResult
         }
     }
+
+    suspend fun getSessions(): ApiResult<SessionListResponseDto> =
+        safeApiCall { authApi.getSessions() }
+
+    suspend fun revokeSession(sessionId: String): ApiResult<LogoutResponseDto> =
+        safeApiCall { authApi.revokeSession(sessionId) }
 
     suspend fun getProfile(): ApiResult<UserPublicDto> = safeApiCall { userApi.getMe() }
 
@@ -111,5 +132,6 @@ class AuthRepository(
         preferenceDao.clearAll()
         notificationDao.clearAll()
         listingDao.clearAllBookmarkFlags()
+        _isLoggedIn.value = false
     }
 }

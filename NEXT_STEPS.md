@@ -18,19 +18,19 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 
 ## Aşama 5 — Kamu Fırsat Android Uygulaması ve Canlı Bulut Yayını
 
-### Aşama 5.1 — Android Proje İskeleti, Güvenli Ağ Katmanı ve Offline-First Room *(TAMAMLANDI — Onay Bekliyor)*
-**Branch:** `feature/stage-5-android-foundation`
-- [x] `android/` modern Gradle Kotlin DSL (`libs.versions.toml`, Gradle `8.11.1`, AGP `8.7.3`, Kotlin `2.0.21`, KSP, `minSdk=26`, `compileSdk/targetSdk=35`, JDK 17).
-- [x] HTTPS-only release `network_security_config.xml` + debug yerel emülatör izni + Android Keystore `EncryptedTokenStore`.
-- [x] 7 Retrofit API arayüzü, `ignoreUnknownKeys = true` DTO'lar, `ApiErrorParser` ve backend Reuse Detection uyumlu single-flight `TokenAuthenticator`.
-- [x] `KamuFirsatDatabase` (5 Entity/DAO) + `ListingsRepository` (`updated_since` delta sync + offline fallback) + `AuthRepository` + `UserDataRepository` + minimal Material 3 `MainActivity`.
-- [x] `./gradlew :app:testDebugUnitTest` (`7/7 PASSED`), `./gradlew :app:assembleDebug` (`BUILD SUCCESSFUL`) ve Python `pytest -v` (`100/100 PASSED`, 0 uyarı).
+### Aşama 5.1 — Android Proje İskeleti, Güvenli Ağ Katmanı ve Offline-First Room *(TAMAMLANDI)*
+**Branch:** `feature/stage-5-android-foundation@d32d84c` (CI `#48496600001` yeşil)
+- [x] `android/` Gradle Kotlin DSL iskeleti, HTTPS-only release `network_security_config.xml`, Android Keystore `EncryptedTokenStore`, 7 Retrofit API, single-flight `TokenAuthenticator` ve 5 Entity/DAO Room katmanı (`7/7` Android testi + Debug APK).
 
-### Aşama 5.2 — Jetpack Compose Ekran UI'ları, Navigasyon ve KVKK Kullanıcı Akışları *(SIRADAKİ)*
-- Navigation Compose alt çubuğu: **Keşfet** (sekmeler, anlık arama, 81 il/KPSS/puan filtresi, Pull-to-Refresh), **İlan Detayı** (18 alan, alt kadrolar, Chrome Custom Tabs resmî ilan/başvuru linki ve bağımsız bilgilendirme feragatnamesi), **Favoriler**, **Bildirimler**, **Profil/Giriş-Kayıt** ve **Ayarlar & KVKK** (`DELETE /api/v1/devices/me` vs `DELETE /api/v1/users/me`).
+### Aşama 5.2 — Jetpack Compose Material 3 Ekranları, Filtreler, 18 Alanlı Detay, Favoriler ve KVKK Ayarları *(TAMAMLANDI — Onay Bekliyor)*
+**Branch:** `feature/stage-5-android-ui`
+- [x] Navigation Compose alt çubuğu (Keşfet, Favoriler, Bildirimler, Ayarlar) + `listing/{listingId}` & `auth` rotaları + `SessionEventBus` oturum dinleyicisi + koyu/açık Material 3 tema.
+- [x] `SafeUrlOpener` (Chrome Custom Tabs, yalnızca `http://`/`https://`), `DisclaimerBanner`/`DisclaimerCard` ve `ListingFormatters`/`ListingLocalFilter`.
+- [x] **Keşfet** (Pull-to-Refresh, çevrimdışı Room fallback bandı, anlık arama, 8 kategori çipi, 81 il/kurum/KPSS/puan/özel şart/sıralama filtre Bottom Sheet'i), **18 Alanlı İlan Detay** (`positions[]`, resmî doğrulama, Chrome Custom Tabs, kişisel not, paylaşım), **Favoriler**, **Bildirim Merkezi**, **Giriş/Kayıt** ve **Ayarlar & KVKK** (`DELETE /api/v1/devices/me` vs `DELETE /api/v1/users/me`).
+- [x] `.\gradlew.bat :app:testDebugUnitTest` (`18/18 PASSED`), `.\gradlew.bat :app:assembleDebug` (`BUILD SUCCESSFUL`) ve Python `pytest -v` (`100/100 PASSED`, 0 uyarı).
 
-### Aşama 5.3 — FCM Android İstemcisi, 4 Bildirim Kanalı, Deep Linkler ve WorkManager
-- `KamuFirsatMessagingService`, `new_listings`/`deadline_urgent`/`daily_digest`/`status_alerts` bildirim kanalları, `kamufirsat://listing/{id}` & `kamufirsat://home` deep linkleri, `POST /api/v1/devices/register` / `onNewToken` senkronizasyonu ve `WorkManager` periyodik delta sync.
+### Aşama 5.3 — FCM Android İstemcisi, 4 Bildirim Kanalı, Deep Linkler, WorkManager ve `develop` (`v2.0.0-beta.1`) Checkpoint *(SIRADAKİ)*
+- `KamuFirsatMessagingService`, `new_listings`/`deadline_urgent`/`daily_digest`/`status_alerts` bildirim kanalları, Android 13+ `POST_NOTIFICATIONS` izni, `kamufirsat://listing/{id}` & `kamufirsat://home` deep link intent filtreleri, `POST /api/v1/devices/register` / `onNewToken` senkronizasyonu, `WorkManager` periyodik delta sync ve Android GitHub Actions CI iş akışı.
 
 ### Aşama 5.4 — Canlı Bulut Dağıtımı, Google Play Hazırlığı ve `v2.0.0` Yayını
 - Canlı bulut PostgreSQL + ilk SQLite&rarr;PostgreSQL aktarımı + backfill + otomatik `pg_dump`, Firebase servis hesabı, harici web gizlilik/hesap silme URL'si, Google Play *Government Apps* & *Data Safety* son kontrolü ve açık kullanıcı onayıyla `main` merge (`v2.0.0`).

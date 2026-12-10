@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1–4** (`develop@v2.0.0-alpha.4`, **100/100** Python testi) ve **Aşama 5.1** (`android/` Kotlin + Jetpack Compose + Material 3 proje iskeleti, HTTPS/Keystore güvenlik temeli, single-flight JWT refresh Retrofit/OkHttp katmanı ve offline-first Room veritabanı; **7/7** Android JVM testi + Debug APK derlemesi) tamamlanmıştır. Sıradaki adımlar Android Compose ekranları (5.2), FCM/WorkManager (5.3) ve canlı bulut yayınıdır (5.4).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1–4** (`develop@v2.0.0-alpha.4`, **100/100** Python testi), **Aşama 5.1** (`android/` HTTPS/Keystore, single-flight JWT Retrofit/OkHttp ve offline-first Room çekirdeği) ve **Aşama 5.2** (Jetpack Compose Material 3 ekranları: Keşfet + 81 il/KPSS/puan filtreleri, 18 alanlı İlan Detay + Chrome Custom Tabs, Favoriler, Bildirimler, Giriş/Kayıt, Ayarlar & KVKK veri silme; **18/18** Android JVM testi + Debug APK) tamamlanmıştır. Sıradaki adımlar FCM/WorkManager/deep linkler (5.3) ve canlı bulut yayınıdır (5.4).
 
 ---
 
@@ -11,10 +11,10 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 ```text
 kpss-takip/
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
-├── android/                         # Native Android uygulaması (Kotlin + Compose + Room + Single-Flight JWT)
+├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + Single-Flight JWT)
 │   ├── README.md                    # Android kurulum, birim test ve APK derleme talimatları
-│   ├── gradle/libs.versions.toml    # Merkezi bağımlılık kataloğu (AGP 8.7.3, Kotlin 2.0.21, Room, Retrofit/OkHttp)
-│   └── app/src/                     # core/security, core/network, data/remote, data/local, data/repository, test/
+│   ├── gradle/libs.versions.toml    # Merkezi bağımlılık kataloğu (AGP 8.7.3, Kotlin 2.0.21, Navigation, Room, Browser)
+│   └── app/src/                     # core/, data/, ui/ (discover, detail, bookmarks, notifications, auth, settings), test/
 ├── alembic/
 │   ├── env.py                        # DATABASE_URL + app.db.Base.metadata bağlantısı
 │   └── versions/
