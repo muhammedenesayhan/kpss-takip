@@ -4,7 +4,28 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 4.2: Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send (`feature/stage-4-fcm-push-engine`)
+## [2.0.0-alpha.4] — 2026-12-10 (Aşama 4 Doğrulanmış Backend Checkpoint'i — `develop` / `feature/stage-4-checkpoint`)
+
+### Eklenenler (Aşama 4.3)
+- **Aşama 4 Kapanış E2E, Alembic `0001`–`0006` ve OpenAPI Denetim Testleri (`tests/test_stage4_e2e_checkpoint.py`):**
+  - Hem SQLite hem izole PostgreSQL 16 üzerinde tam Aşama 4 yaşam döngüsü E2E testi (kayıt &rarr; JWT giriş &rarr; `/preferences` &rarr; `/devices/register` &rarr; `/devices/fcm-token` &rarr; dağıtık kilit altında `run_full_scan(send_fcm=True)` + Android kanalları/deep link &rarr; `/notifications` &rarr; 2. turda `skipped_duplicate` &rarr; `UNREGISTERED` token temizliği &rarr; IDOR `403` + `idor_denied` audit &rarr; `DELETE /api/v1/devices/me` [hesap korunur] &rarr; `DELETE /api/v1/users/me` [Argon2id + CASCADE + PII'siz `account_deleted` audit + eski JWT anında `401`]).
+  - Alembic `0001` &rarr; `0006` tam zincir (`upgrade head` &rarr; `check` 0 fark &rarr; `downgrade -1` &rarr; `downgrade base` &rarr; `upgrade head` &rarr; `check` 0 fark; SQLite & PostgreSQL 16).
+  - OpenAPI `/openapi.json` tam denetimi (`version == "2.0.0-alpha.4"`, **28** API yolu, sıfır legacy SSR, yanıt şemalarında sıfır `password_hash`/`token_hash`/`fcm_token`) — **100/100 pytest PASSED, 0 uyarı**.
+- **KVKK, Google Play Uyum ve Aşama 4 Güvenlik Denetim Dokümantasyonu:**
+  - `docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md`: Kişisel veri envanteri, minimizasyon, veri saklama/silme politikası (`DELETE /api/v1/devices/me` vs `DELETE /api/v1/users/me`), Google Play *Government Apps* feragatname & resmî kaynak kuralları ve *Data Safety* / *Account Deletion* kontrol listesi.
+  - `docs/SECURITY_CHECKLIST_STAGE4.md`: Aşama 1–4 arası tüm backend güvenlik ve veri bütünlüğü kontrollerinin `VERIFIED` / `OPEN (MANUEL - CANLI DAĞITIM)` / `PLANNED (AŞAMA 5)` tablosu.
+- **Sürüm Hizalaması ve Proje Belgeleri:**
+  - Varsayılan `APP_VERSION` etiketi `2.0.0-alpha.4` ile hizalandı (`app/core/config.py`, `app/schemas/health.py`, `.env.example`).
+  - `docs/API_V1_REFERENCE.md`, `PROJECT_STATUS.md`, `NEXT_STEPS.md`, `CHANGELOG.md` ve `README.md` güncellendi.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 4.2 noktasına dönmek için: `git checkout feature/stage-4-fcm-push-engine` (Aşama 4.3'te şema/Alembic değişikliği yoktur).
+- Aşama 3 checkpoint'ine dönmek için: `alembic downgrade 0005_listings_structured_and_bookmarks` ve `git checkout v2.0.0-alpha.3`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
+## [Aşama 4.2] — Firebase Cloud Messaging (FCM v1) Push Motoru ve Atomik Claim-Before-Send (`feature/stage-4-fcm-push-engine@9a42e09`, `2.0.0-alpha.4` içinde)
 
 ### Eklenenler
 - **Firebase Bağımlılığı ve Güvenli Yapılandırma (`requirements.txt`, `app/config.py`, `app/core/config.py`, `app/core/logging.py`, `.env.example`):**
@@ -25,7 +46,7 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
-## [Unreleased] — Aşama 4.1: Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si (`feature/stage-4-devices-and-kvkk`)
+## [Aşama 4.1] — Cihaz Kayıt, `push_deliveries` (`UNIQUE`) Şeması (`0006`) ve KVKK Veri Silme API'si (`feature/stage-4-devices-and-kvkk@25b8b45`, `2.0.0-alpha.4` içinde)
 
 ### Eklenenler
 - **Veritabanı Modelleri ve Alembic `0006_devices_and_push_deliveries` (`app/models.py`, `alembic/versions/0006_devices_and_push_deliveries.py`):**

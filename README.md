@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`), **Aşama 3 (3.1–3.4)** (`develop@v2.0.0-alpha.3`) ve **Aşama 4.1–4.2** (`devices` + `push_deliveries` `UNIQUE` Alembic `0006`, KVKK cihaz/hesap silme ayrımı API'leri ve atomik `claim-before-send` Firebase Cloud Messaging FCM v1 push motoru) tamamlanmıştır. Sıradaki adımlar Aşama 4 kapanış E2E checkpoint + KVKK belgeleri (4.3) ve Android uygulaması + canlı yayındır (Aşama 5).
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) korunarak; **Aşama 1** (PostgreSQL 16 + Alembic + yedekleme/geri yükleme), **Aşama 2 (2.1–2.5)** (`v2.0.0-alpha.2`), **Aşama 3 (3.1–3.4)** (`v2.0.0-alpha.3`) ve **Aşama 4 (4.1–4.3)** (`develop@v2.0.0-alpha.4`: `devices` + `push_deliveries` `UNIQUE` Alembic `0006`, KVKK cihaz/hesap silme ayrımı API'leri, atomik `claim-before-send` Firebase Cloud Messaging FCM v1 push motoru ve KVKK/Google Play uyum dokümantasyonu) tamamlanmıştır. Backend çekirdeği **100/100 testle** doğrulanmış olup sıradaki adım **Aşama 5 (Kamu Fırsat Android uygulaması + canlı bulut yayını)** aşamasıdır.
 
 ---
 
@@ -66,8 +66,10 @@ kpss-takip/
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
 │   └── restore_pg.py                # pg_restore ayrı veritabanına geri yükleme + bütünlük kontrolü
 ├── docs/
-│   ├── API_V1_REFERENCE.md          # Tüm /api/v1/* uçları, hata kodları ve Android JWT refresh akışı
-│   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 güvenlik & veri bütünlüğü denetim kontrol listesi
+│   ├── API_V1_REFERENCE.md          # Tüm 28 /api/v1/* ucu, hata kodları, FCM yükü ve Android JWT refresh akışı
+│   ├── KVKK_AND_PLAY_STORE_COMPLIANCE.md # KVKK veri envanteri, silme politikası ve Google Play uyum rehberi
+│   ├── SECURITY_CHECKLIST_STAGE4.md # Aşama 1-4 güvenlik, veri bütünlüğü, FCM ve KVKK denetim listesi
+│   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 tarihsel güvenlik denetim kontrol listesi
 │   ├── DATABASE_SETUP.md            # Yerel/üretim PostgreSQL ve Alembic kurulum rehberi
 │   ├── DATABASE_MIGRATION.md        # SQLite -> PostgreSQL veri aktarım ve doğrulama rehberi
 │   ├── DATABASE_BACKUP_RESTORE.md   # Yedekleme, şifreleme, saklama (14-30 gün) ve geri yükleme
@@ -88,7 +90,8 @@ kpss-takip/
 │   ├── test_stage2_e2e_checkpoint.py       # Aşama 2.5 uçtan uca E2E, OpenAPI, fail-closed ve Alembic tam zincir testleri
 │   ├── test_stage3_e2e_checkpoint.py       # Aşama 3.4 tam yaşam döngüsü E2E, paylaşımlı Redis rate limit ve Alembic 0001-0005 testleri
 │   ├── test_devices_and_kvkk_stage4_1.py   # Aşama 4.1 Alembic 0006, UNIQUE push_deliveries, cihaz/IDOR ve KVKK silme testleri
-│   └── test_fcm_push_engine_stage4_2.py    # Aşama 4.2 FCM v1 push motoru, PG16 eşzamanlı claim-before-send, retry ve token temizliği testleri
+│   ├── test_fcm_push_engine_stage4_2.py    # Aşama 4.2 FCM v1 push motoru, PG16 eşzamanlı claim-before-send, retry ve token temizliği testleri
+│   └── test_stage4_e2e_checkpoint.py       # Aşama 4.3 tam yaşam döngüsü E2E, Alembic 0001-0006 tam zincir ve 28-yol OpenAPI testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -120,7 +123,7 @@ DB_POOL_RECYCLE=1800
 
 # FastAPI REST API ayarları
 APP_NAME=Kamu Fırsat API (KPSS Ortaöğretim)
-APP_VERSION=2.0.0-alpha.3
+APP_VERSION=2.0.0-alpha.4
 API_V1_PREFIX=/api/v1
 API_DOCS_ENABLED=true
 CORS_ALLOWED_ORIGINS=
@@ -270,14 +273,14 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Aşama 4.1–4.2 + Mevcut Regresyon Testleri — 96 test)
+# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Aşama 4.1–4.3 + Mevcut Regresyon Testleri — 100 test)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 4.2 FCM push motoru ve PG16 çoklu worker claim-before-send testleri
-python -m pytest tests/test_fcm_push_engine_stage4_2.py -v
+# Sadece Aşama 4.3 uçtan uca E2E, Alembic 0001-0006 tam zincir ve OpenAPI 28-yol checkpoint testleri
+python -m pytest tests/test_stage4_e2e_checkpoint.py -v
 ```
 
 ---
@@ -285,6 +288,6 @@ python -m pytest tests/test_fcm_push_engine_stage4_2.py -v
 ## 7. Git Branch Düzeni ve İlgili Belgeler
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
-- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.3`** Aşama 3 checkpoint'i; önceki checkpoint: `v2.0.0-alpha.2`).
-- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`).
-- Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/SECURITY_CHECKLIST_STAGE2.md](docs/SECURITY_CHECKLIST_STAGE2.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
+- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.4`** Aşama 4 checkpoint'i; önceki checkpoint'ler: `v2.0.0-alpha.3`, `v2.0.0-alpha.2`).
+- **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`, `feature/stage-4-*`).
+- Belgeler: [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md) · [docs/SECURITY_CHECKLIST_STAGE4.md](docs/SECURITY_CHECKLIST_STAGE4.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)

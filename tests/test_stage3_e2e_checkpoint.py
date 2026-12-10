@@ -600,7 +600,7 @@ def test_stage3_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
             assert resp.status_code == 200
             spec = resp.json()
 
-        assert spec["info"]["version"] == "2.0.0-alpha.3"
+        assert spec["info"]["version"] == get_api_settings().app_version
         paths = spec["paths"]
         assert len(paths) >= 23
 

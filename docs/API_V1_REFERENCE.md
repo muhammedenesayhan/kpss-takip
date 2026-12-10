@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.3`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-alpha.4`)
 
-Bu belge, **Aşama 2 (2.1–2.5)** ve **Aşama 3 (3.1–3.4)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü) ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2 (2.1–2.5)**, **Aşama 3 (3.1–3.4)** ve **Aşama 4 (4.1–4.3)** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **28** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve gelecek **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -328,3 +328,18 @@ Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemoryS
 - **Atomik Sliding-Window:** Yarış durumlarını (race condition) önlemek için `ZREMRANGEBYSCORE` / `ZCARD` / `ZADD` / `PEXPIRE` adımları tek bir Redis Lua betiği içinde atomik çalıştırılır.
 - **Güvenli Hata Toleransı (Safe Fallback):** Redis geçici olarak erişilemez olursa (`ConnectionError`, `TimeoutError`) servis çökmez ve hız sınırı kapatılmaz; otomatik olarak yerel `InMemorySlidingWindowStore` fallback'ine düşülür ve `app.core.rate_limit` uyarı logu yazar.
 - **Sır Maskeleme:** `app/core/logging.py` içindeki `SecretMaskingFilter`, `redis://` ve `rediss://` URL'lerindeki parolaları (`user:PASS@` ve `:PASS@`) hem uyarı loglarında hem hata kayıtlarında otomatik olarak `***` ile maskeler.
+
+---
+
+## 6. Android FCM v1 Push Yükü ve Deep Link Sözleşmesi (Aşama 4.2–4.3)
+
+`ENABLE_FCM_NOTIFICATIONS=true` ve Firebase servis hesabı yapılandırıldığında `app/notifications/` motoru tüm `data` alanlarını FCM v1 standardına uygun olarak `string` değerlerle gönderir:
+
+| Olay Türü (`data.type`) | Android Kanalı (`channel_id`) | `screen` | `deep_link` |
+| :--- | :--- | :--- | :--- |
+| `new_listing` | `new_listings` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `deadline_3d` / `deadline_1d` | `deadline_urgent` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `cancelled` | `status_alerts` | `detail` | `kamufirsat://listing/{listing_id}` |
+| `daily_digest` (`listing_id=""`) | `daily_digest` | `home` | `kamufirsat://home` |
+
+- İlgili uyum ve KVKK ayrıntıları için: [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](KVKK_AND_PLAY_STORE_COMPLIANCE.md) ve [docs/SECURITY_CHECKLIST_STAGE4.md](SECURITY_CHECKLIST_STAGE4.md).
