@@ -5,7 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,13 +20,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
@@ -43,10 +55,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,12 +69,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kamufirsat.app.BuildConfig
+import com.kamufirsat.app.core.preferences.AccentPalette
+import com.kamufirsat.app.core.preferences.ThemeMode
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.SafeUrlOpener
 import com.kamufirsat.app.core.util.TurkeyProvinces
@@ -73,6 +91,13 @@ import com.kamufirsat.app.ui.components.AuthRequiredCard
 import com.kamufirsat.app.ui.components.DisclaimerCard
 import com.kamufirsat.app.ui.components.InfoKeyValueRow
 import com.kamufirsat.app.ui.components.OFFICIAL_DISCLAIMER_TEXT
+import com.kamufirsat.app.ui.components.StatusPill
+import com.kamufirsat.app.ui.theme.KamuFirsatColors
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
+import com.kamufirsat.app.ui.theme.previewAccent
+import com.kamufirsat.app.ui.theme.previewPrimary
+import com.kamufirsat.app.ui.theme.previewSoft
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,9 +105,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateToAuth: () -> Unit,
     onShowSnackbar: (String) -> Unit,
+    onOpenOnboarding: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPasswordDialog by remember { mutableStateOf(false) }
+    var showVerifyEmailDialog by remember { mutableStateOf(false) }
     var showDeleteDevicesDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
@@ -95,8 +122,15 @@ fun SettingsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
             title = { Text("Ayarlar ve Hesap", style = MaterialTheme.typography.titleLarge) },
             actions = {
                 IconButton(onClick = { viewModel.refreshAll() }) {
@@ -110,6 +144,17 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 0. Görünüm ve Tasarım Dili (4 Tema Modu + 4 Renk Paleti + Tercih Sihirbazı)
+            item(key = "appearance_and_onboarding") {
+                AppearanceAndOnboardingCard(
+                    selectedThemeMode = state.themeMode,
+                    selectedAccentPalette = state.accentPalette,
+                    onSelectThemeMode = { viewModel.setThemeMode(it) },
+                    onSelectAccentPalette = { viewModel.setAccentPalette(it) },
+                    onOpenOnboarding = onOpenOnboarding,
+                )
+            }
+
             if (!state.isLoggedIn) {
                 item {
                     AuthRequiredCard(
@@ -127,6 +172,8 @@ fun SettingsScreen(
                         onSaveProfile = { name, type, score, city ->
                             viewModel.updateProfile(name, type, score, city)
                         },
+                        onRequestEmailVerification = { viewModel.requestEmailVerification() },
+                        onOpenVerifyEmailDialog = { showVerifyEmailDialog = true },
                     )
                 }
 
@@ -230,6 +277,16 @@ fun SettingsScreen(
         )
     }
 
+    if (showVerifyEmailDialog) {
+        VerifyEmailDialog(
+            onDismiss = { showVerifyEmailDialog = false },
+            onConfirm = { code ->
+                viewModel.confirmEmailVerification(code)
+                showVerifyEmailDialog = false
+            },
+        )
+    }
+
     if (showDeleteDevicesDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDevicesDialog = false },
@@ -270,12 +327,336 @@ fun SettingsScreen(
     }
 }
 
+@Composable
+private fun AppearanceAndOnboardingCard(
+    selectedThemeMode: ThemeMode,
+    selectedAccentPalette: AccentPalette,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onSelectAccentPalette: (AccentPalette) -> Unit,
+    onOpenOnboarding: () -> Unit,
+) {
+    val extendedColors = MaterialTheme.kamuColors
+    val themeModeRows = remember { ThemeMode.entries.chunked(2) }
+    val paletteRows = remember { AccentPalette.entries.chunked(2) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
+        border = BorderStroke(
+            KamuFirsatTokens.BorderHairline,
+            extendedColors.hairline,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(KamuFirsatTokens.SpaceLg),
+            verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceLg),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Görünüm ve Tasarım Dili",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "AMOLED Saf Siyah dâhil 4 tema modu ve 4 kurumsal renk paletini anında değiştirin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.textMuted,
+                )
+            }
+
+            // 1. Tema Modu (2x2 temiz border-first ızgara)
+            Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                Text(
+                    text = "Tema Modu",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                    themeModeRows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+                        ) {
+                            rowItems.forEach { mode ->
+                                ThemeModeOptionTile(
+                                    mode = mode,
+                                    isSelected = mode == selectedThemeMode,
+                                    onClick = { onSelectThemeMode(mode) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = extendedColors.hairline)
+
+            // 2. Renk Paleti (2x2 canlı önizlemeli kartlar)
+            Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                Text(
+                    text = "Renk Paleti",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                    paletteRows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+                        ) {
+                            rowItems.forEach { palette ->
+                                AccentPaletteSwatchCard(
+                                    palette = palette,
+                                    isSelected = palette == selectedAccentPalette,
+                                    onClick = { onSelectAccentPalette(palette) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = extendedColors.hairline)
+
+            // 3. Tercih Sihirbazı satırı
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = KamuFirsatTokens.TouchTargetMin)
+                    .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+                    .clickable(onClick = onOpenOnboarding),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = KamuFirsatTokens.SpaceSm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tercih Sihirbazını Yeniden Aç",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Bana Uygun filtresi için KPSS puan türü ve il tercihlerini güncelle",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extendedColors.textMuted,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Tercih sihirbazını aç",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeOptionTile(
+    mode: ThemeMode,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extendedColors = MaterialTheme.kamuColors
+    val subtitle = when (mode) {
+        ThemeMode.SYSTEM -> "Otomatik"
+        ThemeMode.LIGHT -> "Editoryal"
+        ThemeMode.DARK -> "Derin Arduvaz"
+        ThemeMode.AMOLED_BLACK -> "OLED #000000"
+    }
+    val previewFill = when (mode) {
+        ThemeMode.SYSTEM -> MaterialTheme.colorScheme.primaryContainer
+        ThemeMode.LIGHT -> KamuFirsatColors.LightCanvas
+        ThemeMode.DARK -> KamuFirsatColors.DarkCanvas
+        ThemeMode.AMOLED_BLACK -> KamuFirsatColors.AmoledCanvas
+    }
+    val previewBorder = when (mode) {
+        ThemeMode.SYSTEM -> MaterialTheme.colorScheme.primary
+        ThemeMode.LIGHT -> KamuFirsatColors.LightBorderStrong
+        ThemeMode.DARK -> KamuFirsatColors.DarkBorderStrong
+        ThemeMode.AMOLED_BLACK -> KamuFirsatColors.AmoledBorderStrong
+    }
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+            .clickable(onClick = onClick),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            extendedColors.surfaceSubtle
+        },
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+        border = BorderStroke(
+            width = if (isSelected) KamuFirsatTokens.BorderEmphasis else KamuFirsatTokens.BorderHairline,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else extendedColors.hairline,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = KamuFirsatTokens.SpaceMd, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(previewFill)
+                    .border(width = 1.5.dp, color = previewBorder, shape = CircleShape),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extendedColors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = "Seçili",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentPaletteSwatchCard(
+    palette: AccentPalette,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extendedColors = MaterialTheme.kamuColors
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 84.dp)
+            .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+            .clickable(onClick = onClick),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+        } else {
+            extendedColors.surfaceSubtle
+        },
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+        border = BorderStroke(
+            width = if (isSelected) KamuFirsatTokens.BorderEmphasis else KamuFirsatTokens.BorderHairline,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else extendedColors.hairline,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(KamuFirsatTokens.SpaceMd),
+            verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(
+                        palette.previewPrimary,
+                        palette.previewSoft,
+                        palette.previewAccent,
+                    ).forEach { swatchColor ->
+                        Box(
+                            modifier = Modifier
+                                .size(15.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .border(
+                                    width = 1.dp,
+                                    color = extendedColors.borderStrong.copy(alpha = 0.7f),
+                                    shape = CircleShape,
+                                ),
+                        )
+                    }
+                }
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = "Seçili palet",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = palette.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = palette.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.textMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileSectionCard(
     profile: UserPublicDto?,
     isSaving: Boolean,
     onSaveProfile: (String, String?, Double?, String?) -> Unit,
+    onRequestEmailVerification: () -> Unit,
+    onOpenVerifyEmailDialog: () -> Unit,
 ) {
     var fullName by remember(profile?.fullName) { mutableStateOf(profile?.fullName.orEmpty()) }
     var kpssType by remember(profile?.kpssScoreType) { mutableStateOf(profile?.kpssScoreType) }
@@ -286,15 +667,60 @@ private fun ProfileSectionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Profil Bilgilerim", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Profil Bilgilerim", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                if (profile != null) {
+                    StatusPill(
+                        text = if (profile.isVerified) "E-posta Doğrulandı" else "Doğrulanmadı",
+                        containerColor = if (profile.isVerified) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        },
+                        contentColor = if (profile.isVerified) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        },
+                    )
+                }
+            }
             if (profile != null) {
                 InfoKeyValueRow("E-posta", profile.email)
+                if (!profile.isVerified) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onRequestEmailVerification,
+                            enabled = !isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Doğrulama Kodu İste")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenVerifyEmailDialog,
+                            enabled = !isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Kodu Gir")
+                        }
+                    }
+                }
             }
             OutlinedTextField(
                 value = fullName,
@@ -406,7 +832,10 @@ private fun PreferencesSectionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -542,7 +971,10 @@ private fun SecurityAndSessionsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -636,7 +1068,10 @@ private fun KvkkDataManagementCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -710,7 +1145,10 @@ private fun NotificationPermissionCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -764,7 +1202,10 @@ private fun SourcesStatusSummaryCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -808,6 +1249,45 @@ private fun SourcesStatusSummaryCard(
             }
         }
     }
+}
+
+@Composable
+private fun VerifyEmailDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (token: String) -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("E-posta Adresini Doğrula") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "E-posta adresinize gönderilen tek kullanımlık doğrulama kodunu girin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text("Doğrulama Kodu") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(code) }) {
+                Text("Doğrula")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("İptal")
+            }
+        },
+    )
 }
 
 @Composable

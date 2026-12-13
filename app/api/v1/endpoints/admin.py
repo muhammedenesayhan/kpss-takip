@@ -17,8 +17,16 @@ from app.schemas.admin import (
     AdminStatusUpdateResponse,
     AdminUserListResponse,
 )
+from app.schemas.report import (
+    AdminReportItemResponse,
+    AdminReportListResponse,
+    AdminReportUpdateRequest,
+    ReportReason,
+    ReportStatus,
+)
 from app.schemas.user import UserPublicResponse
 from app.services.admin_service import AdminService
+from app.services.report_service import ReportService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -122,4 +130,53 @@ def admin_update_user_status(
     return AdminStatusUpdateResponse(
         user=UserPublicResponse.model_validate(updated),
         revoked_sessions=revoked,
+    )
+
+
+@router.get(
+    "/reports",
+    response_model=AdminReportListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Hatalı İlan Bildirimlerini Listele (Admin)",
+    description=(
+        "Sayfalanmış hatalı ilan bildirimlerini ilan başlığı ve kurum bilgisiyle döndürür "
+        "(ip_hash veya ham IP adresi asla döndürülmez)."
+    ),
+)
+def admin_list_reports(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    report_status: ReportStatus | None = Query(default=None, alias="status"),
+    reason: ReportReason | None = Query(default=None),
+    _: AuthenticatedContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminReportListResponse:
+    return ReportService(db).list_reports(
+        page=page,
+        limit=limit,
+        status=report_status,
+        reason=reason,
+    )
+
+
+@router.patch(
+    "/reports/{report_id}",
+    response_model=AdminReportItemResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Hatalı İlan Bildirimi Durumunu Güncelle (Admin)",
+    description=(
+        "Bildirim durumunu 'reviewed', 'resolved' veya 'dismissed' olarak günceller, "
+        "reviewed_at zaman damgasını işler ve denetim kaydı oluşturur."
+    ),
+)
+def admin_update_report_status(
+    report_id: uuid.UUID,
+    payload: AdminReportUpdateRequest,
+    auth: AuthenticatedContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminReportItemResponse:
+    return ReportService(db).update_report_status(
+        actor=auth.user,
+        report_id=report_id,
+        new_status=payload.status,
     )

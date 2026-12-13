@@ -133,3 +133,62 @@ class SessionListResponse(BaseModel):
 
     sessions: list[SessionItemResponse]
     total: int = Field(..., ge=0)
+
+
+class PasswordResetRequest(BaseModel):
+    """POST /api/v1/auth/password-reset/request şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(..., max_length=255)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, v: object) -> object:
+        if isinstance(v, str):
+            return normalize_email(v)
+        return v
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """POST /api/v1/auth/password-reset/confirm şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=6, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("token", mode="before")
+    @classmethod
+    def _clean_token(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+
+class EmailVerificationConfirmRequest(BaseModel):
+    """POST /api/v1/auth/email-verification/confirm şeması."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("token", mode="before")
+    @classmethod
+    def _clean_token(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
+
+class AuthActionResponse(BaseModel):
+    """Şifre sıfırlama ve e-posta doğrulama yanıt şeması (ham token ASLA içermez)."""
+
+    message: str
+    already_verified: bool | None = None
+    revoked_sessions: int | None = Field(default=None, ge=0)

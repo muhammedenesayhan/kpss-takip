@@ -216,7 +216,7 @@ class ApiSettings:
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
-    app_version: str = "2.0.0-rc.1"
+    app_version: str = "2.0.0-rc.2"
     api_v1_prefix: str = "/api/v1"
     app_env: str = "development"
     docs_enabled: bool = True
@@ -241,6 +241,9 @@ class ApiSettings:
     rate_limit_register_per_min: int = 5
     rate_limit_refresh_per_min: int = 20
     rate_limit_password_per_min: int = 5
+    rate_limit_auth_recovery_per_min: int = 3
+    rate_limit_auth_recovery_confirm_per_min: int = 5
+    rate_limit_listing_report_per_min: int = 5
     rate_limit_general_per_min: int = 120
     rate_limit_redis_url: str = field(default="", repr=False)
     rate_limit_redis_prefix: str = "kamu_firsat:rl"
@@ -259,6 +262,16 @@ class ApiSettings:
     firebase_credentials_file: str = ""
     fcm_max_retries: int = 3
     fcm_batch_size: int = 500
+
+    # Hesap kurtarma ve e-posta doğrulama işlemsel e-posta ayarları (eski ilan SMTP'den izole)
+    auth_mail_enabled: bool = False
+    auth_smtp_host: str = ""
+    auth_smtp_port: int = 587
+    auth_smtp_user: str = ""
+    auth_smtp_password: str = field(default="", repr=False)
+    auth_mail_from: str = ""
+    password_reset_token_expire_minutes: int = 15
+    email_verify_token_expire_hours: int = 24
 
     @property
     def is_production(self) -> bool:
@@ -308,7 +321,7 @@ def get_api_settings() -> ApiSettings:
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
         or "Kamu Fırsat API (KPSS Ortaöğretim)",
         service_slug="kamu-firsat-api",
-        app_version=os.getenv("APP_VERSION", "2.0.0-rc.1").strip() or "2.0.0-rc.1",
+        app_version=os.getenv("APP_VERSION", "2.0.0-rc.2").strip() or "2.0.0-rc.2",
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
@@ -346,6 +359,15 @@ def get_api_settings() -> ApiSettings:
         rate_limit_password_per_min=_parse_int(
             os.getenv("RATE_LIMIT_PASSWORD_PER_MIN"), default=5, minimum=1, maximum=10000
         ),
+        rate_limit_auth_recovery_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_AUTH_RECOVERY_PER_MIN"), default=3, minimum=1, maximum=10000
+        ),
+        rate_limit_auth_recovery_confirm_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_AUTH_RECOVERY_CONFIRM_PER_MIN"), default=5, minimum=1, maximum=10000
+        ),
+        rate_limit_listing_report_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_LISTING_REPORT_PER_MIN"), default=5, minimum=1, maximum=10000
+        ),
         rate_limit_general_per_min=_parse_int(
             os.getenv("RATE_LIMIT_GENERAL_PER_MIN"), default=120, minimum=1, maximum=100000
         ),
@@ -368,6 +390,18 @@ def get_api_settings() -> ApiSettings:
         firebase_credentials_file=base.firebase_credentials_file,
         fcm_max_retries=base.fcm_max_retries,
         fcm_batch_size=base.fcm_batch_size,
+        auth_mail_enabled=_parse_bool(os.getenv("AUTH_MAIL_ENABLED"), default=False),
+        auth_smtp_host=os.getenv("AUTH_SMTP_HOST", "").strip(),
+        auth_smtp_port=_parse_int(os.getenv("AUTH_SMTP_PORT"), default=587, minimum=1, maximum=65535),
+        auth_smtp_user=os.getenv("AUTH_SMTP_USER", "").strip(),
+        auth_smtp_password=os.getenv("AUTH_SMTP_PASSWORD", "").strip(),
+        auth_mail_from=os.getenv("AUTH_MAIL_FROM", "").strip(),
+        password_reset_token_expire_minutes=_parse_int(
+            os.getenv("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES"), default=15, minimum=5, maximum=120
+        ),
+        email_verify_token_expire_hours=_parse_int(
+            os.getenv("EMAIL_VERIFY_TOKEN_EXPIRE_HOURS"), default=24, minimum=1, maximum=168
+        ),
     )
 
 

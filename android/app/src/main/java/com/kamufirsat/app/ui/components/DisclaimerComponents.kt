@@ -1,11 +1,13 @@
 package com.kamufirsat.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -20,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 const val OFFICIAL_DISCLAIMER_TEXT =
     "Kamu Fırsat bağımsız bir bilgilendirme uygulamasıdır; hiçbir devlet kurumunu temsil etmez. " +
@@ -30,10 +34,12 @@ fun DisclaimerBanner(
     modifier: Modifier = Modifier,
     text: String = OFFICIAL_DISCLAIMER_TEXT,
 ) {
+    val extendedColors = MaterialTheme.kamuColors
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        shape = MaterialTheme.shapes.medium,
+        color = extendedColors.surfaceSubtle,
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -51,7 +57,7 @@ fun DisclaimerBanner(
             Text(
                 text = text.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = extendedColors.textMuted,
             )
         }
     }
@@ -64,11 +70,13 @@ fun DisclaimerCard(
     text: String = OFFICIAL_DISCLAIMER_TEXT,
     extraNotice: String? = null,
 ) {
+    val extendedColors = MaterialTheme.kamuColors
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        ),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
+        colors = CardDefaults.cardColors(containerColor = extendedColors.surfaceSubtle),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -100,7 +108,7 @@ fun DisclaimerCard(
                 Text(
                     text = extraNotice,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = extendedColors.textMuted,
                 )
             }
         }

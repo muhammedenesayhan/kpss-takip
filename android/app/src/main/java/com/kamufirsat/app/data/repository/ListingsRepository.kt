@@ -2,12 +2,18 @@ package com.kamufirsat.app.data.repository
 
 import com.kamufirsat.app.core.network.ApiResult
 import com.kamufirsat.app.core.network.safeApiCall
+import com.kamufirsat.app.core.util.InstitutionDetail
+import com.kamufirsat.app.core.util.InstitutionSummary
+import com.kamufirsat.app.core.util.ListingReportReason
+import com.kamufirsat.app.core.util.toDomain
 import com.kamufirsat.app.data.local.dao.ListingDao
 import com.kamufirsat.app.data.local.dao.SyncMetadataDao
 import com.kamufirsat.app.data.local.entity.ListingEntity
 import com.kamufirsat.app.data.local.entity.SyncMetadataEntity
 import com.kamufirsat.app.data.mapper.EntityMappers.toEntity
 import com.kamufirsat.app.data.remote.api.ListingsApi
+import com.kamufirsat.app.data.remote.dto.ListingReportCreateRequestDto
+import com.kamufirsat.app.data.remote.dto.ListingReportResponseDto
 import com.kamufirsat.app.data.remote.dto.MetaResponseDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
@@ -34,6 +40,14 @@ data class ListingQueryParams(
 
 data class ListingPageResult(
     val items: List<ListingEntity>,
+    val total: Int,
+    val hasNext: Boolean,
+    val serverTimeUtc: String,
+    val disclaimer: String,
+)
+
+data class InstitutionPageResult(
+    val items: List<InstitutionSummary>,
     val total: Int,
     val hasNext: Boolean,
     val serverTimeUtc: String,
@@ -202,6 +216,94 @@ class ListingsRepository(
             is ApiResult.Error -> result
             is ApiResult.NetworkError -> result
         }
+    }
+
+    suspend fun fetchInstitutions(
+        params: ListingQueryParams,
+        institutionSort: String = "deadline_asc",
+    ): ApiResult<InstitutionPageResult> {
+        val normalizedSort = when (institutionSort) {
+            "listing_count_desc", "name_asc", "deadline_asc" -> institutionSort
+            else -> "deadline_asc"
+        }
+        return when (
+            val result = safeApiCall {
+                listingsApi.getInstitutions(
+                    tab = params.tab,
+                    city = params.city?.takeIf { it.isNotBlank() },
+                    includeNationwide = if (params.city.isNullOrBlank()) null else params.includeNationwide,
+                    kpssType = params.kpssType?.takeIf { it.isNotBlank() },
+                    maxMinScore = params.maxMinScore,
+                    includeSpecial = params.includeSpecial,
+                    query = params.query?.trim()?.takeIf { it.isNotBlank() },
+                    sort = normalizedSort,
+                    page = params.page,
+                    limit = params.limit,
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val body = result.data
+                ApiResult.Success(
+                    InstitutionPageResult(
+                        items = body.items.map { it.toDomain() },
+                        total = body.total,
+                        hasNext = body.hasNext,
+                        serverTimeUtc = body.serverTimeUtc,
+                        disclaimer = body.disclaimer,
+                    ),
+                )
+            }
+            is ApiResult.Error -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    suspend fun fetchInstitutionDetail(
+        institutionName: String,
+        params: ListingQueryParams = ListingQueryParams(),
+    ): ApiResult<InstitutionDetail> {
+        return when (
+            val result = safeApiCall {
+                listingsApi.getInstitutionDetail(
+                    name = institutionName,
+                    tab = params.tab,
+                    city = params.city?.takeIf { it.isNotBlank() },
+                    includeNationwide = if (params.city.isNullOrBlank()) null else params.includeNationwide,
+                    kpssType = params.kpssType?.takeIf { it.isNotBlank() },
+                    maxMinScore = params.maxMinScore,
+                    includeSpecial = params.includeSpecial,
+                )
+            }
+        ) {
+            is ApiResult.Success -> {
+                val body = result.data
+                if (body.listings.isNotEmpty()) {
+                    val entities = body.listings.map { dto ->
+                        val existing = listingDao.getById(dto.id)
+                        dto.toEntity(json = json, existing = existing)
+                    }
+                    listingDao.upsertAll(entities)
+                }
+                ApiResult.Success(body.toDomain())
+            }
+            is ApiResult.Error -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    suspend fun reportListing(
+        listingId: Int,
+        reason: ListingReportReason,
+        note: String = "",
+    ): ApiResult<ListingReportResponseDto> = safeApiCall {
+        listingsApi.reportListing(
+            listingId = listingId,
+            request = ListingReportCreateRequestDto(
+                reason = reason.apiValue,
+                note = note.trim().take(500),
+            ),
+        )
     }
 
     suspend fun fetchMeta(): ApiResult<MetaResponseDto> {

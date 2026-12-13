@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kamufirsat.app.core.network.ApiResult
+import com.kamufirsat.app.core.preferences.AccentPalette
+import com.kamufirsat.app.core.preferences.AppPreferencesStore
+import com.kamufirsat.app.core.preferences.InMemoryAppPreferencesStore
+import com.kamufirsat.app.core.preferences.ThemeMode
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.PasswordValidator
 import com.kamufirsat.app.data.local.entity.PreferenceEntity
@@ -26,6 +30,8 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val isLoggedIn: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val accentPalette: AccentPalette = AccentPalette.CIVIC_COBALT,
     val profile: UserPublicDto? = null,
     val sessions: List<SessionItemDto> = emptyList(),
     val preference: PreferenceEntity? = null,
@@ -46,10 +52,15 @@ class SettingsViewModel(
     private val userDataRepository: UserDataRepository,
     private val listingsRepository: ListingsRepository,
     autoLoad: Boolean = true,
+    private val appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        SettingsUiState(isLoggedIn = authRepository.isLoggedIn()),
+        SettingsUiState(
+            isLoggedIn = authRepository.isLoggedIn(),
+            themeMode = appPreferencesStore.themeMode.value,
+            accentPalette = appPreferencesStore.accentPalette.value,
+        ),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -57,6 +68,18 @@ class SettingsViewModel(
     val events: SharedFlow<SettingsUiEvent> = _events.asSharedFlow()
 
     init {
+        viewModelScope.launch {
+            appPreferencesStore.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+
+        viewModelScope.launch {
+            appPreferencesStore.accentPalette.collect { palette ->
+                _uiState.update { it.copy(accentPalette = palette) }
+            }
+        }
+
         viewModelScope.launch {
             userDataRepository.observePreferences().collect { pref ->
                 _uiState.update { it.copy(preference = pref) }
@@ -88,6 +111,14 @@ class SettingsViewModel(
                 loadAccountData()
             }
         }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        appPreferencesStore.setThemeMode(mode)
+    }
+
+    fun setAccentPalette(palette: AccentPalette) {
+        appPreferencesStore.setAccentPalette(palette)
     }
 
     fun refreshAll() {
@@ -154,6 +185,69 @@ class SettingsViewModel(
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isSaving = false, profile = result.data) }
                     _events.tryEmit(SettingsUiEvent.ShowMessage("Profil bilgileriniz güncellendi."))
+                }
+                is ApiResult.Error -> {
+                    val msg = ListingFormatters.formatApiError(result.error)
+                    _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.message))
+                }
+            }
+        }
+    }
+
+    fun requestEmailVerification() {
+        if (!authRepository.refreshAuthState()) return
+        _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.requestEmailVerification()) {
+                is ApiResult.Success -> {
+                    val alreadyVerified = result.data.alreadyVerified == true
+                    _uiState.update { state ->
+                        state.copy(
+                            isSaving = false,
+                            profile = if (alreadyVerified) state.profile?.copy(isVerified = true) else state.profile,
+                            statusMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.data.message))
+                }
+                is ApiResult.Error -> {
+                    val msg = ListingFormatters.formatApiError(result.error)
+                    _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.message))
+                }
+            }
+        }
+    }
+
+    fun confirmEmailVerification(token: String) {
+        val cleaned = token.trim()
+        if (cleaned.length < 6) {
+            val msg = "Lütfen geçerli bir doğrulama kodu girin."
+            _uiState.update { it.copy(errorMessage = msg) }
+            _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+            return
+        }
+        _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.confirmEmailVerification(cleaned)) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isSaving = false,
+                            profile = state.profile?.copy(isVerified = true),
+                            statusMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.data.message))
                 }
                 is ApiResult.Error -> {
                     val msg = ListingFormatters.formatApiError(result.error)
@@ -345,10 +439,16 @@ class SettingsViewModel(
             authRepository: AuthRepository,
             userDataRepository: UserDataRepository,
             listingsRepository: ListingsRepository,
+            appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SettingsViewModel(authRepository, userDataRepository, listingsRepository) as T
+                SettingsViewModel(
+                    authRepository = authRepository,
+                    userDataRepository = userDataRepository,
+                    listingsRepository = listingsRepository,
+                    appPreferencesStore = appPreferencesStore,
+                ) as T
         }
     }
 }

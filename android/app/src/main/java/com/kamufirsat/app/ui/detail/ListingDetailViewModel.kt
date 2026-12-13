@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kamufirsat.app.core.network.ApiResult
 import com.kamufirsat.app.core.util.ListingFormatters
+import com.kamufirsat.app.core.util.ListingReportReason
 import com.kamufirsat.app.core.util.PositionBreakdownItem
 import com.kamufirsat.app.data.local.entity.ListingEntity
 import com.kamufirsat.app.data.repository.AuthRepository
@@ -27,6 +28,8 @@ data class ListingDetailUiState(
     val isOfflineFallback: Boolean = false,
     val errorMessage: String? = null,
     val isBookmarkBusy: Boolean = false,
+    val isReporting: Boolean = false,
+    val reportSubmitted: Boolean = false,
 )
 
 sealed interface ListingDetailEvent {
@@ -39,6 +42,7 @@ class ListingDetailViewModel(
     private val listingsRepository: ListingsRepository,
     private val userDataRepository: UserDataRepository,
     private val authRepository: AuthRepository,
+    autoLoad: Boolean = true,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ListingDetailUiState())
@@ -67,7 +71,9 @@ class ListingDetailViewModel(
                 _uiState.update { it.copy(bookmarkNote = cachedBookmark.note) }
             }
         }
-        refresh()
+        if (autoLoad) {
+            refresh()
+        }
     }
 
     fun refresh() {
@@ -174,6 +180,37 @@ class ListingDetailViewModel(
                     _events.tryEmit(ListingDetailEvent.ShowMessage(ListingFormatters.formatApiError(result.error)))
                 }
                 is ApiResult.NetworkError -> {
+                    _events.tryEmit(ListingDetailEvent.ShowMessage(result.message))
+                }
+            }
+        }
+    }
+
+    fun submitReport(reason: ListingReportReason, note: String) {
+        if (_uiState.value.isReporting) return
+        _uiState.update { it.copy(isReporting = true) }
+        viewModelScope.launch {
+            when (val result = listingsRepository.reportListing(listingId, reason, note)) {
+                is ApiResult.Success -> {
+                    val message = result.data.message.ifBlank {
+                        "Bildiriminiz alındı. İnceleme için teşekkür ederiz."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isReporting = false,
+                            reportSubmitted = true,
+                        )
+                    }
+                    _events.tryEmit(ListingDetailEvent.ShowMessage(message))
+                }
+                is ApiResult.Error -> {
+                    _uiState.update { it.copy(isReporting = false) }
+                    _events.tryEmit(
+                        ListingDetailEvent.ShowMessage(ListingFormatters.formatApiError(result.error)),
+                    )
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isReporting = false) }
                     _events.tryEmit(ListingDetailEvent.ShowMessage(result.message))
                 }
             }

@@ -4,6 +4,134 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-rc.2] — 2026-12-13 (Doğrulanmış Release Candidate — `develop`, Aşama 5.5–5.9 Birleşimi)
+
+### Öne Çıkanlar (`v2.0.0-rc.2`)
+- **Sürüm Hizalaması:** Backend `APP_VERSION` (`app/core/config.py`, `app/schemas/health.py`, `.env.example`) ve Android (`versionCode = 2`, `versionName = "2.0.0-rc.2"`) **`2.0.0-rc.2`** olarak güncellendi.
+- **Birleştirilen Aşamalar (`develop@v2.0.0-rc.2`):**
+  - **Aşama 5.5:** Parola sıfırlama & e-posta doğrulama (`0007_add_auth_action_tokens`, izole `AuthMailTransport`), Android Infinite Scroll, özgün Adaptive İkon & Android 12+ Splash Screen.
+  - **Aşama 5.6:** Kurum odaklı ana sayfa (`GET /api/v1/institutions`) ve ayrı Pozisyonlar/İller sekmeli Kurum Detay (`GET /api/v1/institutions/detail`).
+  - **Aşama 5.7:** 2 adımlı Onboarding sihirbazı, `Bana Uygun` kişiselleştirilmiş filtre, Paylaş/Takvim, Shimmer iskelet yükleyiciler, Hatalı İlan Bildirimi (`0008_add_listing_reports`, 37 OpenAPI yolu) & `scripts/check_scrapers_health.py` CLI.
+  - **Aşama 5.8:** `DESIGN.md` v3.0 (Linear/Vercel/Stripe/Apple/Raycast/InspoAI/Figma benchmark), 6 çevrimdışı Türkçe `.ttf` yazı tipi (`Plus Jakarta Sans` + `Inter`), 4 tema modu (gerçek `#000000` **AMOLED Saf Siyah** dahil) ve 4 canlı renk paleti.
+  - **Aşama 5.9:** 40 canlı doğrulanmış yüksek çözünürlüklü SVG/PNG resmi kurum logosu, `coil-svg:2.7.0`, `<64px` anti-blur kapısı, 10 kategorili keskin Material vektör amblem yedeği ve `kariyerkapisi.gov.tr`/`turkiye.gov.tr` toplayıcı filtrelemesi.
+
+### Geri Alma (Rollback) Adımları
+- Bir önceki RC noktasına dönmek için: `python -m alembic downgrade 0006_devices_and_push_deliveries` ve `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727` dokunulmadan korunur).
+
+---
+
+## [Aşama 5.9] — 2026-12-13 (Kurum Kartları ve Başlıklarda Resmî Kurum Logoları — `feature/stage-5-institution-logos`)
+
+### Eklenenler (Aşama 5.9)
+- **Backend Kurum Alan Adı, Kategori & Doğrulanmış Yüksek Çözünürlüklü Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py`):**
+  - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""`, `logo_url: str = ""` ve `institution_category: str = "public"` (`health`, `justice`, `university`, `security`, `economy`, `agriculture`, `energy_water`, `ministry`, `municipality`, `public`) eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`; yeni Alembic migrasyonu yok).
+  - 50+ Türk bakanlık/kurum/üniversite için Türkçe duyarlı (`tr_lower`) alan adı eşlemesi + toplayıcı portalları (`kariyerkapisi.gov.tr`, `*.kariyerkapisi.gov.tr`, `turkiye.gov.tr`, `resmigazete.gov.tr`, `ilan.gov.tr`, `esube.iskur.gov.tr`) hariç tutan URL çıkarımı eklendi.
+  - Düşük çözünürlüklü favicon servisi yerine 40 canlı doğrulanmış yüksek çözünürlüklü HTTPS SVG/PNG (`>=250px`) kurum logosu kataloğu (`_VERIFIED_HIGH_RES_LOGOS`) kullanıldı; doğrulanmamış kurumlarda `logo_url=""` dönülerek istemcinin keskin vektör kategori rozetine düşmesi sağlandı.
+- **Android Coil Compose + Coil SVG & `InstitutionLogoBadge` (`libs.versions.toml`, `app/build.gradle.kts`, `KamuFirsatApplication.kt`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
+  - `coil-compose:2.7.0` + `coil-svg:2.7.0` (`SvgDecoder.Factory()` + temiz `User-Agent` başlığı) eklendi.
+  - `InstitutionLogoBadge`: Katı `https://` + `SafeUrlOpener` kontrolü, `<64px` bulanık görselleri reddeden **anti-blur kapısı**, yüksek çözünürlüklü SVG/PNG logolar için `#FFFFFF` destek zemini + `1dp` `hairline` (Açık, Koyu ve Saf Siyah `#000000` AMOLED okunaklılığı) ve yüklenme/hata/çevrimdışı/doğrulanmamış durumlarda kategoriye özel keskin Material vektör amblem rozeti (`School`, `Gavel`, `LocalHospital`, `Shield`, `AccountBalance`, `Park`, `WaterDrop`, `LocationCity` veya monogram).
+  - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) sol tarafına entegre edildi; `InstitutionGrouper` çevrimdışı Room önbelleği için de alan adı, kategori ve doğrulanmış yüksek çözünürlüklü logo çözümü yapar.
+- **Testler (`tests/test_institutions_api_stage5_6.py`, `InstitutionGrouperTest.kt`):**
+  - Python hedefli + regresyon: **`12 / 12 PASSED`** (`0` uyarı; tam CI paketi `118 / 118 PASSED`), Android `testDebugUnitTest`: **`47 / 47 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.94 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.8 noktasına dönmek için: `git checkout feature/stage-5-design-language-oled` (`137d8f4`) — Aşama 5.9'da veritabanı şema değişikliği yoktur (`0008` korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
+## [Aşama 5.8] — 2026-12-13 (`DESIGN.md` v3.0 Benchmark, Çevrimdışı Font Eşleştirmesi, 4 Renk Paleti & Gerçek AMOLED Saf Siyah — `feature/stage-5-design-language-oled`)
+
+### Eklenenler (Aşama 5.8)
+- **Tasarım Sistemi v3.0 & Gerçek Kıyaslama Matrisi (`DESIGN.md`):**
+  - `VoltAgent/awesome-design-md` (Linear, Vercel, Stripe, Apple, Raycast, Supabase, Notion), InspoAI mobil renk oranları (80/15/5) ve Figma Font Pairings ilkeleriyle benchmark tablosu, 4 tema modu (AMOLED Saf Siyah dahil), 4 küratörlü renk paleti ve WCAG 2.1 AA kontrast doğrulamaları yazıldı.
+- **Çevrimdışı Gömülü Yazı Tipleri (`android/app/src/main/res/font/*.ttf`, `ui/theme/Type.kt`):**
+  - SIL OFL 1.1 lisanslı 6 statik `.ttf` dosyası eklendi (`plus_jakarta_sans_medium/semibold/bold.ttf` + `inter_regular/medium/semibold.ttf`; 12/12 Türkçe Latin-Extended glif ve `tnum` doğrulamalı).
+- **4 Tema Modu (Gerçek AMOLED Saf Siyah) & 4 Canlı Renk Paleti (`AppPreferencesStore.kt`, `Color.kt`, `DesignTokens.kt`, `Theme.kt`, `MainActivity.kt`, `KamuFirsatApp.kt`, `SettingsViewModel.kt`, `SettingsScreen.kt` + 7 ekran cilası):**
+  - `ThemeMode.AMOLED_BLACK` (`#000000` zemin, `#0A0A0D` kart, `#131318` alt yüzey, `#18181F` modal/sheet, `#1F1F26` hairline, `#F4F4F6` halasyonsuz ana metin) ve dinamik edge-to-edge sistem çubuğu kontrastı.
+  - 4 küratörlü palet (`CIVIC_COBALT`, `EMERALD_TEAL`, `EDITORIAL_SLATE`, `WARM_TERRACOTTA` [`#FAF8F5` sıcak açık zemin]) ve Ayarlar ekranında 2×2 canlı önizlemeli tema/palet seçici kartlar.
+  - `MaterialTheme.kamuColors` (`KamuFirsatExtendedColors`) ile tüm ekranlarda `0.dp` border-first kartlar, tutarlı `hairline` ayırıcılar ve AMOLED-görünür iskelet yükleyiciler.
+- **Testler (`android/app/src/test/java/com/kamufirsat/app/ui/theme/ThemeAndPaletteStoreTest.kt`):**
+  - 4 yeni JVM birim testi (tüm 4 `ThemeMode`, tüm 4 `AccentPalette`, 12 somut `SurfaceMode × AccentPalette` renk şeması, `#000000` AMOLED ve `#FAF8F5` Warm Light doğrulamaları) — Android `testDebugUnitTest`: **`46 / 46 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.60 MB`), Python regresyon (`tests/test_system.py`, `tests/test_institutions_api_stage5_6.py`): **`11 / 11 PASSED`**.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.7 noktasına dönmek için: `git checkout feature/stage-5-ux-polish-and-reports` (`89827d2`) — Aşama 5.8'de Python backend veya Alembic şema değişikliği yoktur (`0008` korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
+## [Aşama 5.7] — 2026-12-13 (Onboarding, Kişiselleştirilmiş Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, İlan Bildirimleri & Scraper Sağlığı — `feature/stage-5-ux-polish-and-reports`)
+
+### Eklenenler (Aşama 5.7)
+- **Modül A — Hatalı İlan Bildirimi, Alembic `0008` ve Admin Moderasyonu (`app/models.py`, `alembic/versions/0008_add_listing_reports.py`, `app/schemas/report.py`, `app/repositories/report_repository.py`, `app/services/report_service.py`, `app/api/v1/endpoints/listings.py`, `admin.py`, `app/core/rate_limit.py`):**
+  - `listing_reports` tablosu (SQLite + PostgreSQL 16 uyumlu `Uuid` PK, `listings.id` `ON DELETE CASCADE`, `users.id` `ON DELETE SET NULL`, SHA-256 `ip_hash`, `alembic check` = `0` fark).
+  - `POST /api/v1/listings/{listing_id}/report` (`201 Created`, herkese açık + opsiyonel Bearer, sıkı `RATE_LIMIT_LISTING_REPORT_PER_MIN=5/dk`, ham IP/`ip_hash` yanıt dışı, `listing_reported` audit).
+  - `GET /api/v1/admin/reports` ve `PATCH /api/v1/admin/reports/{report_id}` (RBAC `admin`, `reviewed`/`resolved`/`dismissed` durum güncellemesi, `reviewed_at`, `listing_report_updated` audit) — toplam **37** OpenAPI yolu (`0` sır/PII sızıntısı).
+- **Modül B — Canlı Scraper Sağlık Kontrolü CLI (`scripts/check_scrapers_health.py`):**
+  - `source_status` ve `scan_runs` tablolarından sağlıklı/hatalı kaynak sayıları, hata oranı (`--max-fail-ratio=0.30`), son tarama yaşı (`--max-age-hours=36`) ve hatalı kaynak adlarını raporlar (`--json` destekli; DB URL/parola/gizli anahtar asla yazdırılmaz).
+- **Android UX Tamamlama ve Kişiselleştirme (`AppPreferencesStore.kt`, `AppCrashReporter.kt`, `ListingActionHelpers.kt`, `SkeletonComponents.kt`, `ReportDtos.kt`, `OnboardingViewModel.kt`, `OnboardingScreen.kt` + 13 ekran/altyapı entegrasyonu):**
+  - 2 adımlı ilk açılış tercih sihirbazı (feragatname + KPSS/puan/81 il tercihi; girişli kullanıcıda `/api/v1/preferences` senkronu; Ayarlar'dan yeniden açılabilir).
+  - 3 seçenekli tema seçici (`Sistem | Açık | Koyu`) ve ana sayfada tek dokunuşla kişisel profili uygulayan **`Bana Uygun`** çipi.
+  - Keşfet, Kurum Detay ve İlan Detay ekranlarında border-first shimmer iskelet yükleyiciler.
+  - İlan Detay ekranında **Paylaş** (`ACTION_SEND`, doğrulanmış URL), **Takvime Ekle** (`CalendarContract`) ve **`Hatalı / Kırık İlan Bildir`** (`ModalBottomSheet` &rarr; `POST /api/v1/listings/{id}/report`).
+  - PII içermeyen `AppCrashReporter` (`NoOpCrashReporter`) tanılama soyutlaması.
+- **Testler (`tests/test_listing_reports_and_health_stage5_7.py`, `OnboardingAndPersonalFilterTest.kt`, `ListingActionHelpersAndReportTest.kt`):**
+  - Python `pytest -v`: **`117 / 117 PASSED`** (`0` uyarı), Alembic `0008`: **`0` fark**, Android `testDebugUnitTest`: **`42 / 42 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`19.89 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Veritabanını Aşama 5.6 şemasına geri almak için: `python -m alembic downgrade 0007_add_auth_action_tokens` (`listing_reports` tablosu kaldırılır; diğer tüm tablolar ve veriler korunur).
+- Aşama 5.6 noktasına dönmek için: `git checkout feature/stage-5-institution-hub-design` (`b9db68d`).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
+## [Aşama 5.6] — 2026-12-13 (`DESIGN.md` Tasarım Sistemi & Kurum Odaklı Ana Sayfa / Kurum Detay — `feature/stage-5-institution-hub-design`)
+
+### Eklenenler (Aşama 5.6)
+- **`DESIGN.md` Tasarım Sistemi & Android Tema Token'ları (`DESIGN.md`, `android/.../ui/theme/`):**
+  - `VoltAgent/awesome-design-md` iki katmanlı formatında (YAML front matter token'ları + 9 kanonik bölüm) `DESIGN.md` oluşturuldu.
+  - Açık/koyu tema WCAG AA renkleri, `tnum` tipografi ölçeği, `4dp` boşluk ölçeği ve `1dp` border-first kart tasarımı `Color.kt`, `Type.kt`, `DesignTokens.kt` ve `Theme.kt` içinde uygulandı.
+- **Backend Kurum Gruplama ve Kurum Detay API'si (`app/schemas/institution.py`, `app/services/institution_service.py`, `app/api/v1/endpoints/institutions.py`):**
+  - `GET /api/v1/institutions` (sayfalanmış, filtreli, sıralamalı kurum özetleri) ve `GET /api/v1/institutions/detail?name=...` (ayrı `positions[]`, ayrı `provinces[]` ve `listings[]`, Bearer ile `is_bookmarked`) eklendi — toplam 34 OpenAPI yolu, yeni Alembic migrasyonu gerekmedi (`0007` korundu).
+- **Android Kurum Odaklı Ana Sayfa ve Yeni Kurum Detay Ekranı (`InstitutionGrouper.kt`, `DiscoverScreen.kt`, `DiscoverViewModel.kt`, `InstitutionDetailScreen.kt`, `InstitutionDetailViewModel.kt`):**
+  - Ana sayfada varsayılan **Kurumlar** görünümü (3 satırlı ferah `InstitutionCard`, `Kurumlar | Tüm İlanlar` seçicisi, her iki modda Infinite Scroll, çevrimdışı Room `InstitutionGrouper`).
+  - Yeni `InstitutionDetailScreen` (`institution?name=...&tab=...`): **Pozisyonlar (N)** ve **İller (M)** sekmeleri ayrı listelenir; bir ile dokunulduğunda pozisyonlar o ile göre süzülür, pozisyona dokunulduğunda 18 alanlı `ListingDetailScreen` açılır.
+- **Testler (`tests/test_institutions_api_stage5_6.py`, `InstitutionGrouperTest.kt`, `DiscoverInstitutionViewModelTest.kt`, `InstitutionDetailViewModelTest.kt`):**
+  - Python `pytest -v`: **`111 / 111 PASSED`** (`0` uyarı), Alembic `0007`: **`0` fark**, Android `testDebugUnitTest`: **`34 / 34 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`19.77 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.5 noktasına dönmek için: `git checkout feature/stage-5-ux-auth-recovery` (`0a8fd10`) — Aşama 5.6'da veritabanı şema değişikliği yoktur.
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
+## [Aşama 5.5] — 2026-12-13 (Kritik UX ve Hesap İyileştirmeleri — `feature/stage-5-ux-auth-recovery`)
+
+### Eklenenler (Aşama 5.5)
+- **Modül A — Güvenli Parola Sıfırlama ve E-posta Doğrulama (Backend + Alembic `0007` + Android):**
+  - `app/models.py` & `alembic/versions/0007_add_auth_action_tokens.py`: Tek kullanımlık SHA-256 `token_hash` saklayan `auth_action_tokens` tablosu (`ON DELETE CASCADE`, SQLite + PostgreSQL 16 `alembic check` = 0 fark).
+  - `app/services/auth_mail_service.py` & `app/core/config.py`: `AUTH_MAIL_ENABLED` (varsayılan `false`) ile izole işlemsel e-posta taşıyıcısı (`ENABLE_LEGACY_NOTIFICATIONS=false` korunur; `AUTH_SMTP_PASSWORD` loglarda maskelenir).
+  - `app/api/v1/endpoints/auth.py` & `app/core/rate_limit.py`: 4 yeni uç (`POST /api/v1/auth/password-reset/request` [`3/dk`, user-enumeration korumalı], `/password-reset/confirm` [`5/dk`, Argon2id + tüm oturum iptali + kilit sıfırlama], `/email-verification/request` [`3/dk`, Bearer], `/email-verification/confirm` [`5/dk`]) — toplam 32 OpenAPI yolu.
+  - Android: `AuthScreen` / `AuthViewModel` 2 adımlı "Şifremi Unuttum" akışı; `SettingsScreen` / `SettingsViewModel` e-posta doğrulama durumu, kod isteme ve doğrulama diyaloğu.
+- **Modül B — Android Keşfet Infinite Scroll Sayfalama (`DiscoverViewModel.kt`, `DiscoverScreen.kt`):**
+  - Tek-uçuşlu `loadNextPage()`, `distinctBy { it.id }` tekilleştirme, liste sonuna 4 öğe kala otomatik sonraki sayfa yükleme, 2. sayfa hatasında 1. sayfa verisini koruma ve alt yükleme/yeniden dene/sona ulaşıldı şeridi eklendi.
+- **Modül C — Özgün Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
+  - Google Play *Government Apps* uyumlu Adaptive İkon vektör katmanları (`ic_launcher_background`, `ic_launcher_foreground`, `ic_launcher_monochrome`, `mipmap-anydpi-v26/ic_launcher*.xml`) ve `androidx.core:core-splashscreen:1.0.1` (`Theme.KamuFirsat.Starting`, `MainActivity.installSplashScreen()`).
+- **Testler (`tests/test_auth_recovery_stage5_5.py`, `DiscoverPaginationTest.kt`, `PasswordResetAndVerificationViewModelTest.kt`):**
+  - Python `pytest -v`: **`108 / 108 PASSED`** (`0` uyarı), Alembic `0007`: **`0` fark**, Android `testDebugUnitTest`: **`28 / 28 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`**.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanını Aşama 5.4 şemasına geri almak için: `python -m alembic downgrade 0006_devices_and_push_deliveries` (`auth_action_tokens` tablosu kaldırılır; diğer tüm tablolar ve veriler korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
 ## [2.0.0-rc.1] — 2026-12-10 (Aşama 5.4 Doğrulanmış Release Candidate — `develop` / `feature/stage-5-production-readiness`)
 
 ### Eklenenler (Aşama 5.4)

@@ -1,5 +1,9 @@
 package com.kamufirsat.app.ui.detail
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,16 +15,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Launch
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -35,12 +45,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,11 +64,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kamufirsat.app.core.util.ListingActionHelpers
 import com.kamufirsat.app.core.util.ListingFormatters
+import com.kamufirsat.app.core.util.ListingReportReason
 import com.kamufirsat.app.core.util.PositionBreakdownItem
 import com.kamufirsat.app.core.util.SafeUrlOpener
 import com.kamufirsat.app.data.local.entity.ListingEntity
@@ -61,9 +79,12 @@ import com.kamufirsat.app.ui.components.CountdownBadge
 import com.kamufirsat.app.ui.components.DisclaimerCard
 import com.kamufirsat.app.ui.components.EmptyStateCard
 import com.kamufirsat.app.ui.components.InfoKeyValueRow
+import com.kamufirsat.app.ui.components.ListingDetailSkeleton
 import com.kamufirsat.app.ui.components.OFFICIAL_DISCLAIMER_TEXT
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.StatusPill
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +97,7 @@ fun ListingDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showNoteDialog by remember { mutableStateOf(false) }
+    var showReportSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -86,9 +108,34 @@ fun ListingDetailScreen(
         }
     }
 
+    LaunchedEffect(state.reportSubmitted) {
+        if (state.reportSubmitted) {
+            showReportSheet = false
+        }
+    }
+
+    fun launchShare(listing: ListingEntity) {
+        val launched = ListingActionHelpers.shareListing(context, listing)
+        if (!launched) {
+            onShowSnackbar("Paylaşım ekranı açılamadı.")
+        }
+    }
+
+    fun launchCalendar(listing: ListingEntity) {
+        openCalendarReminder(
+            context = context,
+            listing = listing,
+            onFallbackMessage = onShowSnackbar,
+        )
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = { Text("İlan Detayı", maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -100,16 +147,10 @@ fun ListingDetailScreen(
                 },
                 actions = {
                     state.listing?.let { listing ->
-                        IconButton(
-                            onClick = {
-                                SafeUrlOpener.shareListing(
-                                    context = context,
-                                    title = listing.title,
-                                    institution = listing.institution,
-                                    officialUrl = listing.officialUrl,
-                                )
-                            },
-                        ) {
+                        IconButton(onClick = { launchCalendar(listing) }) {
+                            Icon(Icons.Outlined.Event, contentDescription = "Takvime Ekle")
+                        }
+                        IconButton(onClick = { launchShare(listing) }) {
                             Icon(Icons.Outlined.Share, contentDescription = "Paylaş")
                         }
                         IconButton(onClick = { showNoteDialog = true }) {
@@ -130,14 +171,12 @@ fun ListingDetailScreen(
     ) { innerPadding ->
         when {
             state.isLoading && state.listing == null -> {
-                Box(
+                ListingDetailSkeleton(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+                        .padding(innerPadding)
+                        .padding(KamuFirsatTokens.SpaceLg),
+                )
             }
             state.listing == null -> {
                 Box(
@@ -162,6 +201,7 @@ fun ListingDetailScreen(
                     positions = state.positions,
                     bookmarkNote = state.bookmarkNote,
                     isOfflineFallback = state.isOfflineFallback,
+                    reportSubmitted = state.reportSubmitted,
                     onRetry = { viewModel.refresh() },
                     onOpenUrl = { url ->
                         val opened = SafeUrlOpener.openInCustomTab(context, url)
@@ -169,15 +209,10 @@ fun ListingDetailScreen(
                             onShowSnackbar("Geçerli ve güvenli bir resmî bağlantı bulunamadı.")
                         }
                     },
-                    onShare = {
-                        SafeUrlOpener.shareListing(
-                            context = context,
-                            title = listing.title,
-                            institution = listing.institution,
-                            officialUrl = listing.officialUrl,
-                        )
-                    },
+                    onShare = { launchShare(listing) },
+                    onAddToCalendar = { launchCalendar(listing) },
                     onOpenBookmarkDialog = { showNoteDialog = true },
+                    onOpenReportSheet = { showReportSheet = true },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
@@ -202,6 +237,35 @@ fun ListingDetailScreen(
             },
         )
     }
+
+    if (showReportSheet && state.listing != null) {
+        ListingReportBottomSheet(
+            isSubmitting = state.isReporting,
+            onDismiss = { if (!state.isReporting) showReportSheet = false },
+            onSubmit = { reason, note ->
+                viewModel.submitReport(reason, note)
+            },
+        )
+    }
+}
+
+private fun openCalendarReminder(
+    context: Context,
+    listing: ListingEntity,
+    onFallbackMessage: (String) -> Unit,
+) {
+    val calendarIntent = ListingActionHelpers.createCalendarIntent(listing)
+    if (calendarIntent == null) {
+        onFallbackMessage("Bu ilan için takvime eklenecek geçerli bir son başvuru tarihi bulunmuyor.")
+        return
+    }
+    try {
+        context.startActivity(calendarIntent)
+    } catch (_: ActivityNotFoundException) {
+        onFallbackMessage("Cihazınızda uyumlu bir takvim uygulaması bulunamadı.")
+    } catch (_: Exception) {
+        onFallbackMessage("Takvim hatırlatıcısı açılamadı.")
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -211,10 +275,13 @@ private fun ListingDetailBody(
     positions: List<PositionBreakdownItem>,
     bookmarkNote: String,
     isOfflineFallback: Boolean,
+    reportSubmitted: Boolean,
     onRetry: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onShare: () -> Unit,
+    onAddToCalendar: () -> Unit,
     onOpenBookmarkDialog: () -> Unit,
+    onOpenReportSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val days = ListingFormatters.computeDaysRemaining(listing.endDate, listing.daysRemaining)
@@ -242,9 +309,13 @@ private fun ListingDetailBody(
 
         // 1. Başlık, Kurum, Durum & Uygunluk, Hızlı Aksiyonlar
         item {
+            val extendedColors = MaterialTheme.kamuColors
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -264,7 +335,7 @@ private fun ListingDetailBody(
                             Icon(
                                 imageVector = Icons.Outlined.Verified,
                                 contentDescription = "Doğrulanmış resmî kaynak",
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = extendedColors.statusPositive,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -342,22 +413,23 @@ private fun ListingDetailBody(
                             }
                         }
 
+                        OutlinedButton(
+                            onClick = onOpenBookmarkDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                imageVector = if (listing.isBookmarked) Icons.Outlined.EditNote else Icons.Outlined.BookmarkBorder,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (listing.isBookmarked) "Favori / Not Düzenle" else "Favoriye Ekle")
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedButton(
-                                onClick = onOpenBookmarkDialog,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(
-                                    imageVector = if (listing.isBookmarked) Icons.Outlined.EditNote else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (listing.isBookmarked) "Favori / Not" else "Favoriye Ekle")
-                            }
                             OutlinedButton(
                                 onClick = onShare,
                                 modifier = Modifier.weight(1f),
@@ -369,6 +441,18 @@ private fun ListingDetailBody(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Paylaş")
+                            }
+                            OutlinedButton(
+                                onClick = onAddToCalendar,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Event,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Takvime Ekle")
                             }
                         }
                     }
@@ -393,11 +477,18 @@ private fun ListingDetailBody(
         // 2. Özel Şartlar Uyarı Kartı
         if (listing.hasSpecialConditions || listing.specialConditions.isNotBlank() || listing.eligibility == "attention") {
             item {
+                val extendedColors = MaterialTheme.kamuColors
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        containerColor = extendedColors.statusWarningSoft,
                     ),
+                    border = BorderStroke(
+                        KamuFirsatTokens.BorderHairline,
+                        extendedColors.statusWarning.copy(alpha = 0.28f),
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -410,13 +501,13 @@ private fun ListingDetailBody(
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                tint = extendedColors.statusWarning,
                             )
                             Text(
                                 text = "Özel Şartlar Uyarısı",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = extendedColors.statusWarning,
                             )
                         }
                         Text(
@@ -424,13 +515,13 @@ private fun ListingDetailBody(
                                 "Bu ilan belirli meslek lisesi bölümü, sertifika, ehliyet, boy/kilo veya yaş gibi özel şartlar içerebilir. Resmî duyuruyu inceleyiniz."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            color = extendedColors.statusWarning,
                         )
                         if (listing.eligibilityReasons.isNotBlank()) {
                             Text(
                                 text = "Değerlendirme Notu: ${listing.eligibilityReasons}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = extendedColors.statusWarning,
                             )
                         }
                     }
@@ -558,7 +649,37 @@ private fun ListingDetailBody(
             }
         }
 
-        // 8. Google Play Bağımsız Bilgilendirme Feragatnamesi
+        // 8. Hatalı / Kırık İlan Bildirimi (sakin alt eylem)
+        item {
+            OutlinedButton(
+                onClick = onOpenReportSheet,
+                enabled = !reportSubmitted,
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                border = BorderStroke(
+                    KamuFirsatTokens.BorderHairline,
+                    MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = KamuFirsatTokens.TouchTargetMin),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Flag,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (reportSubmitted) {
+                        "İlan Bildirimi Gönderildi"
+                    } else {
+                        "Hatalı / Kırık İlan Bildir"
+                    },
+                )
+            }
+        }
+
+        // 9. Google Play Bağımsız Bilgilendirme Feragatnamesi
         item {
             DisclaimerCard(
                 text = listing.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
@@ -576,7 +697,10 @@ private fun DetailSectionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -641,4 +765,140 @@ private fun BookmarkNoteDialog(
             }
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ListingReportBottomSheet(
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (ListingReportReason, String) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedReason by remember { mutableStateOf(ListingReportReason.BROKEN_LINK) }
+    var note by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.kamuColors.surfaceElevated,
+        shape = RoundedCornerShape(
+            topStart = KamuFirsatTokens.RadiusSheet,
+            topEnd = KamuFirsatTokens.RadiusSheet,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = KamuFirsatTokens.SpaceLg)
+                .padding(bottom = KamuFirsatTokens.SpaceXl),
+            verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+        ) {
+            Text(
+                text = "Hatalı / Kırık İlan Bildir",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "İlan bağlantısında, son başvuru tarihinde veya şart bilgilerinde hata fark ettiyseniz nedenini seçerek bize iletebilirsiniz.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                ListingReportReason.entries.forEach { reason ->
+                    val isSelected = reason == selectedReason
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = KamuFirsatTokens.TouchTargetMin)
+                            .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+                            .clickable(enabled = !isSubmitting) { selectedReason = reason },
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                        border = BorderStroke(
+                            width = if (isSelected) KamuFirsatTokens.BorderEmphasis else KamuFirsatTokens.BorderHairline,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = KamuFirsatTokens.SpaceMd, vertical = KamuFirsatTokens.SpaceSm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = { if (!isSubmitting) selectedReason = reason },
+                                enabled = !isSubmitting,
+                            )
+                            Text(
+                                text = reason.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { if (it.length <= 500) note = it },
+                enabled = !isSubmitting,
+                label = { Text("Ek Açıklama (Opsiyonel)") },
+                placeholder = { Text("Örn: Resmî bağlantı 404 veriyor veya tarih değişmiş") },
+                supportingText = { Text("${note.length}/500") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusInput),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = KamuFirsatTokens.TouchTargetMin),
+                ) {
+                    Text("Vazgeç")
+                }
+                Button(
+                    onClick = { onSubmit(selectedReason, note) },
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = KamuFirsatTokens.TouchTargetMin),
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text("Bildirimi Gönder")
+                }
+            }
+        }
+    }
 }

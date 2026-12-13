@@ -13,11 +13,15 @@ import com.kamufirsat.app.data.remote.api.AuthApi
 import com.kamufirsat.app.data.remote.api.UserApi
 import com.kamufirsat.app.data.remote.dto.AccountDeleteRequestDto
 import com.kamufirsat.app.data.remote.dto.AccountDeleteResponseDto
+import com.kamufirsat.app.data.remote.dto.AuthActionResponseDto
+import com.kamufirsat.app.data.remote.dto.EmailVerificationConfirmRequestDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
 import com.kamufirsat.app.data.remote.dto.LoginResponseDto
 import com.kamufirsat.app.data.remote.dto.LogoutResponseDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeRequestDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeResponseDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetConfirmRequestDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterResponseDto
 import com.kamufirsat.app.data.remote.dto.SessionListResponseDto
@@ -103,6 +107,29 @@ class AuthRepository(
 
     suspend fun revokeSession(sessionId: String): ApiResult<LogoutResponseDto> =
         safeApiCall { authApi.revokeSession(sessionId) }
+
+    suspend fun requestPasswordReset(email: String): ApiResult<AuthActionResponseDto> =
+        safeApiCall { authApi.requestPasswordReset(PasswordResetRequestDto(email = email.trim())) }
+
+    suspend fun confirmPasswordReset(
+        token: String,
+        newPassword: String,
+    ): ApiResult<AuthActionResponseDto> = safeApiCall {
+        authApi.confirmPasswordReset(
+            PasswordResetConfirmRequestDto(
+                token = token.trim(),
+                newPassword = newPassword,
+            ),
+        )
+    }
+
+    suspend fun requestEmailVerification(): ApiResult<AuthActionResponseDto> =
+        safeApiCall { authApi.requestEmailVerification() }
+
+    suspend fun confirmEmailVerification(token: String): ApiResult<AuthActionResponseDto> =
+        safeApiCall {
+            authApi.confirmEmailVerification(EmailVerificationConfirmRequestDto(token = token.trim()))
+        }
 
     suspend fun getProfile(): ApiResult<UserPublicDto> = safeApiCall { userApi.getMe() }
 

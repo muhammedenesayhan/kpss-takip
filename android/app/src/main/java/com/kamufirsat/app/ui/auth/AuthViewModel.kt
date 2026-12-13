@@ -21,12 +21,20 @@ import kotlinx.coroutines.launch
 enum class AuthMode {
     LOGIN,
     REGISTER,
+    FORGOT_PASSWORD,
+}
+
+enum class PasswordResetStep {
+    REQUEST_EMAIL,
+    CONFIRM_TOKEN,
 }
 
 data class AuthUiState(
     val mode: AuthMode = AuthMode.LOGIN,
+    val resetStep: PasswordResetStep = PasswordResetStep.REQUEST_EMAIL,
     val email: String = "",
     val password: String = "",
+    val resetToken: String = "",
     val fullName: String = "",
     val kpssScoreType: String? = "P94",
     val kpssScoreInput: String = "",
@@ -57,11 +65,35 @@ class AuthViewModel(
         _uiState.update {
             it.copy(
                 mode = mode,
+                resetStep = PasswordResetStep.REQUEST_EMAIL,
                 errorMessage = null,
                 retryAfterSeconds = null,
                 infoMessage = null,
             )
         }
+    }
+
+    fun openForgotPassword() {
+        _uiState.update {
+            it.copy(
+                mode = AuthMode.FORGOT_PASSWORD,
+                resetStep = PasswordResetStep.REQUEST_EMAIL,
+                resetToken = "",
+                password = "",
+                passwordValidation = PasswordValidator.validate(""),
+                errorMessage = null,
+                retryAfterSeconds = null,
+                infoMessage = null,
+            )
+        }
+    }
+
+    fun setResetStep(step: PasswordResetStep) {
+        _uiState.update { it.copy(resetStep = step, errorMessage = null, retryAfterSeconds = null) }
+    }
+
+    fun onResetTokenChanged(value: String) {
+        _uiState.update { it.copy(resetToken = value, errorMessage = null, retryAfterSeconds = null) }
     }
 
     fun onEmailChanged(value: String) {
@@ -98,9 +130,107 @@ class AuthViewModel(
     }
 
     fun submit() {
-        when (_uiState.value.mode) {
+        val state = _uiState.value
+        when (state.mode) {
             AuthMode.LOGIN -> submitLogin()
             AuthMode.REGISTER -> submitRegister()
+            AuthMode.FORGOT_PASSWORD -> when (state.resetStep) {
+                PasswordResetStep.REQUEST_EMAIL -> submitPasswordResetRequest()
+                PasswordResetStep.CONFIRM_TOKEN -> submitPasswordResetConfirm()
+            }
+        }
+    }
+
+    fun submitPasswordResetRequest() {
+        val email = _uiState.value.email.trim()
+        if (!PasswordValidator.isValidEmail(email)) {
+            _uiState.update { it.copy(errorMessage = "Lütfen geçerli bir e-posta adresi girin.") }
+            return
+        }
+        _uiState.update {
+            it.copy(isSubmitting = true, errorMessage = null, retryAfterSeconds = null, infoMessage = null)
+        }
+        viewModelScope.launch {
+            when (val result = authRepository.requestPasswordReset(email)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            resetStep = PasswordResetStep.CONFIRM_TOKEN,
+                            password = "",
+                            passwordValidation = PasswordValidator.validate(""),
+                            errorMessage = null,
+                            infoMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(AuthUiEvent.ShowMessage(result.data.message))
+                }
+                is ApiResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = ListingFormatters.formatApiError(result.error),
+                            retryAfterSeconds = result.error.retryAfterSeconds,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = result.message) }
+                }
+            }
+        }
+    }
+
+    fun submitPasswordResetConfirm() {
+        val state = _uiState.value
+        val token = state.resetToken.trim()
+        if (token.length < 6) {
+            _uiState.update { it.copy(errorMessage = "Lütfen e-postanıza gelen geçerli sıfırlama kodunu girin.") }
+            return
+        }
+        val pwValidation = PasswordValidator.validate(state.password)
+        if (!pwValidation.isValid) {
+            _uiState.update {
+                it.copy(
+                    passwordValidation = pwValidation,
+                    errorMessage = pwValidation.errorMessage,
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(isSubmitting = true, errorMessage = null, retryAfterSeconds = null, infoMessage = null)
+        }
+        viewModelScope.launch {
+            when (val result = authRepository.confirmPasswordReset(token, state.password)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            mode = AuthMode.LOGIN,
+                            resetStep = PasswordResetStep.REQUEST_EMAIL,
+                            resetToken = "",
+                            password = "",
+                            passwordValidation = PasswordValidator.validate(""),
+                            errorMessage = null,
+                            infoMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(AuthUiEvent.ShowMessage(result.data.message))
+                }
+                is ApiResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = ListingFormatters.formatApiError(result.error),
+                            retryAfterSeconds = result.error.retryAfterSeconds,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = result.message) }
+                }
+            }
         }
     }
 

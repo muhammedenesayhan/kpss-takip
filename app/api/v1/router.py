@@ -6,6 +6,7 @@ Bağlı uç nokta grupları:
 - /api/v1/users/*       (Aşama 2.2)
 - /api/v1/admin/*       (Aşama 2.3 & 2.4 RBAC)
 - /api/v1/listings/*    (Aşama 3.3 İlan Filtreleme, Detay & Delta Sync)
+- /api/v1/institutions* (Aşama 5.6 Kurum Bazlı Gruplama & Kurum Detay: Pozisyonlar + İller)
 - /api/v1/meta          (Aşama 3.3 81 İl, Kurumlar, Sayaçlar, Kaynak Özeti)
 - /api/v1/bookmarks/*   (Aşama 3.3 Favoriler — JWT + IDOR Korumalı)
 - /api/v1/preferences   (Aşama 3.3 Filtre & Bildirim Tercihleri — JWT)
@@ -22,6 +23,7 @@ from app.api.v1.endpoints import (
     bookmarks,
     devices,
     health,
+    institutions,
     listings,
     meta,
     notifications,
@@ -35,6 +37,7 @@ api_v1_router.include_router(auth.router)
 api_v1_router.include_router(users.router)
 api_v1_router.include_router(admin.router)
 api_v1_router.include_router(listings.router)
+api_v1_router.include_router(institutions.router)
 api_v1_router.include_router(meta.router)
 api_v1_router.include_router(bookmarks.router)
 api_v1_router.include_router(preferences.router)

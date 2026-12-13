@@ -367,10 +367,34 @@ class RateLimiter:
             return RateLimitRule("auth_register", self._settings.rate_limit_register_per_min, win)
         if m == "POST" and p == f"{prefix}/auth/refresh":
             return RateLimitRule("auth_refresh", self._settings.rate_limit_refresh_per_min, win)
+        if m == "POST" and p == f"{prefix}/auth/password-reset/request":
+            return RateLimitRule("auth_pw_reset_req", self._settings.rate_limit_auth_recovery_per_min, win)
+        if m == "POST" and p == f"{prefix}/auth/password-reset/confirm":
+            return RateLimitRule(
+                "auth_pw_reset_confirm",
+                self._settings.rate_limit_auth_recovery_confirm_per_min,
+                win,
+            )
+        if m == "POST" and p == f"{prefix}/auth/email-verification/request":
+            return RateLimitRule("auth_email_verify_req", self._settings.rate_limit_auth_recovery_per_min, win)
+        if m == "POST" and p == f"{prefix}/auth/email-verification/confirm":
+            return RateLimitRule(
+                "auth_email_verify_confirm",
+                self._settings.rate_limit_auth_recovery_confirm_per_min,
+                win,
+            )
         if m == "POST" and p == f"{prefix}/users/me/password":
             return RateLimitRule("users_password", self._settings.rate_limit_password_per_min, win)
         if m == "DELETE" and p == f"{prefix}/users/me":
             return RateLimitRule("users_delete", self._settings.rate_limit_password_per_min, win)
+        if m == "POST" and p.startswith(f"{prefix}/listings/") and p.endswith("/report"):
+            middle = p[len(f"{prefix}/listings/") : -len("/report")]
+            if middle and "/" not in middle:
+                return RateLimitRule(
+                    "listing_report",
+                    self._settings.rate_limit_listing_report_per_min,
+                    win,
+                )
 
         if p.startswith(f"{prefix}/"):
             return RateLimitRule("api_v1_general", self._settings.rate_limit_general_per_min, win)

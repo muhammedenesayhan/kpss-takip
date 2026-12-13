@@ -2,6 +2,7 @@ package com.kamufirsat.app.data.remote.api
 
 import com.kamufirsat.app.data.remote.dto.AccountDeleteRequestDto
 import com.kamufirsat.app.data.remote.dto.AccountDeleteResponseDto
+import com.kamufirsat.app.data.remote.dto.AuthActionResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkCreateRequestDto
 import com.kamufirsat.app.data.remote.dto.BookmarkDeleteResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkItemDto
@@ -12,8 +13,13 @@ import com.kamufirsat.app.data.remote.dto.DeviceFcmTokenUpdateRequestDto
 import com.kamufirsat.app.data.remote.dto.DeviceListResponseDto
 import com.kamufirsat.app.data.remote.dto.DevicePublicDto
 import com.kamufirsat.app.data.remote.dto.DeviceRegisterRequestDto
+import com.kamufirsat.app.data.remote.dto.EmailVerificationConfirmRequestDto
+import com.kamufirsat.app.data.remote.dto.InstitutionDetailResponseDto
+import com.kamufirsat.app.data.remote.dto.InstitutionListResponseDto
 import com.kamufirsat.app.data.remote.dto.ListingDetailDto
 import com.kamufirsat.app.data.remote.dto.ListingListResponseDto
+import com.kamufirsat.app.data.remote.dto.ListingReportCreateRequestDto
+import com.kamufirsat.app.data.remote.dto.ListingReportResponseDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
 import com.kamufirsat.app.data.remote.dto.LoginResponseDto
 import com.kamufirsat.app.data.remote.dto.LogoutResponseDto
@@ -21,6 +27,8 @@ import com.kamufirsat.app.data.remote.dto.MetaResponseDto
 import com.kamufirsat.app.data.remote.dto.NotificationListResponseDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeRequestDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeResponseDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetConfirmRequestDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetRequestDto
 import com.kamufirsat.app.data.remote.dto.RefreshTokenRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterResponseDto
@@ -66,6 +74,18 @@ interface AuthApi {
 
     @DELETE("api/v1/auth/sessions/{session_id}")
     suspend fun revokeSession(@Path("session_id") sessionId: String): Response<LogoutResponseDto>
+
+    @POST("api/v1/auth/password-reset/request")
+    suspend fun requestPasswordReset(@Body request: PasswordResetRequestDto): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/password-reset/confirm")
+    suspend fun confirmPasswordReset(@Body request: PasswordResetConfirmRequestDto): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/email-verification/request")
+    suspend fun requestEmailVerification(): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/email-verification/confirm")
+    suspend fun confirmEmailVerification(@Body request: EmailVerificationConfirmRequestDto): Response<AuthActionResponseDto>
 }
 
 interface UserApi {
@@ -106,8 +126,41 @@ interface ListingsApi {
         @Query("include_raw_text") includeRawText: Boolean = false,
     ): Response<ListingDetailDto>
 
+    @POST("api/v1/listings/{listing_id}/report")
+    suspend fun reportListing(
+        @Path("listing_id") listingId: Int,
+        @Body request: ListingReportCreateRequestDto,
+    ): Response<ListingReportResponseDto>
+
     @GET("api/v1/meta")
     suspend fun getMeta(): Response<MetaResponseDto>
+
+    @GET("api/v1/institutions")
+    suspend fun getInstitutions(
+        @Query("tab") tab: String = "active",
+        @Query("city") city: String? = null,
+        @Query("include_nationwide") includeNationwide: Boolean? = null,
+        @Query("kpss_type") kpssType: String? = null,
+        @Query("max_min_score") maxMinScore: Double? = null,
+        @Query("include_special") includeSpecial: Boolean? = null,
+        @Query("include_uncertain") includeUncertain: Boolean? = null,
+        @Query("q") query: String? = null,
+        @Query("sort") sort: String = "deadline_asc",
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+    ): Response<InstitutionListResponseDto>
+
+    @GET("api/v1/institutions/detail")
+    suspend fun getInstitutionDetail(
+        @Query("name") name: String,
+        @Query("tab") tab: String = "active",
+        @Query("city") city: String? = null,
+        @Query("include_nationwide") includeNationwide: Boolean? = null,
+        @Query("kpss_type") kpssType: String? = null,
+        @Query("max_min_score") maxMinScore: Double? = null,
+        @Query("include_special") includeSpecial: Boolean? = null,
+        @Query("include_uncertain") includeUncertain: Boolean? = null,
+    ): Response<InstitutionDetailResponseDto>
 }
 
 interface BookmarksApi {

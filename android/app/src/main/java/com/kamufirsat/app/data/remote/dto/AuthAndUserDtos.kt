@@ -110,3 +110,26 @@ data class AccountDeleteResponseDto(
     val deleted: Boolean = true,
     val message: String,
 )
+
+@Serializable
+data class PasswordResetRequestDto(
+    val email: String,
+)
+
+@Serializable
+data class PasswordResetConfirmRequestDto(
+    val token: String,
+    @SerialName("new_password") val newPassword: String,
+)
+
+@Serializable
+data class EmailVerificationConfirmRequestDto(
+    val token: String,
+)
+
+@Serializable
+data class AuthActionResponseDto(
+    val message: String,
+    @SerialName("already_verified") val alreadyVerified: Boolean? = null,
+    @SerialName("revoked_sessions") val revokedSessions: Int? = null,
+)

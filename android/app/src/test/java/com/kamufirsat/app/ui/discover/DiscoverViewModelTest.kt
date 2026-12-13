@@ -88,6 +88,7 @@ class DiscoverViewModelTest {
             authRepository = authRepo,
             searchDebounceMs = 0L,
             autoLoad = false,
+            initialViewMode = DiscoverViewMode.ALL_LISTINGS,
         )
     }
 

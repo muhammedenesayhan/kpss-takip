@@ -3,8 +3,12 @@ package com.kamufirsat.app.core.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import com.kamufirsat.app.BuildConfig
+import com.kamufirsat.app.core.diagnostics.AppCrashReporter
+import com.kamufirsat.app.core.diagnostics.NoOpCrashReporter
 import com.kamufirsat.app.core.network.ApiServiceBundle
 import com.kamufirsat.app.core.network.NetworkFactory
+import com.kamufirsat.app.core.preferences.AppPreferencesStore
+import com.kamufirsat.app.core.preferences.SharedPreferencesAppPreferencesStore
 import com.kamufirsat.app.core.push.DevicePushRegistrar
 import com.kamufirsat.app.core.security.EncryptedTokenStore
 import com.kamufirsat.app.core.security.SessionEventBus
@@ -17,7 +21,9 @@ import com.kamufirsat.app.ui.auth.AuthViewModel
 import com.kamufirsat.app.ui.bookmarks.BookmarksViewModel
 import com.kamufirsat.app.ui.detail.ListingDetailViewModel
 import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.institution.InstitutionDetailViewModel
 import com.kamufirsat.app.ui.notifications.NotificationsViewModel
+import com.kamufirsat.app.ui.onboarding.OnboardingViewModel
 import com.kamufirsat.app.ui.settings.SettingsViewModel
 
 /**
@@ -27,6 +33,8 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     val tokenStore: TokenStore by lazy { EncryptedTokenStore(appContext) }
+    val appPreferencesStore: AppPreferencesStore by lazy { SharedPreferencesAppPreferencesStore(appContext) }
+    val crashReporter: AppCrashReporter by lazy { NoOpCrashReporter() }
     val sessionEventBus: SessionEventBus by lazy { SessionEventBus() }
     val database: KamuFirsatDatabase by lazy { KamuFirsatDatabase.build(appContext) }
 
@@ -84,8 +92,17 @@ class AppContainer(context: Context) {
         )
     }
 
+    fun onboardingViewModelFactory(): ViewModelProvider.Factory =
+        OnboardingViewModel.factory(appPreferencesStore, authRepository, userDataRepository)
+
     fun discoverViewModelFactory(): ViewModelProvider.Factory =
-        DiscoverViewModel.factory(listingsRepository, userDataRepository, authRepository)
+        DiscoverViewModel.factory(listingsRepository, userDataRepository, authRepository, appPreferencesStore)
+
+    fun institutionDetailViewModelFactory(
+        institutionName: String,
+        tabFilter: String = "active",
+    ): ViewModelProvider.Factory =
+        InstitutionDetailViewModel.factory(institutionName, tabFilter, listingsRepository)
 
     fun listingDetailViewModelFactory(listingId: Int): ViewModelProvider.Factory =
         ListingDetailViewModel.factory(listingId, listingsRepository, userDataRepository, authRepository)
@@ -100,5 +117,5 @@ class AppContainer(context: Context) {
         AuthViewModel.factory(authRepository)
 
     fun settingsViewModelFactory(): ViewModelProvider.Factory =
-        SettingsViewModel.factory(authRepository, userDataRepository, listingsRepository)
+        SettingsViewModel.factory(authRepository, userDataRepository, listingsRepository, appPreferencesStore)
 }

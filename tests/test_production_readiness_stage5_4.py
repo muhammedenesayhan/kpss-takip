@@ -33,7 +33,7 @@ from scripts.check_production_readiness import format_report_table, run_readines
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0006_devices_and_push_deliveries"
+HEAD_REV = "0008_add_listing_reports"
 
 
 def _make_alembic_config(db_url: str) -> AlembicConfig:
@@ -106,11 +106,11 @@ def test_legal_pages_render_html_with_disclaimer_security_headers_and_not_in_ope
             assert "DELETE /api/v1/users/me" in delete_html
             assert "ON DELETE CASCADE" in delete_html
 
-            # OpenAPI şemasına /legal/* sızmamalı ve sürüm 2.0.0-rc.1 olmalı
+            # OpenAPI şemasına /legal/* sızmamalı ve sürüm 2.0.0-rc.2 olmalı
             spec = client.get("/openapi.json").json()
-            assert spec["info"]["version"] == "2.0.0-rc.1"
+            assert spec["info"]["version"] == "2.0.0-rc.2"
             paths = set(spec["paths"].keys())
-            assert len(paths) == 28
+            assert len(paths) == 37
             for legal_path in ("/legal/privacy", "/legal/kvkk", "/legal/delete-account"):
                 assert legal_path not in paths
     finally:
@@ -272,7 +272,7 @@ def test_deployment_manifests_and_daily_scan_hardening():
     android_gradle = (PROJECT_ROOT / "android" / "app" / "build.gradle.kts").read_text(
         encoding="utf-8"
     )
-    assert 'versionName = "2.0.0-rc.1"' in android_gradle
+    assert 'versionName = "2.0.0-rc.2"' in android_gradle
     assert 'rootProject.file("keystore.properties")' in android_gradle
     assert 'releaseApiBaseUrl.startsWith("https://")' in android_gradle
 

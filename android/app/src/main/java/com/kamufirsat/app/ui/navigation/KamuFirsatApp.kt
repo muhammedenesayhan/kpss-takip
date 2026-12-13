@@ -1,10 +1,15 @@
 package com.kamufirsat.app.ui.navigation
 
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -16,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -38,10 +44,16 @@ import com.kamufirsat.app.ui.detail.ListingDetailScreen
 import com.kamufirsat.app.ui.detail.ListingDetailViewModel
 import com.kamufirsat.app.ui.discover.DiscoverScreen
 import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.institution.InstitutionDetailScreen
+import com.kamufirsat.app.ui.institution.InstitutionDetailViewModel
 import com.kamufirsat.app.ui.notifications.NotificationsScreen
 import com.kamufirsat.app.ui.notifications.NotificationsViewModel
+import com.kamufirsat.app.ui.onboarding.OnboardingScreen
+import com.kamufirsat.app.ui.onboarding.OnboardingViewModel
 import com.kamufirsat.app.ui.settings.SettingsScreen
 import com.kamufirsat.app.ui.settings.SettingsViewModel
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 import kotlinx.coroutines.launch
 
 @Composable
@@ -59,6 +71,13 @@ fun KamuFirsatApp(
     val currentRoute = navBackStackEntry?.destination?.route
     val bottomRoutes = remember { BottomNavTab.entries.map { it.route }.toSet() }
     val showBottomBar = currentRoute in bottomRoutes
+    val startDestination = remember {
+        if (container.appPreferencesStore.onboardingCompleted.value) {
+            AppRoutes.DISCOVER
+        } else {
+            AppRoutes.ONBOARDING
+        }
+    }
 
     fun showMessage(message: String) {
         scope.launch {
@@ -66,6 +85,14 @@ fun KamuFirsatApp(
                 message = message,
                 duration = SnackbarDuration.Short,
             )
+        }
+    }
+
+    fun openOnboarding() {
+        if (navController.currentDestination?.route != AppRoutes.ONBOARDING) {
+            navController.navigate(AppRoutes.ONBOARDING) {
+                launchSingleTop = true
+            }
         }
     }
 
@@ -127,28 +154,56 @@ fun KamuFirsatApp(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    BottomNavTab.entries.forEach { tab ->
-                        val selected = currentRoute == tab.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+                val navBarBg = if (MaterialTheme.kamuColors.isPureBlack) {
+                    MaterialTheme.colorScheme.background
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+                Column {
+                    HorizontalDivider(
+                        thickness = KamuFirsatTokens.BorderHairline,
+                        color = MaterialTheme.kamuColors.hairline,
+                    )
+                    NavigationBar(
+                        containerColor = navBarBg,
+                        tonalElevation = 0.dp,
+                    ) {
+                        BottomNavTab.entries.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (!selected) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, maxLines = 1) },
-                        )
+                                },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -156,18 +211,58 @@ fun KamuFirsatApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = AppRoutes.DISCOVER,
+            startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            composable(AppRoutes.ONBOARDING) {
+                val vm: OnboardingViewModel = viewModel(factory = container.onboardingViewModelFactory())
+                OnboardingScreen(
+                    viewModel = vm,
+                    onFinished = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoutes.DISCOVER) {
+                                popUpTo(AppRoutes.ONBOARDING) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                )
+            }
+
             composable(AppRoutes.DISCOVER) {
                 val vm: DiscoverViewModel = viewModel(factory = container.discoverViewModelFactory())
                 DiscoverScreen(
                     viewModel = vm,
+                    onInstitutionClick = { institutionName, tab ->
+                        navController.navigate(AppRoutes.institutionDetail(institutionName, tab))
+                    },
                     onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
                     onRequireAuth = { msg -> openAuthWithNotice(msg) },
                     onShowSnackbar = ::showMessage,
+                    onOpenOnboarding = ::openOnboarding,
+                )
+            }
+
+            composable(
+                route = AppRoutes.INSTITUTION_DETAIL_PATTERN,
+                arguments = listOf(
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("tab") { type = NavType.StringType; defaultValue = "active" },
+                ),
+            ) { entry ->
+                val rawName = entry.arguments?.getString("name").orEmpty()
+                val institutionName = Uri.decode(rawName).ifBlank { return@composable }
+                val tab = Uri.decode(entry.arguments?.getString("tab").orEmpty()).ifBlank { "active" }
+                val vm: InstitutionDetailViewModel = viewModel(
+                    key = "institution_detail_${institutionName}_$tab",
+                    factory = container.institutionDetailViewModelFactory(institutionName, tab),
+                )
+                InstitutionDetailScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
                 )
             }
 
@@ -196,6 +291,7 @@ fun KamuFirsatApp(
                     viewModel = vm,
                     onNavigateToAuth = { openAuthWithNotice() },
                     onShowSnackbar = ::showMessage,
+                    onOpenOnboarding = ::openOnboarding,
                 )
             }
 
