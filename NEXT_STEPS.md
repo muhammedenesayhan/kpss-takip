@@ -2,7 +2,7 @@
 
 Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçmeden `develop` veya `main` ile birleştirilmez ve her doğrulanmış sürüm için geri alınabilir Git tag kaydı oluşturulur.
 
-> **Önemli:** `main` (`v1.0.0`) yalnızca canlı bulut ortamı doğrulandıktan sonra ve açık kullanıcı onayı ile final `v2.0.0` olarak güncellenir.
+> **Sürüm Durumu:** Final **`v2.0.0`** üretim sürümü `main` dalında yayınlanmıştır; geriye dönük güvenli dönüş için `v1.0.0` (`b46ed72`) ve `v2.0.0-rc.2` (`0f87353`) etiketleri dokunulmadan korunur.
 
 ---
 
@@ -48,10 +48,14 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
 - [x] **`v2.0.0-rc.2` Release Candidate (`develop@v2.0.0-rc.2`) — Aşama 5.5–5.9 Birleştirme & Canlı Bulut Hizalaması:**
   - Aşama 5.5 (Parola Sıfırlama/E-posta Doğrulama, `0007`), Aşama 5.6 (`DESIGN.md` & Kurum Hub), Aşama 5.7 (Onboarding, `Bana Uygun`, Paylaş/Takvim, Shimmer, İlan Bildirimleri `0008` & Scraper Sağlık CLI), Aşama 5.8 (`DESIGN.md` v3.0, 6 Türkçe TTF Font, 4 Palet & AMOLED Saf Siyah) ve Aşama 5.9 (40 Canlı Doğrulanmış Yüksek Çözünürlüklü SVG/PNG Kurum Logosu + Anti-Blur Kapısı + Vektör Kategori Rozeti) `develop` dalında **`v2.0.0-rc.2`** etiketiyle birleştirildi (`APP_VERSION=2.0.0-rc.2`, Android `versionCode=2` / `versionName="2.0.0-rc.2"`).
 
+- [x] **Final Üretim Yayını — `v2.0.0` (`main` + GitHub Release `v2.0.0`):**
+  - `develop` (`v2.0.0-rc.2` + final sürüm hizalaması: `APP_VERSION=2.0.0`, Android `versionCode=3` / `versionName="2.0.0"`) tam `118/118` Python + PG16 + Alembic `0008` (`0` fark) + `47/47` Android testi ile `main` dalına `--no-ff` birleştirildi ve **`v2.0.0`** Git tag & GitHub Release oluşturuldu.
+  - Geri alma etiketleri: `git checkout v2.0.0-rc.2` (`0f87353`) veya `git checkout v1.0.0` (`b46ed72`).
+
 ---
 
-## Final Adım — Saha Doğrulaması, Google Play Yayını ve `v2.0.0` Üretim Yayını (`main`)
+## Yayın Sonrası Adımlar (`v2.0.x` Bakım ve Google Play Yayını)
 
-1. `develop@v2.0.0-rc.2` canlı bulut Render API (`https://kamu-firsat-api.onrender.com`), Alembic `0008` ve imzalı Android Release APK (`app-release.apk` / `.aab`) saha doğrulaması.
-2. Google Play Console kapalı/üretim test gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
-3. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır (`main@b46ed727` / `v1.0.0` korunmaktadır).
+1. Google Play Console kapalı/üretim sürümü için imzalı `.aab` (`./gradlew :app:bundleRelease -PKAMU_FIRSAT_RELEASE_API_URL=https://kamu-firsat-api.onrender.com/`) gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
+2. Günlük `daily_scan.yml` + `scripts/check_scrapers_health.py` ile canlı tarama ve kaynak sağlığı izleme.
+3. Yeni özellikler yine `develop` üzerinden ayrı `feature/*` dallarında geliştirilecektir.

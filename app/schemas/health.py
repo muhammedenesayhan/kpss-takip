@@ -16,7 +16,7 @@ class HealthResponse(BaseModel):
 
     status: Literal["ok", "degraded"] = "ok"
     service: str = Field(..., examples=["kamu-firsat-api"])
-    version: str = Field(..., examples=["2.0.0-rc.2"])
+    version: str = Field(..., examples=["2.0.0"])
     environment: str = Field(..., examples=["development"])
     timestamp_utc: datetime
 
@@ -27,7 +27,7 @@ class ApiV1HealthResponse(BaseModel):
     status: Literal["ok", "degraded"] = "ok"
     api_version: str = Field(default="v1", examples=["v1"])
     service: str = Field(..., examples=["kamu-firsat-api"])
-    app_version: str = Field(..., examples=["2.0.0-rc.2"])
+    app_version: str = Field(..., examples=["2.0.0"])
     timestamp_utc: datetime
 
 

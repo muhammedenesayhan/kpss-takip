@@ -4,6 +4,22 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0] — 2026-12-13 (Final Üretim Sürümü — `main` / GitHub Release `v2.0.0`)
+
+### Öne Çıkanlar (`v2.0.0`)
+- **Final Üretim Sürüm Hizalaması:** Backend `APP_VERSION` (`app/core/config.py`, `app/schemas/health.py`, `.env.example`) ve Android (`versionCode = 3`, `versionName = "2.0.0"`) final **`2.0.0`** sürümüne yükseltildi ve `develop` &rarr; `main` (`--no-ff`) birleştirilerek **`v2.0.0`** Git tag + GitHub Release yayınlandı.
+- **Tam Yığın Kapsam (Aşama 1 – Aşama 5.9):**
+  - **PostgreSQL 16 + Alembic (`0001`–`0008`):** 13 üretim tablosu, `pg_try_advisory_lock` dağıtık tarama kilidi, yedekleme/geri yükleme ve `alembic check` = `0` fark.
+  - **FastAPI REST API v1 (37 OpenAPI yolu):** Argon2id + JWT access/refresh rotation & reuse detection, RBAC, sliding-window + opsiyonel Redis rate limiting, brute-force kilit, IDOR koruması, `security_audit_logs`, parola sıfırlama/e-posta doğrulama (`0007`), kurum gruplama & yüksek çözünürlüklü kurum logoları/kategorileri, hatalı ilan bildirimleri (`0008`), KVKK silme ayrımı (`/devices/me` vs `/users/me`), Google Play yasal HTML sayfaları (`/legal/*`) ve FCM v1 atomik claim-before-send push motoru.
+  - **Native Android Uygulaması (`com.kamufirsat.app`, Jetpack Compose Material 3 + Room + Coil SVG + FCM + WorkManager):** `DESIGN.md` v3.0 tasarım sistemi, 6 çevrimdışı Türkçe `.ttf` yazı tipi (`Plus Jakarta Sans` + `Inter`), 4 tema modu (gerçek `#000000` **AMOLED Saf Siyah** dahil), 4 canlı renk paleti, 2 adımlı Onboarding, `Bana Uygun` filtresi, 40 doğrulanmış yüksek çözünürlüklü SVG/PNG kurum logosu + `<64px` anti-blur kapısı + 10 kategorili vektör rozet, Infinite Scroll, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi ve R8 küçültülmüş imzalı Release APK.
+  - **Doğrulama:** Python **`118 / 118 PASSED`** (SQLite + PG16, `0` uyarı), Alembic **`0008_add_listing_reports`** (`0` fark), Android **`47 / 47 PASSED`** (`0` Kotlin uyarısı), `git ls-files` gizli dosya taraması **`0`**.
+
+### Geri Alma (Rollback) Adımları
+- Bir önceki Release Candidate sürümüne dönmek için: `git checkout v2.0.0-rc.2` (`0f87353`, şema değişikliği yoktur — `0008` korunur).
+- İlk kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`b46ed72`, etiket dokunulmadan korunmaktadır).
+
+---
+
 ## [2.0.0-rc.2] — 2026-12-13 (Doğrulanmış Release Candidate — `develop`, Aşama 5.5–5.9 Birleşimi)
 
 ### Öne Çıkanlar (`v2.0.0-rc.2`)

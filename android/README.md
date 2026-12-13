@@ -9,7 +9,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 ## 1. Mimari ve Modüller (Aşama 5.1 – 5.9)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
-- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionCode = 2`, `versionName = "2.0.0-rc.2"`
+- **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionCode = 3`, `versionName = "2.0.0"`
 - **Ağ Güvenliği ve Güvenli URL Açıcı:**
   - `src/main/res/xml/network_security_config.xml`: Üretim ve varsayılan modda **`cleartextTrafficPermitted="false"`** (yalnızca HTTPS).
   - `src/debug/res/xml/network_security_config.xml`: Yalnızca debug derlemede yerel emülatör/geliştirme adresleri (`10.0.2.2`, `localhost`, `127.0.0.1`) için HTTP izni.

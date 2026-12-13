@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 13.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Release Candidate `v2.0.0-rc.2` (`develop`) — Aşama 5.5–5.9 Birleştirildi, Canlı Bulut Render + PostgreSQL (`0008`) & İmzalı Android Release APK Doğrulanıyor**
+**Aktif Aşama:** **Final Üretim Sürümü **`v2.0.0`** (`main`) — Aşama 1–5.9 Tamamı Yayınlandı (Canlı Render API + PostgreSQL 16 `0008` + İmzalı Android Release `v2.0.0`)**
 
 ---
 
@@ -11,9 +11,9 @@
 | Alan | Güncel Durum |
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
-| **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor; final `v2.0.0` yalnızca canlı bulut doğrulaması ve açık onay ile birleştirilecek)* |
-| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.0.0-rc.2`** Release Candidate *(Aşama 5.5 + 5.6 + 5.7 + 5.8 + 5.9 birleştirildi; Python CI + Android CI + Render canlı dağıtımı doğrulanıyor)* |
-| **Son Özellik Dalı** | `feature/stage-5-institution-logos` *(`develop@v2.0.0-rc.2` içine `--no-ff` ile birleştirildi)* |
+| **Kararlı Üretim Dalı (`main`)** | `main` — Git tag & GitHub Release: **`v2.0.0`** *(Aşama 1–5.9 final üretim sürümü; geri alma için eski kararlı etiket `v1.0.0` [`b46ed72`] ve `v2.0.0-rc.2` [`0f87353`] dokunulmadan korunur)* |
+| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.0.0`** ile hizalı *(önceki RC etiketi: `v2.0.0-rc.2` [`0f87353`])* |
+| **Son Özellik Dalı** | `feature/stage-5-institution-logos` *(`develop` üzerinden `main@v2.0.0` içine birleştirildi)* |
 
 ---
 
@@ -38,7 +38,8 @@
 
 ---
 
-## 4. Sonraki Adımlar (Final `v2.0.0` Yayını İçin Kullanıcı Onayı Bekleniyor)
+## 4. Üretim Operasyonları ve Geri Alma (Rollback)
 
-1. `develop@v2.0.0-rc.2` üzerinde canlı bulut API (`https://kamu-firsat-api.onrender.com`), Alembic `0008` ve imzalı Android Release APK saha testlerinin tamamlanması.
-2. Google Play Console dahili/kapalı test doğrulamasının ardından açık kullanıcı onayıyla `develop` &rarr; `main` birleştirilip final **`v2.0.0`** yayını yapılacaktır (`main@b46ed727` / `v1.0.0` dokunulmadan korunur).
+1. Canlı bulut API (`https://kamu-firsat-api.onrender.com`), PostgreSQL 16 (`0008_add_listing_reports`), günlük GitHub Actions taraması (`daily_scan.yml`) ve imzalı Android **`v2.0.0`** (`versionCode = 3`) sürümü aktif kullanımdadır.
+2. Google Play Console `.aab` yükleme kontrol listesi için: `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`.
+3. **Geri Alma (Rollback):** Önceki RC noktasına dönmek için `git checkout v2.0.0-rc.2` (`0f87353`), eski `v1.0.0` kararlı tabanına dönmek için `git checkout v1.0.0` (`b46ed72`) etiketleri dokunulmadan korunmaktadır.
