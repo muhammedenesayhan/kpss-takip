@@ -7,14 +7,16 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 ## [Aşama 5.9] — 2026-12-13 (Kurum Kartları ve Başlıklarda Resmî Kurum Logoları — `feature/stage-5-institution-logos`)
 
 ### Eklenenler (Aşama 5.9)
-- **Backend Kurum Alan Adı & Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py`):**
-  - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""` ve `logo_url: str = ""` eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`; yeni Alembic migrasyonu yok).
-  - 50+ Türk bakanlık/kurum için Türkçe duyarlı (`tr_lower`) anahtar kelime eşlemesi + `official_url`/`apply_url` üzerinden `.gov.tr`/`.edu.tr`/`.bel.tr`/`.pol.tr`/`.tsk.tr`/`.org.tr`/`.net.tr` alan adı çıkarımı (toplayıcı portalları `kariyerkapisi`/`resmigazete`/`ilan.gov.tr`/`esube.iskur` hariç tutulur; katı hostname regex doğrulaması ve `https://www.google.com/s2/favicons?domain=...&sz=128`).
-- **Android Coil Compose & `InstitutionLogoBadge` (`libs.versions.toml`, `app/build.gradle.kts`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
-  - Coil Compose `2.7.0` eklendi; `InstitutionLogoBadge` katı `https://` + `SafeUrlOpener` kontrolüyle resmî kaynak logosunu `#FFFFFF` iç zemin + `1dp` `hairline` kenarlık içinde sunar (Açık, Koyu ve Saf Siyah `#000000` AMOLED modlarda yüksek okunaklılık) ve yüklenme/hata/çevrimdışı durumda monograma düşer.
-  - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) sol tarafına entegre edildi; `InstitutionGrouper` çevrimdışı Room önbelleği için de alan adı/logo çözümü yapar.
+- **Backend Kurum Alan Adı, Kategori & Doğrulanmış Yüksek Çözünürlüklü Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py`):**
+  - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""`, `logo_url: str = ""` ve `institution_category: str = "public"` (`health`, `justice`, `university`, `security`, `economy`, `agriculture`, `energy_water`, `ministry`, `municipality`, `public`) eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`; yeni Alembic migrasyonu yok).
+  - 50+ Türk bakanlık/kurum/üniversite için Türkçe duyarlı (`tr_lower`) alan adı eşlemesi + toplayıcı portalları (`kariyerkapisi.gov.tr`, `*.kariyerkapisi.gov.tr`, `turkiye.gov.tr`, `resmigazete.gov.tr`, `ilan.gov.tr`, `esube.iskur.gov.tr`) hariç tutan URL çıkarımı eklendi.
+  - Düşük çözünürlüklü favicon servisi yerine 40 canlı doğrulanmış yüksek çözünürlüklü HTTPS SVG/PNG (`>=250px`) kurum logosu kataloğu (`_VERIFIED_HIGH_RES_LOGOS`) kullanıldı; doğrulanmamış kurumlarda `logo_url=""` dönülerek istemcinin keskin vektör kategori rozetine düşmesi sağlandı.
+- **Android Coil Compose + Coil SVG & `InstitutionLogoBadge` (`libs.versions.toml`, `app/build.gradle.kts`, `KamuFirsatApplication.kt`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
+  - `coil-compose:2.7.0` + `coil-svg:2.7.0` (`SvgDecoder.Factory()` + temiz `User-Agent` başlığı) eklendi.
+  - `InstitutionLogoBadge`: Katı `https://` + `SafeUrlOpener` kontrolü, `<64px` bulanık görselleri reddeden **anti-blur kapısı**, yüksek çözünürlüklü SVG/PNG logolar için `#FFFFFF` destek zemini + `1dp` `hairline` (Açık, Koyu ve Saf Siyah `#000000` AMOLED okunaklılığı) ve yüklenme/hata/çevrimdışı/doğrulanmamış durumlarda kategoriye özel keskin Material vektör amblem rozeti (`School`, `Gavel`, `LocalHospital`, `Shield`, `AccountBalance`, `Park`, `WaterDrop`, `LocationCity` veya monogram).
+  - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) sol tarafına entegre edildi; `InstitutionGrouper` çevrimdışı Room önbelleği için de alan adı, kategori ve doğrulanmış yüksek çözünürlüklü logo çözümü yapar.
 - **Testler (`tests/test_institutions_api_stage5_6.py`, `InstitutionGrouperTest.kt`):**
-  - Python hedefli + regresyon: **`12 / 12 PASSED`** (`0` uyarı; tam CI paketi `118 / 118 PASSED`), Android `testDebugUnitTest`: **`47 / 47 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.83 MB`).
+  - Python hedefli + regresyon: **`12 / 12 PASSED`** (`0` uyarı; tam CI paketi `118 / 118 PASSED`), Android `testDebugUnitTest`: **`47 / 47 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.94 MB`).
 
 ### Geri Alma (Rollback) Adımları
 - Aşama 5.8 noktasına dönmek için: `git checkout feature/stage-5-design-language-oled` (`137d8f4`) — Aşama 5.9'da veritabanı şema değişikliği yoktur (`0008` korunur).

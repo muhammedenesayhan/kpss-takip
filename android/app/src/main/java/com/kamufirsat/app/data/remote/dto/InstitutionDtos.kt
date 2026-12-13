@@ -21,6 +21,7 @@ data class InstitutionSummaryDto(
     @SerialName("verified_all") val verifiedAll: Boolean = false,
     @SerialName("official_domain") val officialDomain: String = "",
     @SerialName("logo_url") val logoUrl: String = "",
+    @SerialName("institution_category") val institutionCategory: String = "public",
 )
 
 @Serializable

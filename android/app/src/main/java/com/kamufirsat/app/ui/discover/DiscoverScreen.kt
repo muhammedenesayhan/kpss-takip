@@ -704,6 +704,7 @@ private fun InstitutionCard(
             InstitutionLogoBadge(
                 institutionName = summary.institution,
                 logoUrl = summary.logoUrl,
+                institutionCategory = summary.institutionCategory,
                 size = KamuFirsatTokens.MonogramSize,
             )
 

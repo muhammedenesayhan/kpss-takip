@@ -29,6 +29,7 @@ data class InstitutionSummary(
     val verifiedAll: Boolean,
     val officialDomain: String = "",
     val logoUrl: String = "",
+    val institutionCategory: String = "public",
 )
 
 data class InstitutionPosition(
@@ -91,6 +92,7 @@ object InstitutionGrouper {
     )
 
     private val aggregatorHosts = setOf(
+        "kariyerkapisi.gov.tr",
         "kariyerkapisi.cbiko.gov.tr",
         "isealimkariyerkapisi.cbiko.gov.tr",
         "esube.iskur.gov.tr",
@@ -98,81 +100,230 @@ object InstitutionGrouper {
         "resmigazete.gov.tr",
         "ilan.gov.tr",
         "kamuilan.sbb.gov.tr",
+        "turkiye.gov.tr",
+    )
+
+    private val aggregatorHostSuffixes = listOf(
+        ".kariyerkapisi.gov.tr",
+        ".kariyerkapisi.cbiko.gov.tr",
+        ".turkiye.gov.tr",
+    )
+
+    /**
+     * Backend `app/services/institution_service.py` ile birebir hizalı, canlı doğrulanmış
+     * yüksek çözünürlüklü SVG ve >=250px PNG resmî kurum logoları.
+     * Bulanık 16x16 favicon servisleri ASLA kullanılmaz.
+     */
+    private val verifiedHighResLogos: Map<String, String> = mapOf(
+        "gib.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/5/50/Gelir_%C4%B0daresi_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "etimaden.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/f/fa/Eti_Maden_logo.svg",
+        "dsi.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/0/00/Logo_-_T%C3%BCrkisches_Amt_f%C3%BCr_Wasserwirtschaft.svg",
+        "tarimorman.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/6/6d/Tar%C4%B1m_ve_Orman_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "egm.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/a/ac/Logo_of_General_Directorate_of_Security_%28Turkey%29.svg",
+        "ab.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/2/2e/Logo_of_the_Turkish_Application_to_the_European_Union.svg",
+        "bandirma.edu.tr" to "https://www.bandirma.edu.tr/Content/v2/images/logo_banu.png",
+        "hsk.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/4/41/HSK_logo.png",
+        "selcuk.edu.tr" to "https://upload.wikimedia.org/wikipedia/tr/f/f5/Sel%C3%A7uk_%C3%9Cniversitesi_logosu.png",
+        "alanya.edu.tr" to "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
+        "iuc.edu.tr" to "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
+        "atk.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
+        "saglik.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
+        "adalet.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/d/db/Logo_of_Ministry_of_Justice_%28Turkey%29.svg",
+        "meb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/cc/Milli_E%C4%9Fitim_Bakanl%C4%B1%C4%9F%C4%B1_Logo.svg",
+        "jandarma.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/6/6e/Jandarma_Genel_Komutanl%C4%B1%C4%9F%C4%B1_logo.png",
+        "icisleri.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/3/34/InteriorMinistryTR.png",
+        "hmb.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/5/5d/Hmb_logo.png",
+        "afad.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/e/e5/AFAD_logo.svg",
+        "tubitak.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/0/05/T%C3%9CB%C4%B0TAK_logo.svg",
+        "tcdd.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/c0/TCDD_Ta%C5%9F%C4%B1mac%C4%B1l%C4%B1k_Logo.png",
+        "sgk.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/0/00/T.C._Sosyal_G%C3%BCvenlik_Kurumu_logo.svg",
+        "iskur.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/1/19/T%C3%BCrkiye_%C4%B0%C5%9F_Kurumu_logo.svg",
+        "osym.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/3/33/%C3%96SYM.svg",
+        "diyanet.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/4/46/Diyanet_%C4%B0%C5%9Fleri_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_yeni_logo.svg",
+        "msb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/e/e9/MSB-Logo.png",
+        "uab.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/f/f1/T%C3%BCrkiye_Cumhuriyeti_Ula%C5%9Ft%C4%B1rma%2C_Denizcilik_ve_Haberle%C5%9Fme_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
+        "csb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/d/d9/%C3%87evre%2C_%C5%9Eehircilik_ve_%C4%B0klim_De%C4%9Fi%C5%9Fikli%C4%9Fi_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
+        "gsb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/0/04/Gen%C3%A7lik_ve_Spor_Bakanl%C4%B1%C4%9F%C4%B1.svg",
+        "aile.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/d/de/T.C._Aile_ve_Sosyal_Hizmetler_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "csgb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/c6/T.C._%C3%87al%C4%B1%C5%9Fma_ve_Sosyal_G%C3%BCvenlik_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "ticaret.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/c5/Ticaret_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "sanayi.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/a/ac/Sanayi_ve_Teknoloji_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+        "ktb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/9/90/Ministry_of_Culture_and_Tourism_%28Turkey%29_logo.svg",
+        "enerji.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/2/2d/Enerji_tabii_kaynaklar_bakanligi_logo.png",
+        "mfa.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/c6/Republic_of_T%C3%BCrkiye_Ministry_of_Foreign_Affairs_logo.svg",
+        "sg.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/e/e5/Sahil_G%C3%BCvenlik_Komutanl%C4%B1%C4%9F%C4%B1_Br%C3%B6vesi.png",
+        "kgm.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/e/ea/KGM_logo.svg",
+        "ptt.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/a/a7/Ptt_yenilogo.png",
+        "tcmb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/5/58/TCMB_logo.svg",
     )
 
     private val institutionDomainKeywords: List<Pair<String, String>> = listOf(
+        // Üniversiteler
+        "bandırma onyedi eylül" to "bandirma.edu.tr",
+        "selçuk üniversitesi" to "selcuk.edu.tr",
+        "alanya alaaddin keykubat" to "alanya.edu.tr",
+        "cerrahpaşa" to "iuc.edu.tr",
+        "sivas bilim ve teknoloji" to "sivas.edu.tr",
+        // Gelir, Hazine, Maliye ve Denetim
         "gelir idaresi" to "gib.gov.tr",
-        "eti maden" to "etimaden.gov.tr",
-        "devlet su işleri" to "dsi.gov.tr",
-        "dsi" to "dsi.gov.tr",
-        "tarım ve orman" to "tarimorman.gov.tr",
-        "doğa koruma" to "tarimorman.gov.tr",
-        "orman genel" to "tarimorman.gov.tr",
-        "sağlık bakanlığı" to "saglik.gov.tr",
-        "halk sağlığı" to "saglik.gov.tr",
-        "adalet bakanlığı" to "adalet.gov.tr",
-        "emniyet genel" to "egm.gov.tr",
-        "jandarma" to "jandarma.gov.tr",
-        "sahil güvenlik" to "sg.gov.tr",
-        "milli eğitim" to "meb.gov.tr",
-        "içişleri" to "icisleri.gov.tr",
-        "hazine ve maliye" to "hmb.gov.tr",
-        "ulaştırma ve altyapı" to "uab.gov.tr",
-        "çevre, şehircilik" to "csb.gov.tr",
-        "çevre şehircilik" to "csb.gov.tr",
-        "gençlik ve spor" to "gsb.gov.tr",
-        "aile ve sosyal" to "aile.gov.tr",
-        "çalışma ve sosyal" to "csgb.gov.tr",
-        "ticaret bakanlığı" to "ticaret.gov.tr",
-        "sanayi ve teknoloji" to "sanayi.gov.tr",
-        "kültür ve turizm" to "ktb.gov.tr",
-        "enerji ve tabii" to "enerji.gov.tr",
-        "milli savunma" to "msb.gov.tr",
-        "dışişleri" to "mfa.gov.tr",
-        "karayolları" to "kgm.gov.tr",
-        "devlet demiryolları" to "tcdd.gov.tr",
-        "tcdd" to "tcdd.gov.tr",
-        "ptt" to "ptt.gov.tr",
-        "sosyal güvenlik" to "sgk.gov.tr",
-        "sgk" to "sgk.gov.tr",
-        "türkiye iş kurumu" to "iskur.gov.tr",
-        "işkur" to "iskur.gov.tr",
-        "tübitak" to "tubitak.gov.tr",
-        "afad" to "afad.gov.tr",
-        "diyanet" to "diyanet.gov.tr",
-        "ösym" to "osym.gov.tr",
-        "yükseköğretim kurulu" to "yok.gov.tr",
-        "yök" to "yok.gov.tr",
+        "tüik" to "tuik.gov.tr",
+        "türkiye istatistik" to "tuik.gov.tr",
         "bddk" to "bddk.gov.tr",
+        "bankacılık düzenleme" to "bddk.gov.tr",
         "sermaye piyasası" to "spk.gov.tr",
         "spk" to "spk.gov.tr",
-        "rekabet" to "rekabet.gov.tr",
         "merkez bankası" to "tcmb.gov.tr",
-        "trt" to "trt.net.tr",
-        "tapu ve kadastro" to "tkgm.gov.tr",
-        "meteoroloji" to "mgm.gov.tr",
-        "tüik" to "tuik.gov.tr",
-        "kızılay" to "kizilay.org.tr",
-        "türksat" to "turksat.com.tr",
+        "tcmb" to "tcmb.gov.tr",
+        "rekabet" to "rekabet.gov.tr",
+        "sayıştay" to "sayistay.gov.tr",
+        "hazine ve maliye" to "hmb.gov.tr",
+        // Enerji ve Maden
+        "eti maden" to "etimaden.gov.tr",
         "botaş" to "botas.gov.tr",
         "botas" to "botas.gov.tr",
         "türkiye petrolleri" to "tpao.gov.tr",
         "tpao" to "tpao.gov.tr",
         "teiaş" to "teias.gov.tr",
+        "teias" to "teias.gov.tr",
         "eüaş" to "euas.gov.tr",
+        "euas" to "euas.gov.tr",
+        "enerji ve tabii" to "enerji.gov.tr",
+        // Tarım, Orman, Su
+        "devlet su işleri" to "dsi.gov.tr",
+        "dsi" to "dsi.gov.tr",
         "toprak mahsulleri" to "tmo.gov.tr",
         "tmo" to "tmo.gov.tr",
         "çaykur" to "caykur.gov.tr",
+        "caykur" to "caykur.gov.tr",
+        "tarım ve orman" to "tarimorman.gov.tr",
+        "doğa koruma" to "tarimorman.gov.tr",
+        "orman genel" to "tarimorman.gov.tr",
+        // Sağlık
+        "sağlık bakanlığı" to "saglik.gov.tr",
+        "halk sağlığı" to "saglik.gov.tr",
+        // Adalet ve Yüksek Yargı
+        "hakimler ve savcılar" to "hsk.gov.tr",
+        "hsk" to "hsk.gov.tr",
+        "adli tıp" to "atk.gov.tr",
+        "danıştay" to "danistay.gov.tr",
+        "yargıtay" to "yargitay.gov.tr",
+        "adalet bakanlığı" to "adalet.gov.tr",
+        // İçişleri ve Güvenlik
+        "emniyet genel" to "egm.gov.tr",
+        "polis" to "egm.gov.tr",
+        "jandarma" to "jandarma.gov.tr",
+        "sahil güvenlik" to "sg.gov.tr",
+        "afad" to "afad.gov.tr",
+        "afet ve acil durum" to "afad.gov.tr",
+        "içişleri" to "icisleri.gov.tr",
+        // Millî Savunma
         "makine ve kimya" to "mke.gov.tr",
         "mke" to "mke.gov.tr",
+        "milli savunma" to "msb.gov.tr",
+        "millî savunma" to "msb.gov.tr",
+        // Eğitim ve Bilim
+        "milli eğitim" to "meb.gov.tr",
+        "millî eğitim" to "meb.gov.tr",
+        "ösym" to "osym.gov.tr",
+        "yükseköğretim kurulu" to "yok.gov.tr",
+        "yök" to "yok.gov.tr",
+        "tübitak" to "tubitak.gov.tr",
+        // Ulaştırma ve Altyapı
+        "karayolları" to "kgm.gov.tr",
+        "devlet demiryolları" to "tcdd.gov.tr",
+        "tcdd" to "tcdd.gov.tr",
+        "ptt" to "ptt.gov.tr",
         "devlet hava meydanları" to "dhmi.gov.tr",
         "dhmi" to "dhmi.gov.tr",
         "kıyı emniyeti" to "kiyiemniyeti.gov.tr",
+        "türksat" to "turksat.com.tr",
+        "ulaştırma ve altyapı" to "uab.gov.tr",
+        // Çevre, Tapu, Meteoroloji
+        "tapu ve kadastro" to "tkgm.gov.tr",
+        "meteoroloji" to "mgm.gov.tr",
+        "çevre, şehircilik" to "csb.gov.tr",
+        "çevre şehircilik" to "csb.gov.tr",
+        "çevre ve şehircilik" to "csb.gov.tr",
+        // Çalışma, Sosyal Güvenlik ve Aile (Bakanlık eşleşmesi SGK'dan önce)
+        "çalışma ve sosyal" to "csgb.gov.tr",
+        "sosyal güvenlik" to "sgk.gov.tr",
+        "sgk" to "sgk.gov.tr",
+        "türkiye iş kurumu" to "iskur.gov.tr",
+        "işkur" to "iskur.gov.tr",
+        "aile ve sosyal" to "aile.gov.tr",
+        // Diğer Bakanlık ve Kurumlar
+        "avrupa birliği" to "ab.gov.tr",
         "helal akreditasyon" to "hak.gov.tr",
-        "danıştay" to "danistay.gov.tr",
-        "yargıtay" to "yargitay.gov.tr",
-        "sayıştay" to "sayistay.gov.tr",
+        "ticaret bakanlığı" to "ticaret.gov.tr",
+        "sanayi ve teknoloji" to "sanayi.gov.tr",
+        "gençlik ve spor" to "gsb.gov.tr",
+        "kültür ve turizm" to "ktb.gov.tr",
+        "dışişleri" to "mfa.gov.tr",
+        "diyanet" to "diyanet.gov.tr",
+        "trt" to "trt.net.tr",
+        "kızılay" to "kizilay.org.tr",
+        "cumhurbaşkanlığı" to "tccb.gov.tr",
     )
+
+    private val categoryKeywordRules: List<Pair<String, List<String>>> = listOf(
+        "university" to listOf(
+            "üniversite", "rektörlük", "rektörlüğü", "yüksek teknoloji enstitü", "yükseköğretim", "yök",
+        ),
+        "justice" to listOf(
+            "adalet", "hakimler ve savcılar", "hsk", "adli tıp", "danıştay", "yargıtay",
+            "anayasa mahkemesi", "ceza ve tevkifevleri", "başsavcılık", "mahkeme",
+        ),
+        "health" to listOf(
+            "sağlık bakanlığı", "halk sağlığı", "hastane", "sağlık müdürlüğü", "kızılay",
+        ),
+        "security" to listOf(
+            "emniyet", "polis", "jandarma", "sahil güvenlik", "milli savunma", "millî savunma",
+            "makine ve kimya", "mke", "afad", "afet ve acil durum", "içişleri", "göç idaresi",
+        ),
+        "energy_water" to listOf(
+            "devlet su işleri", "dsi", "eti maden", "enerji ve tabii", "botaş", "botas",
+            "tpao", "türkiye petrolleri", "teiaş", "teias", "eüaş", "euas",
+            "maden tetkik", "su ve kanalizasyon",
+        ),
+        "agriculture" to listOf(
+            "tarım ve orman", "doğa koruma", "orman genel", "toprak mahsulleri", "tmo",
+            "çaykur", "caykur", "tarım işletmeleri", "et ve süt",
+        ),
+        "economy" to listOf(
+            "gelir idaresi", "hazine ve maliye", "merkez bankası", "tcmb", "bddk", "spk",
+            "sermaye piyasası", "rekabet", "sayıştay", "tüik", "türkiye istatistik",
+            "ticaret bakanlığı", "sgk", "sosyal güvenlik", "işkur", "türkiye iş kurumu",
+            "çalışma ve sosyal", "helal akreditasyon",
+        ),
+        "municipality" to listOf(
+            "belediye", "büyükşehir", "il özel idare",
+        ),
+        "ministry" to listOf(
+            "bakanlığı", "bakanlık", "avrupa birliği", "cumhurbaşkanlığı", "diyanet",
+            "ulaştırma", "karayolları", "tcdd", "devlet demiryolları", "ptt", "dhmi",
+            "kıyı emniyeti", "çevre", "tapu ve kadastro", "meteoroloji", "gençlik ve spor",
+            "aile ve sosyal", "kültür ve turizm", "sanayi ve teknoloji", "tübitak",
+            "milli eğitim", "millî eğitim", "ösym", "dışişleri", "trt",
+        ),
+    )
+
+    private fun matchesKeyword(lowerName: String, keyword: String): Boolean {
+        if (keyword.length <= 5 && !keyword.contains(' ')) {
+            val regex = Regex("""(?<![a-z0-9çğıöşü])${Regex.escape(keyword)}(?![a-z0-9çğıöşü])""")
+            return regex.containsMatchIn(lowerName)
+        }
+        return lowerName.contains(keyword)
+    }
+
+    fun resolveCategory(institutionName: String): String {
+        val lowerName = ListingFormatters.turkishLower(normalizeName(institutionName))
+        for ((category, keywords) in categoryKeywordRules) {
+            if (keywords.any { matchesKeyword(lowerName, it) }) {
+                return category
+            }
+        }
+        return "public"
+    }
 
     fun resolveOfficialDomain(
         institutionName: String,
@@ -180,7 +331,7 @@ object InstitutionGrouper {
     ): String {
         val lowerName = ListingFormatters.turkishLower(normalizeName(institutionName))
         for ((keyword, domain) in institutionDomainKeywords) {
-            if (lowerName.contains(keyword)) {
+            if (matchesKeyword(lowerName, keyword)) {
                 return domain
             }
         }
@@ -203,7 +354,8 @@ object InstitutionGrouper {
             if (!hasAllowedSuffix) {
                 continue
             }
-            if (host in aggregatorHosts) {
+            val isAggregator = host in aggregatorHosts || aggregatorHostSuffixes.any { host.endsWith(it) }
+            if (isAggregator) {
                 val allowedAggregator = when {
                     host.endsWith("iskur.gov.tr") && allowIskur -> true
                     host.endsWith("cbiko.gov.tr") && allowCbiko -> true
@@ -224,11 +376,7 @@ object InstitutionGrouper {
         officialUrls: List<String> = emptyList(),
     ): String {
         val domain = resolveOfficialDomain(institutionName, officialUrls)
-        return if (domain.isNotEmpty()) {
-            "https://www.google.com/s2/favicons?domain=$domain&sz=128"
-        } else {
-            ""
-        }
+        return verifiedHighResLogos[domain].orEmpty()
     }
 
     fun normalizeName(raw: String?): String {
@@ -493,11 +641,8 @@ object InstitutionGrouper {
         val sortedKpss = kpssSet.sortedWith(compareBy({ kpssOrder[it] ?: 99 }, { it }))
         val candidateUrls = rows.flatMap { listOf(it.officialUrl, it.applyUrl) }.filter { it.isNotBlank() }
         val resolvedDomain = resolveOfficialDomain(institutionName, candidateUrls)
-        val resolvedLogoUrl = if (resolvedDomain.isNotEmpty()) {
-            "https://www.google.com/s2/favicons?domain=$resolvedDomain&sz=128"
-        } else {
-            ""
-        }
+        val resolvedLogoUrl = verifiedHighResLogos[resolvedDomain].orEmpty()
+        val resolvedCategory = resolveCategory(institutionName)
 
         return InstitutionSummary(
             institution = institutionName,
@@ -516,6 +661,7 @@ object InstitutionGrouper {
             verifiedAll = verifiedAll,
             officialDomain = resolvedDomain,
             logoUrl = resolvedLogoUrl,
+            institutionCategory = resolvedCategory,
         )
     }
 
@@ -585,12 +731,14 @@ fun InstitutionSummaryDto.toDomain(): InstitutionSummary {
     val resolvedDomain = officialDomain.trim().ifBlank {
         InstitutionGrouper.resolveOfficialDomain(institution)
     }
-    val resolvedLogo = logoUrl.trim().ifBlank {
-        if (resolvedDomain.isNotEmpty()) {
-            "https://www.google.com/s2/favicons?domain=$resolvedDomain&sz=128"
-        } else {
-            ""
-        }
+    val rawLogo = logoUrl.trim()
+    val resolvedLogo = if (rawLogo.isNotBlank() && !rawLogo.contains("s2/favicons", ignoreCase = true)) {
+        rawLogo
+    } else {
+        InstitutionGrouper.resolveLogoUrl(institution)
+    }
+    val resolvedCategory = institutionCategory.trim().ifBlank {
+        InstitutionGrouper.resolveCategory(institution)
     }
     return InstitutionSummary(
         institution = institution,
@@ -609,6 +757,7 @@ fun InstitutionSummaryDto.toDomain(): InstitutionSummary {
         verifiedAll = verifiedAll,
         officialDomain = resolvedDomain,
         logoUrl = resolvedLogo,
+        institutionCategory = resolvedCategory,
     )
 }
 

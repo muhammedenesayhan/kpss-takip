@@ -27,6 +27,7 @@ class InstitutionSummaryResponse(BaseModel):
     verified_all: bool = False
     official_domain: str = ""
     logo_url: str = ""
+    institution_category: str = "public"
 
 
 class InstitutionListResponse(BaseModel):

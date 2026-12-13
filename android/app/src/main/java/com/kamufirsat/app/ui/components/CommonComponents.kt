@@ -198,6 +198,9 @@ fun ListingSummaryCard(
                     officialUrls = listOf(listing.officialUrl, listing.applyUrl),
                 )
             }
+            val institutionCategory = remember(listing.institution) {
+                InstitutionGrouper.resolveCategory(listing.institution)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -211,6 +214,7 @@ fun ListingSummaryCard(
                     InstitutionLogoBadge(
                         institutionName = listing.institution.ifBlank { "Kamu Kurumu" },
                         logoUrl = logoUrl,
+                        institutionCategory = institutionCategory,
                         size = 32.dp,
                     )
                     Text(

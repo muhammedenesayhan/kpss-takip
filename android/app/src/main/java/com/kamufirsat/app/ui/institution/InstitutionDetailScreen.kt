@@ -292,6 +292,7 @@ private fun InstitutionHeroCard(summary: InstitutionSummary) {
                 InstitutionLogoBadge(
                     institutionName = summary.institution,
                     logoUrl = summary.logoUrl,
+                    institutionCategory = summary.institutionCategory,
                     size = 52.dp,
                 )
 

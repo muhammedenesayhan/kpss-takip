@@ -36,7 +36,11 @@ from app.models import (
     Listing,
     utcnow_naive,
 )
-from app.services.institution_service import resolve_institution_domain_and_logo
+from app.services.institution_service import (
+    _VERIFIED_HIGH_RES_LOGOS,
+    resolve_institution_category,
+    resolve_institution_domain_and_logo,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
@@ -315,24 +319,24 @@ def test_institutions_grouping_filters_sorting_pagination_and_detail(
             assert saglik_card["has_special_conditions"] is True
             assert saglik_card["verified_all"] is True
             assert saglik_card["official_domain"] == "saglik.gov.tr"
-            assert (
-                saglik_card["logo_url"]
-                == "https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128"
-            )
+            assert saglik_card["logo_url"] == _VERIFIED_HIGH_RES_LOGOS["saglik.gov.tr"]
+            assert saglik_card["logo_url"].startswith("https://")
+            assert "google.com/s2/favicons" not in saglik_card["logo_url"]
+            assert saglik_card["institution_category"] == "health"
 
             adalet_card = body["items"][1]
             assert adalet_card["official_domain"] == "adalet.gov.tr"
-            assert (
-                adalet_card["logo_url"]
-                == "https://www.google.com/s2/favicons?domain=adalet.gov.tr&sz=128"
-            )
+            assert adalet_card["logo_url"] == _VERIFIED_HIGH_RES_LOGOS["adalet.gov.tr"]
+            assert adalet_card["logo_url"].startswith("https://")
+            assert "google.com/s2/favicons" not in adalet_card["logo_url"]
+            assert adalet_card["institution_category"] == "justice"
 
             dsi_card = body["items"][2]
             assert dsi_card["official_domain"] == "dsi.gov.tr"
-            assert (
-                dsi_card["logo_url"]
-                == "https://www.google.com/s2/favicons?domain=dsi.gov.tr&sz=128"
-            )
+            assert dsi_card["logo_url"] == _VERIFIED_HIGH_RES_LOGOS["dsi.gov.tr"]
+            assert dsi_card["logo_url"].startswith("https://")
+            assert "google.com/s2/favicons" not in dsi_card["logo_url"]
+            assert dsi_card["institution_category"] == "energy_water"
 
             # 2) Sayfalama (limit=2 -> sayfa 1 has_next=True, sayfa 2 kalan 1 kurum)
             r_p1 = client.get("/api/v1/institutions", params={"limit": 2, "page": 1, "sort": "name_asc"})
@@ -408,10 +412,9 @@ def test_institutions_grouping_filters_sorting_pagination_and_detail(
             assert detail["summary"]["listing_count"] == 2
             assert detail["summary"]["position_count"] == 3
             assert detail["summary"]["official_domain"] == "saglik.gov.tr"
-            assert (
-                detail["summary"]["logo_url"]
-                == "https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128"
-            )
+            assert detail["summary"]["logo_url"] == _VERIFIED_HIGH_RES_LOGOS["saglik.gov.tr"]
+            assert "google.com/s2/favicons" not in detail["summary"]["logo_url"]
+            assert detail["summary"]["institution_category"] == "health"
 
             # Ayrı pozisyonlar listesi
             pos_titles = [p["position_title"] for p in detail["positions"]]
@@ -482,23 +485,46 @@ def test_stage5_6_openapi_includes_institutions_and_alembic_0007_unchanged(
 
 
 def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregator_skip():
-    # 1) Bilinen bakanlık ve kamu kurumları (Türkçe duyarlı anahtar kelime eşleşmesi)
-    for inst_name, expected_domain in (
-        ("Gelir İdaresi Başkanlığı", "gib.gov.tr"),
-        ("Eti Maden İşletmeleri Genel Müdürlüğü", "etimaden.gov.tr"),
-        ("DSİ Genel Müdürlüğü", "dsi.gov.tr"),
-        ("Tarım ve Orman Bakanlığı / Doğa Koruma ve Milli Parklar", "tarimorman.gov.tr"),
-        ("T.C. Sağlık Bakanlığı", "saglik.gov.tr"),
-        ("Adalet Bakanlığı", "adalet.gov.tr"),
-        ("Emniyet Genel Müdürlüğü", "egm.gov.tr"),
-        ("Helal Akreditasyon Kurumu", "hak.gov.tr"),
-        ("Türkiye İş Kurumu (İŞKUR)", "iskur.gov.tr"),
+    # 0) Hiçbir doğrulanmış logo URL'sinde google.com/s2/favicons olmamalı ve tümü HTTPS SVG/PNG olmalı
+    assert len(_VERIFIED_HIGH_RES_LOGOS) >= 35
+    for dom, url in _VERIFIED_HIGH_RES_LOGOS.items():
+        assert url.startswith("https://"), f"{dom} HTTPS değil: {url}"
+        assert "google.com/s2/favicons" not in url
+        assert url.lower().endswith((".svg", ".png", ".webp")), f"{dom} geçersiz uzantı: {url}"
+
+    # 1) Bilinen bakanlık, üniversite ve kamu kurumları (domain + doğrulanmış yüksek çözünürlüklü logo + kategori)
+    for inst_name, expected_domain, expected_cat, expect_logo in (
+        ("Gelir İdaresi Başkanlığı", "gib.gov.tr", "economy", True),
+        ("Eti Maden İşletmeleri Genel Müdürlüğü", "etimaden.gov.tr", "energy_water", True),
+        ("DSİ 5.BÖLGE MÜDÜRLÜĞÜ ANKARA", "dsi.gov.tr", "energy_water", True),
+        ("Tarım ve Orman Bakanlığı / Doğa Koruma ve Milli Parklar", "tarimorman.gov.tr", "agriculture", True),
+        ("T.C. Sağlık Bakanlığı", "saglik.gov.tr", "health", True),
+        ("Adalet Bakanlığı", "adalet.gov.tr", "justice", True),
+        ("HAKİMLER VE SAVCILAR KURULU BAŞKANLIĞI", "hsk.gov.tr", "justice", True),
+        ("Adli Tıp Kurumu Başkanlığı", "atk.gov.tr", "justice", True),
+        ("Emniyet Genel Müdürlüğü", "egm.gov.tr", "security", True),
+        ("ANKARA POLİS MORAL EĞİTİM MERKEZ MÜDÜRLÜĞÜ", "egm.gov.tr", "security", True),
+        ("AVRUPA BİRLİĞİ BAŞKANLIĞI", "ab.gov.tr", "ministry", True),
+        ("BANDIRMA ONYEDİ EYLÜL ÜNİVERSİTESİ REKTÖRLÜĞÜ", "bandirma.edu.tr", "university", True),
+        ("SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ", "selcuk.edu.tr", "university", True),
+        ("ALANYA ALAADDİN KEYKUBAT ÜNİVERSİTESİ REKTÖRLÜĞÜ", "alanya.edu.tr", "university", True),
+        ("İSTANBUL ÜNİVERSİTESİ-CERRAHPAŞA REKTÖRLÜĞÜ", "iuc.edu.tr", "university", True),
+        ("SİVAS BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ REKTÖRLÜĞÜ", "sivas.edu.tr", "university", False),
+        ("Türkiye İş Kurumu (İŞKUR)", "iskur.gov.tr", "economy", True),
+        ("Helal Akreditasyon Kurumu", "hak.gov.tr", "economy", False),
     ):
         dom, logo = resolve_institution_domain_and_logo(inst_name, [])
         assert dom == expected_domain, f"{inst_name} -> {dom!r} != {expected_domain!r}"
-        assert logo == f"https://www.google.com/s2/favicons?domain={expected_domain}&sz=128"
+        assert "google.com/s2/favicons" not in logo
+        if expect_logo:
+            assert logo == _VERIFIED_HIGH_RES_LOGOS[expected_domain]
+            assert logo.startswith("https://")
+        else:
+            assert logo == ""
+        assert resolve_institution_category(inst_name) == expected_cat
 
-    # 2) Doğrudan üniversite (*.edu.tr) ve belediye (*.bel.tr) URL geri dönüşü (www. soyulur)
+    # 2) Doğrudan üniversite (*.edu.tr) ve belediye (*.bel.tr) URL geri dönüşü:
+    #    alan adı çıkarılır, doğrulanmış yüksek çözünürlüklü logo yoksa logo_url="" kalır (bulanık favicon yok!)
     uni_row = Listing(
         uid="uni-1",
         source="resmi_gazete",
@@ -509,19 +535,20 @@ def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregat
     )
     dom_uni, logo_uni = resolve_institution_domain_and_logo(uni_row.institution, [uni_row])
     assert dom_uni == "istanbul.edu.tr"
-    assert logo_uni == "https://www.google.com/s2/favicons?domain=istanbul.edu.tr&sz=128"
+    assert logo_uni == ""
+    assert resolve_institution_category(uni_row.institution) == "university"
 
     uni_sub_row = Listing(
         uid="uni-2",
         source="kariyer_kapisi",
         external_id="uni-ext-2",
         institution="Ankara Üniversitesi",
-        official_url="https://kariyerkapisi.cbiko.gov.tr/ilan/12345",
+        official_url="https://kariyerkapisi.gov.tr/IlanDetay?i=12345",
         apply_url="https://personel.ankara.edu.tr/basvuru",
     )
     dom_sub, logo_sub = resolve_institution_domain_and_logo(uni_sub_row.institution, [uni_sub_row])
     assert dom_sub == "personel.ankara.edu.tr"
-    assert logo_sub == "https://www.google.com/s2/favicons?domain=personel.ankara.edu.tr&sz=128"
+    assert logo_sub == ""
 
     bel_row = Listing(
         uid="bel-1",
@@ -531,13 +558,18 @@ def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregat
         official_url="https://www.cankaya.bel.tr/duyuru/1",
         apply_url="",
     )
-    dom_bel, _ = resolve_institution_domain_and_logo(bel_row.institution, [bel_row])
+    dom_bel, logo_bel = resolve_institution_domain_and_logo(bel_row.institution, [bel_row])
     assert dom_bel == "cankaya.bel.tr"
+    assert logo_bel == ""
+    assert resolve_institution_category(bel_row.institution) == "municipality"
 
-    # 3) Genel toplayıcı portalları (kariyerkapisi, iskur, resmigazete, ilan.gov.tr, kamuilan) atlanmalı
+    # 3) Genel toplayıcı portalları (kariyerkapisi.gov.tr, *.kariyerkapisi.gov.tr, turkiye.gov.tr vb.) atlanmalı
     for agg_url in (
+        "https://kariyerkapisi.gov.tr/IlanDetay?i=abc",
+        "https://isealim.kariyerkapisi.gov.tr/IlanDetay?i=abc",
         "https://kariyerkapisi.cbiko.gov.tr/ilan/999",
         "https://isealimkariyerkapisi.cbiko.gov.tr/ilan/999",
+        "https://www.turkiye.gov.tr/ornek-kurum-kariyer-kapisi-kamu-ise-alim",
         "https://esube.iskur.gov.tr/ilan/999",
         "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/05/20260501-4.htm",
         "https://www.ilan.gov.tr/ilan/123456",
@@ -554,6 +586,7 @@ def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregat
         dom_agg, logo_agg = resolve_institution_domain_and_logo(agg_row.institution, [agg_row])
         assert dom_agg == "", f"Toplayıcı host atlanmalıydı: {agg_url} -> {dom_agg!r}"
         assert logo_agg == ""
+    assert resolve_institution_category("Bilinmeyen Yerel Kalkınma Birliği") == "public"
 
     # 4) Geçersiz veya kamu dışı URL'ler reddedilmeli
     bad_row = Listing(

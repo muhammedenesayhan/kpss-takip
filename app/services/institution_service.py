@@ -51,6 +51,7 @@ _PUBLIC_DOMAIN_SUFFIXES = (
 )
 _AGGREGATOR_HOSTS = frozenset(
     {
+        "kariyerkapisi.gov.tr",
         "kariyerkapisi.cbiko.gov.tr",
         "isealimkariyerkapisi.cbiko.gov.tr",
         "esube.iskur.gov.tr",
@@ -58,11 +59,71 @@ _AGGREGATOR_HOSTS = frozenset(
         "resmigazete.gov.tr",
         "ilan.gov.tr",
         "kamuilan.sbb.gov.tr",
+        "turkiye.gov.tr",
     }
 )
+_AGGREGATOR_HOST_SUFFIXES = (
+    ".kariyerkapisi.gov.tr",
+    ".kariyerkapisi.cbiko.gov.tr",
+    ".turkiye.gov.tr",
+)
+
+# Canlı doğrulanmış (HTTP 200, SVG veya >=96px yüksek çözünürlüklü PNG) resmî kurum logoları.
+# Bulanık 16x16 favicon servisleri ASLA kullanılmaz; listede olmayan kurumlar
+# boş logo_url döndürür ve mobil istemcide keskin vektörel kategori rozeti gösterilir.
+_VERIFIED_HIGH_RES_LOGOS: dict[str, str] = {
+    # Aktif kurumlar & üniversiteler
+    "gib.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/50/Gelir_%C4%B0daresi_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "etimaden.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Eti_Maden_logo.svg",
+    "dsi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/Logo_-_T%C3%BCrkisches_Amt_f%C3%BCr_Wasserwirtschaft.svg",
+    "tarimorman.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Tar%C4%B1m_ve_Orman_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "egm.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Logo_of_General_Directorate_of_Security_%28Turkey%29.svg",
+    "ab.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Logo_of_the_Turkish_Application_to_the_European_Union.svg",
+    "bandirma.edu.tr": "https://www.bandirma.edu.tr/Content/v2/images/logo_banu.png",
+    "hsk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/41/HSK_logo.png",
+    "selcuk.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f5/Sel%C3%A7uk_%C3%9Cniversitesi_logosu.png",
+    "alanya.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
+    "iuc.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
+    "atk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
+    # Başlıca bakanlıklar ve kamu kurumları
+    "saglik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
+    "adalet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/db/Logo_of_Ministry_of_Justice_%28Turkey%29.svg",
+    "meb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Milli_E%C4%9Fitim_Bakanl%C4%B1%C4%9F%C4%B1_Logo.svg",
+    "jandarma.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/6/6e/Jandarma_Genel_Komutanl%C4%B1%C4%9F%C4%B1_logo.png",
+    "icisleri.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/34/InteriorMinistryTR.png",
+    "hmb.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/5/5d/Hmb_logo.png",
+    "afad.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e5/AFAD_logo.svg",
+    "tubitak.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/05/T%C3%9CB%C4%B0TAK_logo.svg",
+    "tcdd.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c0/TCDD_Ta%C5%9F%C4%B1mac%C4%B1l%C4%B1k_Logo.png",
+    "sgk.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/T.C._Sosyal_G%C3%BCvenlik_Kurumu_logo.svg",
+    "iskur.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/1/19/T%C3%BCrkiye_%C4%B0%C5%9F_Kurumu_logo.svg",
+    "osym.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/33/%C3%96SYM.svg",
+    "diyanet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/4/46/Diyanet_%C4%B0%C5%9Fleri_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_yeni_logo.svg",
+    "msb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e9/MSB-Logo.png",
+    "uab.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f1/T%C3%BCrkiye_Cumhuriyeti_Ula%C5%9Ft%C4%B1rma%2C_Denizcilik_ve_Haberle%C5%9Fme_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
+    "csb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d9/%C3%87evre%2C_%C5%9Eehircilik_ve_%C4%B0klim_De%C4%9Fi%C5%9Fikli%C4%9Fi_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
+    "gsb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/04/Gen%C3%A7lik_ve_Spor_Bakanl%C4%B1%C4%9F%C4%B1.svg",
+    "aile.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/de/T.C._Aile_ve_Sosyal_Hizmetler_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "csgb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c6/T.C._%C3%87al%C4%B1%C5%9Fma_ve_Sosyal_G%C3%BCvenlik_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "ticaret.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Ticaret_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "sanayi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Sanayi_ve_Teknoloji_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "ktb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/9/90/Ministry_of_Culture_and_Tourism_%28Turkey%29_logo.svg",
+    "enerji.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2d/Enerji_tabii_kaynaklar_bakanligi_logo.png",
+    "mfa.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Republic_of_T%C3%BCrkiye_Ministry_of_Foreign_Affairs_logo.svg",
+    "sg.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Sahil_G%C3%BCvenlik_Komutanl%C4%B1%C4%9F%C4%B1_Br%C3%B6vesi.png",
+    "kgm.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/ea/KGM_logo.svg",
+    "ptt.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/a/a7/Ptt_yenilogo.png",
+    "tcmb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/58/TCMB_logo.svg",
+}
 
 # Özgül kurum/genel müdürlük eşleşmeleri üst bakanlıklardan önce gelir.
 _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
+    # Üniversiteler
+    (("bandırma onyedi eylül",), "bandirma.edu.tr"),
+    (("selçuk üniversitesi",), "selcuk.edu.tr"),
+    (("alanya alaaddin keykubat",), "alanya.edu.tr"),
+    (("cerrahpaşa",), "iuc.edu.tr"),
+    (("sivas bilim ve teknoloji",), "sivas.edu.tr"),
     # Gelir, Hazine, Maliye ve Denetim Kurumları
     (("gelir idaresi",), "gib.gov.tr"),
     (("tüik", "türkiye istatistik"), "tuik.gov.tr"),
@@ -87,11 +148,13 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     # Sağlık
     (("sağlık bakanlığı", "halk sağlığı"), "saglik.gov.tr"),
     # Adalet ve Yüksek Yargı
+    (("hakimler ve savcılar", "hsk"), "hsk.gov.tr"),
+    (("adli tıp",), "atk.gov.tr"),
     (("danıştay",), "danistay.gov.tr"),
     (("yargıtay",), "yargitay.gov.tr"),
     (("adalet bakanlığı",), "adalet.gov.tr"),
     # İçişleri ve Güvenlik
-    (("emniyet genel",), "egm.gov.tr"),
+    (("emniyet genel", "polis"), "egm.gov.tr"),
     (("jandarma",), "jandarma.gov.tr"),
     (("sahil güvenlik",), "sg.gov.tr"),
     (("afad", "afet ve acil durum"), "afad.gov.tr"),
@@ -116,12 +179,13 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("tapu ve kadastro",), "tkgm.gov.tr"),
     (("meteoroloji",), "mgm.gov.tr"),
     (("çevre, şehircilik", "çevre şehircilik", "çevre ve şehircilik"), "csb.gov.tr"),
-    # Çalışma, Sosyal Güvenlik ve Aile
+    # Çalışma, Sosyal Güvenlik ve Aile (Bakanlık eşleşmesi SGK'dan önce gelmeli)
+    (("çalışma ve sosyal",), "csgb.gov.tr"),
     (("sgk", "sosyal güvenlik"), "sgk.gov.tr"),
     (("işkur", "türkiye iş kurumu"), "iskur.gov.tr"),
-    (("çalışma ve sosyal",), "csgb.gov.tr"),
     (("aile ve sosyal",), "aile.gov.tr"),
-    # Ticaret, Sanayi, Kültür, Gençlik, Dışişleri ve Diğer Bağımsız Kurumlar
+    # Dışişleri, Avrupa Birliği, Ticaret, Sanayi, Kültür, Gençlik, Cumhurbaşkanlığı
+    (("avrupa birliği",), "ab.gov.tr"),
     (("helal akreditasyon",), "hak.gov.tr"),
     (("ticaret bakanlığı",), "ticaret.gov.tr"),
     (("sanayi ve teknoloji",), "sanayi.gov.tr"),
@@ -131,6 +195,151 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("diyanet",), "diyanet.gov.tr"),
     (("trt", "türkiye radyo"), "trt.net.tr"),
     (("kızılay",), "kizilay.org.tr"),
+    (("cumhurbaşkanlığı",), "tccb.gov.tr"),
+)
+
+INSTITUTION_CATEGORIES = (
+    "health",
+    "justice",
+    "university",
+    "security",
+    "economy",
+    "agriculture",
+    "energy_water",
+    "ministry",
+    "municipality",
+    "public",
+)
+
+_CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "university",
+        ("üniversite", "rektörlük", "rektörlüğü", "yüksek teknoloji enstitü", "yükseköğretim", "yök"),
+    ),
+    (
+        "justice",
+        (
+            "adalet",
+            "hakimler ve savcılar",
+            "hsk",
+            "adli tıp",
+            "danıştay",
+            "yargıtay",
+            "anayasa mahkemesi",
+            "ceza ve tevkifevleri",
+            "başsavcılık",
+            "mahkeme",
+        ),
+    ),
+    (
+        "health",
+        ("sağlık bakanlığı", "halk sağlığı", "hastane", "sağlık müdürlüğü", "kızılay"),
+    ),
+    (
+        "security",
+        (
+            "emniyet",
+            "polis",
+            "jandarma",
+            "sahil güvenlik",
+            "milli savunma",
+            "makine ve kimya",
+            "mke",
+            "afad",
+            "afet ve acil durum",
+            "içişleri",
+            "göç idaresi",
+        ),
+    ),
+    (
+        "energy_water",
+        (
+            "devlet su işleri",
+            "dsi",
+            "eti maden",
+            "enerji ve tabii",
+            "botaş",
+            "botas",
+            "tpao",
+            "türkiye petrolleri",
+            "teiaş",
+            "teias",
+            "eüaş",
+            "euas",
+            "maden tetkik",
+            "su ve kanalizasyon",
+        ),
+    ),
+    (
+        "agriculture",
+        (
+            "tarım ve orman",
+            "doğa koruma",
+            "orman genel",
+            "toprak mahsulleri",
+            "tmo",
+            "çaykur",
+            "caykur",
+            "tarım işletmeleri",
+            "et ve süt",
+        ),
+    ),
+    (
+        "economy",
+        (
+            "gelir idaresi",
+            "hazine ve maliye",
+            "merkez bankası",
+            "tcmb",
+            "bddk",
+            "spk",
+            "sermaye piyasası",
+            "rekabet",
+            "sayıştay",
+            "tüik",
+            "türkiye istatistik",
+            "ticaret bakanlığı",
+            "sgk",
+            "sosyal güvenlik",
+            "işkur",
+            "türkiye iş kurumu",
+            "çalışma ve sosyal",
+            "helal akreditasyon",
+        ),
+    ),
+    (
+        "municipality",
+        ("belediye", "büyükşehir", "il özel idare"),
+    ),
+    (
+        "ministry",
+        (
+            "bakanlığı",
+            "bakanlık",
+            "avrupa birliği",
+            "cumhurbaşkanlığı",
+            "diyanet",
+            "ulaştırma",
+            "karayolları",
+            "tcdd",
+            "devlet demiryolları",
+            "ptt",
+            "dhmi",
+            "kıyı emniyeti",
+            "çevre",
+            "tapu ve kadastro",
+            "meteoroloji",
+            "gençlik ve spor",
+            "aile ve sosyal",
+            "kültür ve turizm",
+            "sanayi ve teknoloji",
+            "tübitak",
+            "milli eğitim",
+            "ösym",
+            "dışişleri",
+            "trt",
+        ),
+    ),
 )
 
 
@@ -139,6 +348,21 @@ def _matches_keyword(inst_low: str, keyword: str) -> bool:
         pattern = rf"(?<![a-z0-9çğıöşü]){re.escape(keyword)}(?![a-z0-9çğıöşü])"
         return re.search(pattern, inst_low) is not None
     return keyword in inst_low
+
+
+def resolve_institution_category(institution_name: str) -> str:
+    """Kurum adından mobil vektörel rozet ve erişilebilirlik için kurum kategorisini çözümler."""
+    inst_low = tr_lower(normalize_institution_name(institution_name))
+    for category, keywords in _CATEGORY_KEYWORD_RULES:
+        if any(_matches_keyword(inst_low, kw) for kw in keywords):
+            return category
+    return "public"
+
+
+def _is_aggregator_host(host: str) -> bool:
+    return host in _AGGREGATOR_HOSTS or any(
+        host.endswith(suffix) for suffix in _AGGREGATOR_HOST_SUFFIXES
+    )
 
 
 def _extract_valid_public_host(raw_url: str | None, *, inst_low: str) -> str:
@@ -159,15 +383,11 @@ def _extract_valid_public_host(raw_url: str | None, *, inst_low: str) -> str:
     if not any(host.endswith(suffix) for suffix in _PUBLIC_DOMAIN_SUFFIXES):
         return ""
 
-    if host in _AGGREGATOR_HOSTS:
+    if _is_aggregator_host(host):
         if host in {"iskur.gov.tr", "esube.iskur.gov.tr"} and (
             _matches_keyword(inst_low, "işkur") or "türkiye iş kurumu" in inst_low
         ):
             return "iskur.gov.tr"
-        if host in {"kariyerkapisi.cbiko.gov.tr", "isealimkariyerkapisi.cbiko.gov.tr"} and (
-            "cumhurbaşkanlığı" in inst_low or _matches_keyword(inst_low, "cbiko")
-        ):
-            return "cbiko.gov.tr"
         if host == "kamuilan.sbb.gov.tr" and (
             "strateji ve bütçe" in inst_low or _matches_keyword(inst_low, "sbb")
         ):
@@ -181,7 +401,11 @@ def resolve_institution_domain_and_logo(
     institution_name: str,
     rows: list[Listing],
 ) -> tuple[str, str]:
-    """Kurum adı ve resmî ilan bağlantılarından doğrulanmış alan adı ve logo URL'si çözümler."""
+    """Kurum adı ve resmî ilan bağlantılarından doğrulanmış alan adı ve yüksek çözünürlüklü logo URL'si çözümler.
+
+    Yalnızca canlı doğrulanmış yüksek çözünürlüklü SVG/PNG logolar döndürülür; bulanık
+    favicon servislerine asla düşülmez (bilinmeyen kurumlar boş logo_url döndürür).
+    """
     inst_low = tr_lower(normalize_institution_name(institution_name))
     domain = ""
 
@@ -203,7 +427,12 @@ def resolve_institution_domain_and_logo(
     if not domain or not _VALID_DOMAIN_RE.match(domain):
         return "", ""
 
-    logo_url = f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
+    logo_url = _VERIFIED_HIGH_RES_LOGOS.get(domain, "")
+    if not logo_url:
+        parts = domain.split(".")
+        if len(parts) > 3:
+            parent_domain = ".".join(parts[-3:])
+            logo_url = _VERIFIED_HIGH_RES_LOGOS.get(parent_domain, "")
     return domain, logo_url
 
 
@@ -428,6 +657,7 @@ def _build_institution_summary(
         institution_name,
         rows if rows else (fallback_domain_rows or []),
     )
+    institution_category = resolve_institution_category(institution_name)
 
     return InstitutionSummaryResponse(
         institution=institution_name,
@@ -446,6 +676,7 @@ def _build_institution_summary(
         verified_all=verified_all,
         official_domain=official_domain,
         logo_url=logo_url,
+        institution_category=institution_category,
     )
 
 

@@ -19,12 +19,12 @@
 
 ## 2. Aşama 5.9 Kapsamında Tamamlanan Resmî Kurum Logoları (Backend + Android Coil)
 
-1. **Backend Kurum Alan Adı & Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py` — Yeni Migrasyon Yok):**
-   - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""` ve `logo_url: str = ""` alanları eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`).
-   - 50+ Türk kamu kurumu/bakanlık Türkçe duyarlı (`tr_lower`) anahtar kelime tablosu + `.gov.tr`/`.edu.tr`/`.bel.tr`/`.pol.tr`/`.tsk.tr`/`.org.tr`/`.net.tr` URL alan adı çıkarımı (toplayıcı portalları `kariyerkapisi`/`resmigazete`/`ilan.gov.tr`/`esube.iskur` atlar; katı hostname doğrulaması ve `https://www.google.com/s2/favicons?domain=...&sz=128`).
-2. **Android Coil Compose + `InstitutionLogoBadge` (`libs.versions.toml`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
-   - Coil Compose `2.7.0` eklendi; `InstitutionLogoBadge` katı `https://` + `SafeUrlOpener` kontrolüyle logoyu `#FFFFFF` beyaz iç zemin + `1dp` `hairline` kenarlık içinde gösterir (Açık, Koyu ve AMOLED `#000000` modlarda yüksek okunaklılık) ve yüklenme/hata/çevrimdışı durumda sorunsuz monograma düşer.
-   - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) bileşenlerine sol kurum logosu eklendi; `InstitutionGrouper` çevrimdışı Room kayıtları için de alan adı/logo çözümü yapar.
+1. **Backend Kurum Alan Adı, Kategori & Doğrulanmış Yüksek Çözünürlüklü Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py` — Yeni Migrasyon Yok):**
+   - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""`, `logo_url: str = ""` ve `institution_category: str = "public"` (10 kategori) alanları eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`).
+   - 50+ Türk kamu kurumu/üniversite için Türkçe duyarlı (`tr_lower`) alan adı eşlemesi + `kariyerkapisi.gov.tr`/`turkiye.gov.tr`/`resmigazete`/`ilan.gov.tr`/`esube.iskur` toplayıcı filtrelemesi + 40 canlı doğrulanmış yüksek çözünürlüklü SVG/PNG (`>=250px`) kurum logosu kataloğu (sıfır bulanık favicon).
+2. **Android Coil Compose + Coil SVG & `InstitutionLogoBadge` (`libs.versions.toml`, `KamuFirsatApplication.kt`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
+   - `coil-compose:2.7.0` + `coil-svg:2.7.0` (`SvgDecoder.Factory()`) eklendi; `InstitutionLogoBadge` katı `https://` kontrolü + `<64px` anti-blur kapısıyla keskin logoyu `#FFFFFF` iç zemin + `1dp` `hairline` içinde sunar (Açık, Koyu ve AMOLED `#000000` okunaklılığı), aksi durumda kategoriye özel keskin Material vektör amblemine veya monograma düşer.
+   - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) bileşenlerine sol kurum logosu eklendi; `InstitutionGrouper` çevrimdışı Room kayıtları için de kategori/alan adı/logo çözümü yapar.
 
 ---
 
@@ -33,7 +33,7 @@
 - **Python Backend Testleri (`SQLite + PG16`):** Hedefli Aşama 5.9 + regresyon (`tests/test_institutions_api_stage5_6.py`, `tests/test_system.py`) **`12 / 12 PASSED`** (`0` uyarı) + tam CI paketi **`118 / 118 PASSED`**.
 - **Alembic Doğrulaması (`SQLite` & `PostgreSQL 16`):** **`0008_add_listing_reports (head)`** (`alembic check` = **0 fark**; yeni migrasyon yok).
 - **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest --rerun-tasks`):** **`47 / 47 PASSED`** (`0 failures`, `0 errors`, `0 skipped`, `0` Kotlin uyarısı).
-- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, `20.83 MB`).
+- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, `20.94 MB`).
 - **Gizli Dosya & Artifakt Taraması (`git ls-files`):** **`0` yasaklı dosya**.
 
 ---

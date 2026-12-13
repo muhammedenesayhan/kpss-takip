@@ -116,16 +116,40 @@ class InstitutionGrouperTest {
     }
 
     @Test
-    fun resolvesOfficialDomainsAndHttpsLogoUrlsWithAggregatorSkipping() {
+    fun resolvesVerifiedHighResLogosSkipsAggregatorsAndClassifiesCategories() {
         assertEquals("saglik.gov.tr", InstitutionGrouper.resolveOfficialDomain("T.C. Sağlık Bakanlığı"))
         assertEquals("gib.gov.tr", InstitutionGrouper.resolveOfficialDomain("Gelir İdaresi Başkanlığı"))
         assertEquals("etimaden.gov.tr", InstitutionGrouper.resolveOfficialDomain("Eti Maden İşletmeleri Genel Müdürlüğü"))
         assertEquals("dsi.gov.tr", InstitutionGrouper.resolveOfficialDomain("DSİ Genel Müdürlüğü"))
         assertEquals("tarimorman.gov.tr", InstitutionGrouper.resolveOfficialDomain("Tarım ve Orman Bakanlığı"))
+        assertEquals("hsk.gov.tr", InstitutionGrouper.resolveOfficialDomain("Hakimler ve Savcılar Kurulu"))
+        assertEquals("atk.gov.tr", InstitutionGrouper.resolveOfficialDomain("Adli Tıp Kurumu Başkanlığı"))
+        assertEquals("ab.gov.tr", InstitutionGrouper.resolveOfficialDomain("Avrupa Birliği Başkanlığı"))
+        assertEquals("bandirma.edu.tr", InstitutionGrouper.resolveOfficialDomain("Bandırma Onyedi Eylül Üniversitesi"))
+        assertEquals("sivas.edu.tr", InstitutionGrouper.resolveOfficialDomain("Sivas Bilim ve Teknoloji Üniversitesi"))
 
-        val saglikLogo = InstitutionGrouper.resolveLogoUrl("Sağlık Bakanlığı")
-        assertTrue(saglikLogo.startsWith("https://"))
-        assertEquals("https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128", saglikLogo)
+        // Doğrulanmış kurumlar yüksek çözünürlüklü HTTPS SVG/PNG döndürmeli ve ASLA google.com/s2/favicons kullanmamalı
+        val verifiedNames = listOf(
+            "Sağlık Bakanlığı",
+            "Gelir İdaresi Başkanlığı",
+            "Eti Maden",
+            "DSİ Genel Müdürlüğü",
+            "Tarım ve Orman Bakanlığı",
+            "Adalet Bakanlığı",
+            "Hakimler ve Savcılar Kurulu",
+            "Bandırma Onyedi Eylül Üniversitesi",
+        )
+        verifiedNames.forEach { name ->
+            val logo = InstitutionGrouper.resolveLogoUrl(name)
+            assertTrue("Doğrulanmış logo https:// olmalı ($name): $logo", logo.startsWith("https://"))
+            assertTrue("s2/favicons asla kullanılmamalı ($name)", !logo.contains("s2/favicons", ignoreCase = true))
+        }
+
+        // Doğrulanmış yüksek çözünürlüklü logosu olmayan kurumlar boş logoUrl döndürmeli (keskin vektörel kategori rozeti için)
+        assertEquals(
+            "",
+            InstitutionGrouper.resolveLogoUrl("Sivas Bilim ve Teknoloji Üniversitesi"),
+        )
 
         // Doğrudan üniversite (.edu.tr) bağlantısından domain çıkarımı
         assertEquals(
@@ -135,21 +159,17 @@ class InstitutionGrouperTest {
                 officialUrls = listOf("https://personel.istanbul.edu.tr/ilan"),
             ),
         )
-        assertEquals(
-            "https://www.google.com/s2/favicons?domain=personel.istanbul.edu.tr&sz=128",
-            InstitutionGrouper.resolveLogoUrl(
-                institutionName = "İstanbul Üniversitesi",
-                officialUrls = listOf("https://personel.istanbul.edu.tr/ilan"),
-            ),
-        )
 
-        // Genel portal/toplayıcı alan adları (kariyerkapisi.cbiko.gov.tr, resmigazete.gov.tr vb.) atlanmalı
+        // Genel portal/toplayıcı alan adları (kariyerkapisi.gov.tr dahil!) kesinlikle atlanmalı
         assertEquals(
             "",
             InstitutionGrouper.resolveOfficialDomain(
                 institutionName = "Örnek Yerel Kurum",
                 officialUrls = listOf(
+                    "https://kariyerkapisi.gov.tr/isealim/123",
+                    "https://isealimkariyerkapisi.cbiko.gov.tr/ilan/123",
                     "https://kariyerkapisi.cbiko.gov.tr/ilan/123",
+                    "https://www.turkiye.gov.tr/kamu-ilan",
                     "https://www.resmigazete.gov.tr/ilanlar/456",
                     "https://esube.iskur.gov.tr/ilan/789",
                 ),
@@ -159,14 +179,28 @@ class InstitutionGrouperTest {
             "",
             InstitutionGrouper.resolveLogoUrl(
                 institutionName = "Örnek Yerel Kurum",
-                officialUrls = listOf("https://kariyerkapisi.cbiko.gov.tr/ilan/123"),
+                officialUrls = listOf("https://kariyerkapisi.gov.tr/isealim/123"),
             ),
         )
 
-        // Offline gruplama çıktısı da officialDomain & logoUrl doldurmalı
+        // Kategori sınıflandırması (tüm 10 kategori)
+        assertEquals("health", InstitutionGrouper.resolveCategory("T.C. Sağlık Bakanlığı"))
+        assertEquals("justice", InstitutionGrouper.resolveCategory("Hakimler ve Savcılar Kurulu"))
+        assertEquals("university", InstitutionGrouper.resolveCategory("Sivas Bilim ve Teknoloji Üniversitesi"))
+        assertEquals("security", InstitutionGrouper.resolveCategory("Emniyet Genel Müdürlüğü Polis Akademisi"))
+        assertEquals("economy", InstitutionGrouper.resolveCategory("Gelir İdaresi Başkanlığı"))
+        assertEquals("agriculture", InstitutionGrouper.resolveCategory("Tarım ve Orman Bakanlığı"))
+        assertEquals("energy_water", InstitutionGrouper.resolveCategory("Devlet Su İşleri Genel Müdürlüğü"))
+        assertEquals("municipality", InstitutionGrouper.resolveCategory("Ankara Büyükşehir Belediyesi"))
+        assertEquals("ministry", InstitutionGrouper.resolveCategory("Avrupa Birliği Başkanlığı"))
+        assertEquals("public", InstitutionGrouper.resolveCategory("Örnek Yerel Kurum"))
+
+        // Offline gruplama çıktısı da officialDomain, verified high-res logoUrl & institutionCategory doldurmalı
         val grouped = InstitutionGrouper.groupInstitutions(sampleListings)
         val saglikSummary = grouped.first { it.institution == "Sağlık Bakanlığı" }
         assertEquals("saglik.gov.tr", saglikSummary.officialDomain)
-        assertEquals("https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128", saglikSummary.logoUrl)
+        assertEquals("health", saglikSummary.institutionCategory)
+        assertTrue(saglikSummary.logoUrl.startsWith("https://"))
+        assertTrue(!saglikSummary.logoUrl.contains("s2/favicons", ignoreCase = true))
     }
 }
