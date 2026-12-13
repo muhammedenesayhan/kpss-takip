@@ -43,6 +43,8 @@ import com.kamufirsat.app.ui.institution.InstitutionDetailScreen
 import com.kamufirsat.app.ui.institution.InstitutionDetailViewModel
 import com.kamufirsat.app.ui.notifications.NotificationsScreen
 import com.kamufirsat.app.ui.notifications.NotificationsViewModel
+import com.kamufirsat.app.ui.onboarding.OnboardingScreen
+import com.kamufirsat.app.ui.onboarding.OnboardingViewModel
 import com.kamufirsat.app.ui.settings.SettingsScreen
 import com.kamufirsat.app.ui.settings.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -62,6 +64,13 @@ fun KamuFirsatApp(
     val currentRoute = navBackStackEntry?.destination?.route
     val bottomRoutes = remember { BottomNavTab.entries.map { it.route }.toSet() }
     val showBottomBar = currentRoute in bottomRoutes
+    val startDestination = remember {
+        if (container.appPreferencesStore.onboardingCompleted.value) {
+            AppRoutes.DISCOVER
+        } else {
+            AppRoutes.ONBOARDING
+        }
+    }
 
     fun showMessage(message: String) {
         scope.launch {
@@ -69,6 +78,14 @@ fun KamuFirsatApp(
                 message = message,
                 duration = SnackbarDuration.Short,
             )
+        }
+    }
+
+    fun openOnboarding() {
+        if (navController.currentDestination?.route != AppRoutes.ONBOARDING) {
+            navController.navigate(AppRoutes.ONBOARDING) {
+                launchSingleTop = true
+            }
         }
     }
 
@@ -159,11 +176,26 @@ fun KamuFirsatApp(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = AppRoutes.DISCOVER,
+            startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            composable(AppRoutes.ONBOARDING) {
+                val vm: OnboardingViewModel = viewModel(factory = container.onboardingViewModelFactory())
+                OnboardingScreen(
+                    viewModel = vm,
+                    onFinished = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(AppRoutes.DISCOVER) {
+                                popUpTo(AppRoutes.ONBOARDING) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                )
+            }
+
             composable(AppRoutes.DISCOVER) {
                 val vm: DiscoverViewModel = viewModel(factory = container.discoverViewModelFactory())
                 DiscoverScreen(
@@ -174,6 +206,7 @@ fun KamuFirsatApp(
                     onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
                     onRequireAuth = { msg -> openAuthWithNotice(msg) },
                     onShowSnackbar = ::showMessage,
+                    onOpenOnboarding = ::openOnboarding,
                 )
             }
 
@@ -223,6 +256,7 @@ fun KamuFirsatApp(
                     viewModel = vm,
                     onNavigateToAuth = { openAuthWithNotice() },
                     onShowSnackbar = ::showMessage,
+                    onOpenOnboarding = ::openOnboarding,
                 )
             }
 

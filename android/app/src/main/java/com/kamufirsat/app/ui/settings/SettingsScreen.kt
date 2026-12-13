@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,13 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
@@ -43,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,12 +64,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kamufirsat.app.BuildConfig
+import com.kamufirsat.app.core.preferences.ThemeMode
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.SafeUrlOpener
 import com.kamufirsat.app.core.util.TurkeyProvinces
@@ -74,6 +86,7 @@ import com.kamufirsat.app.ui.components.DisclaimerCard
 import com.kamufirsat.app.ui.components.InfoKeyValueRow
 import com.kamufirsat.app.ui.components.OFFICIAL_DISCLAIMER_TEXT
 import com.kamufirsat.app.ui.components.StatusPill
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +94,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateToAuth: () -> Unit,
     onShowSnackbar: (String) -> Unit,
+    onOpenOnboarding: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPasswordDialog by remember { mutableStateOf(false) }
@@ -112,6 +126,15 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // 0. Görünüm (Tema Seçici) ve Tercih Sihirbazı
+            item(key = "appearance_and_onboarding") {
+                AppearanceAndOnboardingCard(
+                    selectedThemeMode = state.themeMode,
+                    onSelectThemeMode = { viewModel.setThemeMode(it) },
+                    onOpenOnboarding = onOpenOnboarding,
+                )
+            }
+
             if (!state.isLoggedIn) {
                 item {
                     AuthRequiredCard(
@@ -281,6 +304,142 @@ fun SettingsScreen(
                 showDeleteAccountDialog = false
             },
         )
+    }
+}
+
+@Composable
+private fun AppearanceAndOnboardingCard(
+    selectedThemeMode: ThemeMode,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onOpenOnboarding: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
+        border = BorderStroke(
+            KamuFirsatTokens.BorderHairline,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(KamuFirsatTokens.SpaceLg),
+            verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+        ) {
+            Text(
+                text = "Görünüm ve Kişiselleştirme",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm)) {
+                Text(
+                    text = "Tema",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(KamuFirsatTokens.SpaceXs),
+                        horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceXs),
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val isSelected = mode == selectedThemeMode
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onSelectThemeMode(mode) },
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.surface
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = if (isSelected) {
+                                    BorderStroke(
+                                        KamuFirsatTokens.BorderHairline,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                } else {
+                                    null
+                                },
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = KamuFirsatTokens.TouchTargetMin)
+                    .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+                    .clickable(onClick = onOpenOnboarding),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = KamuFirsatTokens.SpaceSm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tercih Sihirbazını Yeniden Aç",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Bana Uygun filtresi için KPSS puan türü ve il tercihlerini güncelle",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Tercih sihirbazını aç",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

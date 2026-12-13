@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.LocationOn
@@ -80,6 +82,7 @@ import com.kamufirsat.app.data.repository.ListingQueryParams
 import com.kamufirsat.app.ui.components.CountdownBadge
 import com.kamufirsat.app.ui.components.DisclaimerBanner
 import com.kamufirsat.app.ui.components.EmptyStateCard
+import com.kamufirsat.app.ui.components.InstitutionCardSkeleton
 import com.kamufirsat.app.ui.components.ListingSummaryCard
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.StatusPill
@@ -93,6 +96,7 @@ fun DiscoverScreen(
     onListingClick: (Int) -> Unit,
     onRequireAuth: (String) -> Unit,
     onShowSnackbar: (String) -> Unit,
+    onOpenOnboarding: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -102,6 +106,7 @@ fun DiscoverScreen(
             when (event) {
                 is DiscoverUiEvent.ShowMessage -> onShowSnackbar(event.message)
                 is DiscoverUiEvent.RequireLogin -> onRequireAuth(event.message)
+                DiscoverUiEvent.OpenOnboarding -> onOpenOnboarding()
             }
         }
     }
@@ -218,6 +223,44 @@ fun DiscoverScreen(
             contentPadding = PaddingValues(horizontal = KamuFirsatTokens.SpaceLg, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
         ) {
+            item(key = "personalized_filter_chip") {
+                FilterChip(
+                    selected = state.isPersonalizedFilterActive,
+                    onClick = { viewModel.togglePersonalizedFilter() },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (state.isPersonalizedFilterActive) {
+                                Icons.Outlined.Check
+                            } else {
+                                Icons.Outlined.AutoAwesome
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "Bana Uygun",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = state.isPersonalizedFilterActive,
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        selectedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+            }
             items(DiscoverCategoryTab.entries) { tab ->
                 FilterChip(
                     selected = state.filter.tab == tab.apiValue,
@@ -398,11 +441,17 @@ private fun InstitutionsFeedContent(
 ) {
     when {
         state.isLoading && state.institutions.isEmpty() -> {
-            Box(
+            LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
+                contentPadding = PaddingValues(
+                    horizontal = KamuFirsatTokens.SpaceLg,
+                    vertical = KamuFirsatTokens.SpaceSm,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator()
+                items(count = 5, key = { "inst_skeleton_$it" }) {
+                    InstitutionCardSkeleton()
+                }
             }
         }
         state.institutions.isEmpty() -> {
@@ -512,11 +561,17 @@ private fun AllListingsFeedContent(
 ) {
     when {
         state.isLoading && state.listings.isEmpty() -> {
-            Box(
+            LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
+                contentPadding = PaddingValues(
+                    horizontal = KamuFirsatTokens.SpaceLg,
+                    vertical = KamuFirsatTokens.SpaceSm,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator()
+                items(count = 5, key = { "listing_skeleton_$it" }) {
+                    InstitutionCardSkeleton()
+                }
             }
         }
         state.listings.isEmpty() -> {

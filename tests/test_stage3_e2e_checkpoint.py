@@ -52,8 +52,8 @@ from scripts.backfill_listings_structured import run_backfill
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0007_add_auth_action_tokens"
-PREV_REV = "0006_devices_and_push_deliveries"
+HEAD_REV = "0008_add_listing_reports"
+PREV_REV = "0007_add_auth_action_tokens"
 ALL_STAGE3_TABLES = {
     "listings",
     "processed_documents",
@@ -68,6 +68,7 @@ ALL_STAGE3_TABLES = {
     "devices",
     "push_deliveries",
     "auth_action_tokens",
+    "listing_reports",
 }
 TEST_JWT_SECRET = "stage3-4-checkpoint-e2e-jwt-secret-key-99887766554433221100"
 _ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")

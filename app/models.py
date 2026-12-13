@@ -596,3 +596,74 @@ class AuthActionToken(Base):
     )
 
     user: Mapped[User] = relationship("User", back_populates="action_tokens")
+
+
+# ---------------------------------------------------------------------------
+# Aşama 5.7 — Hatalı İlan Bildirimleri (listing_reports)
+# ---------------------------------------------------------------------------
+
+REPORT_REASON_BROKEN_LINK = "broken_link"
+REPORT_REASON_WRONG_DEADLINE = "wrong_deadline"
+REPORT_REASON_WRONG_KPSS = "wrong_kpss"
+REPORT_REASON_CANCELLED = "cancelled"
+REPORT_REASON_OTHER = "other"
+ALLOWED_REPORT_REASONS = (
+    REPORT_REASON_BROKEN_LINK,
+    REPORT_REASON_WRONG_DEADLINE,
+    REPORT_REASON_WRONG_KPSS,
+    REPORT_REASON_CANCELLED,
+    REPORT_REASON_OTHER,
+)
+
+REPORT_STATUS_OPEN = "open"
+REPORT_STATUS_REVIEWED = "reviewed"
+REPORT_STATUS_RESOLVED = "resolved"
+REPORT_STATUS_DISMISSED = "dismissed"
+ALLOWED_REPORT_STATUSES = (
+    REPORT_STATUS_OPEN,
+    REPORT_STATUS_REVIEWED,
+    REPORT_STATUS_RESOLVED,
+    REPORT_STATUS_DISMISSED,
+)
+ADMIN_UPDATABLE_REPORT_STATUSES = (
+    REPORT_STATUS_REVIEWED,
+    REPORT_STATUS_RESOLVED,
+    REPORT_STATUS_DISMISSED,
+)
+
+
+class ListingReport(Base):
+    """Kullanıcıların hatalı/kırık/iptal edilmiş ilan bildirimleri.
+
+    GÜVENLİK / KVKK: Ham istemci IP adresi veritabanında ASLA saklanmaz;
+    yalnızca SHA-256 özeti (ip_hash) tutulur ve API yanıtlarında döndürülmez.
+    """
+
+    __tablename__ = "listing_reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    listing_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("listings.id", ondelete="CASCADE", name="fk_listing_reports_listing_id_listings"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_listing_reports_user_id_users"),
+        index=True,
+        nullable=True,
+    )
+    reason: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    ip_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), index=True, nullable=False, default=REPORT_STATUS_OPEN
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False, default=_utcnow
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    listing: Mapped[Listing] = relationship("Listing")
+    user: Mapped[User | None] = relationship("User")

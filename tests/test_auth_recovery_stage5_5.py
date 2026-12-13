@@ -39,6 +39,7 @@ from app.models import (
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
+REV_0008 = "0008_add_listing_reports"
 REV_0007 = "0007_add_auth_action_tokens"
 REV_0006 = "0006_devices_and_push_deliveries"
 TEST_JWT_SECRET = "stage5-5-auth-recovery-jwt-secret-key-998877665544332211"
@@ -162,9 +163,8 @@ def test_alembic_0007_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
 
     for db_url in (sqlite_url, pg_url):
         cfg = _make_alembic_config(db_url)
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, REV_0007)
         assert _current_revision(db_url) == REV_0007
-        command.check(cfg)
 
         eng = create_db_engine(db_url)
         try:
@@ -185,8 +185,10 @@ def test_alembic_0007_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
         finally:
             eng.dispose()
 
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, REV_0007)
         assert _current_revision(db_url) == REV_0007
+        command.upgrade(cfg, "head")
+        assert _current_revision(db_url) == REV_0008
         command.check(cfg)
 
 

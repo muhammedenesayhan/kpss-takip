@@ -5,9 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kamufirsat.app.core.navigation.DeepLinkParser
 import com.kamufirsat.app.core.navigation.DeepLinkTarget
+import com.kamufirsat.app.core.preferences.ThemeMode
 import com.kamufirsat.app.ui.navigation.KamuFirsatApp
 import com.kamufirsat.app.ui.theme.KamuFirsatTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +28,13 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as KamuFirsatApplication).container
         setContent {
-            KamuFirsatTheme {
+            val themeMode by container.appPreferencesStore.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            KamuFirsatTheme(darkTheme = darkTheme) {
                 KamuFirsatApp(
                     container = container,
                     pendingDeepLink = _pendingDeepLink.asStateFlow(),

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kamufirsat.app.core.network.ApiResult
+import com.kamufirsat.app.core.preferences.AppPreferencesStore
+import com.kamufirsat.app.core.preferences.InMemoryAppPreferencesStore
 import com.kamufirsat.app.core.util.InstitutionGrouper
 import com.kamufirsat.app.core.util.InstitutionSummary
 import com.kamufirsat.app.core.util.ListingFormatters
@@ -63,6 +65,8 @@ data class DiscoverUiState(
     val offlineBannerMessage: String? = null,
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false,
+    val isPersonalizedFilterActive: Boolean = false,
+    val hasPersonalProfile: Boolean = false,
     val disclaimer: String = OFFICIAL_DISCLAIMER_TEXT,
     val provinces: List<String> = TurkeyProvinces.ALL_81,
 ) {
@@ -82,6 +86,7 @@ data class DiscoverUiState(
 sealed interface DiscoverUiEvent {
     data class ShowMessage(val message: String) : DiscoverUiEvent
     data class RequireLogin(val message: String) : DiscoverUiEvent
+    data object OpenOnboarding : DiscoverUiEvent
 }
 
 class DiscoverViewModel(
@@ -91,12 +96,14 @@ class DiscoverViewModel(
     private val searchDebounceMs: Long = 250L,
     autoLoad: Boolean = true,
     initialViewMode: DiscoverViewMode = DiscoverViewMode.INSTITUTIONS,
+    private val appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         DiscoverUiState(
             viewMode = initialViewMode,
             isLoggedIn = authRepository.isLoggedIn(),
+            hasPersonalProfile = appPreferencesStore.localProfile.value.hasAnyPreference,
         ),
     )
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
@@ -149,6 +156,50 @@ class DiscoverViewModel(
             }
         }
 
+        viewModelScope.launch {
+            appPreferencesStore.localProfile.collect { profile ->
+                val clean = profile.normalized()
+                val hasProfile = clean.hasAnyPreference
+                var shouldReload = false
+                _uiState.update { state ->
+                    if (state.isPersonalizedFilterActive) {
+                        shouldReload = true
+                        if (hasProfile) {
+                            state.copy(
+                                hasPersonalProfile = true,
+                                filter = state.filter.copy(
+                                    city = clean.preferredCity,
+                                    includeNationwide = clean.includeNationwide,
+                                    kpssType = clean.kpssType,
+                                    maxMinScore = clean.kpssScore,
+                                    includeSpecial = clean.includeSpecial,
+                                    page = 1,
+                                ),
+                            )
+                        } else {
+                            state.copy(
+                                hasPersonalProfile = false,
+                                isPersonalizedFilterActive = false,
+                                filter = state.filter.copy(
+                                    city = null,
+                                    includeNationwide = true,
+                                    kpssType = null,
+                                    maxMinScore = null,
+                                    includeSpecial = true,
+                                    page = 1,
+                                ),
+                            )
+                        }
+                    } else {
+                        state.copy(hasPersonalProfile = hasProfile)
+                    }
+                }
+                if (shouldReload) {
+                    loadCurrentView(isPullToRefresh = false)
+                }
+            }
+        }
+
         if (autoLoad) {
             loadCurrentView(isPullToRefresh = false)
         }
@@ -177,6 +228,49 @@ class DiscoverViewModel(
         }
     }
 
+    fun togglePersonalizedFilter() {
+        val current = _uiState.value
+        if (current.isPersonalizedFilterActive) {
+            _uiState.update { state ->
+                state.copy(
+                    isPersonalizedFilterActive = false,
+                    filter = state.filter.copy(
+                        city = null,
+                        kpssType = null,
+                        maxMinScore = null,
+                        includeNationwide = true,
+                        includeSpecial = true,
+                        page = 1,
+                    ),
+                )
+            }
+            loadCurrentView(isPullToRefresh = false)
+            return
+        }
+
+        val profile = appPreferencesStore.localProfile.value.normalized()
+        if (!profile.hasAnyPreference) {
+            _events.tryEmit(DiscoverUiEvent.OpenOnboarding)
+            return
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                isPersonalizedFilterActive = true,
+                hasPersonalProfile = true,
+                filter = state.filter.copy(
+                    city = profile.preferredCity,
+                    includeNationwide = profile.includeNationwide,
+                    kpssType = profile.kpssType,
+                    maxMinScore = profile.kpssScore,
+                    includeSpecial = profile.includeSpecial,
+                    page = 1,
+                ),
+            )
+        }
+        loadCurrentView(isPullToRefresh = false)
+    }
+
     fun applyAdvancedFilters(
         city: String?,
         includeNationwide: Boolean,
@@ -188,6 +282,7 @@ class DiscoverViewModel(
     ) {
         _uiState.update { state ->
             state.copy(
+                isPersonalizedFilterActive = false,
                 filter = state.filter.copy(
                     city = city?.takeIf { it.isNotBlank() },
                     includeNationwide = includeNationwide,
@@ -206,6 +301,7 @@ class DiscoverViewModel(
     fun resetAdvancedFilters() {
         _uiState.update { state ->
             state.copy(
+                isPersonalizedFilterActive = false,
                 filter = ListingQueryParams(
                     tab = state.filter.tab,
                     query = state.filter.query,
@@ -595,6 +691,7 @@ class DiscoverViewModel(
             listingsRepository: ListingsRepository,
             userDataRepository: UserDataRepository,
             authRepository: AuthRepository,
+            appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -602,6 +699,7 @@ class DiscoverViewModel(
                     listingsRepository = listingsRepository,
                     userDataRepository = userDataRepository,
                     authRepository = authRepository,
+                    appPreferencesStore = appPreferencesStore,
                 ) as T
             }
         }

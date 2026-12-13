@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
 object AppRoutes {
+    const val ONBOARDING = "onboarding"
     const val DISCOVER = "discover"
     const val BOOKMARKS = "bookmarks"
     const val NOTIFICATIONS = "notifications"

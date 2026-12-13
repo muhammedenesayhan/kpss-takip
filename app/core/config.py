@@ -243,6 +243,7 @@ class ApiSettings:
     rate_limit_password_per_min: int = 5
     rate_limit_auth_recovery_per_min: int = 3
     rate_limit_auth_recovery_confirm_per_min: int = 5
+    rate_limit_listing_report_per_min: int = 5
     rate_limit_general_per_min: int = 120
     rate_limit_redis_url: str = field(default="", repr=False)
     rate_limit_redis_prefix: str = "kamu_firsat:rl"
@@ -363,6 +364,9 @@ def get_api_settings() -> ApiSettings:
         ),
         rate_limit_auth_recovery_confirm_per_min=_parse_int(
             os.getenv("RATE_LIMIT_AUTH_RECOVERY_CONFIRM_PER_MIN"), default=5, minimum=1, maximum=10000
+        ),
+        rate_limit_listing_report_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_LISTING_REPORT_PER_MIN"), default=5, minimum=1, maximum=10000
         ),
         rate_limit_general_per_min=_parse_int(
             os.getenv("RATE_LIMIT_GENERAL_PER_MIN"), default=120, minimum=1, maximum=100000

@@ -39,7 +39,7 @@ from app.models import (
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-REV_0007 = "0007_add_auth_action_tokens"
+HEAD_REV = "0008_add_listing_reports"
 TEST_JWT_SECRET = "stage5-6-institutions-api-jwt-secret-key-556677889900"
 
 
@@ -432,7 +432,7 @@ def test_stage5_6_openapi_includes_institutions_and_alembic_0007_unchanged(
     eng_check = create_db_engine(db_url)
     try:
         with eng_check.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == REV_0007
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD_REV
     finally:
         eng_check.dispose()
 
@@ -443,7 +443,7 @@ def test_stage5_6_openapi_includes_institutions_and_alembic_0007_unchanged(
             paths = set(spec["paths"].keys())
             assert "/api/v1/institutions" in paths
             assert "/api/v1/institutions/detail" in paths
-            assert len(paths) == 34
+            assert len(paths) == 37
 
             schemas = spec.get("components", {}).get("schemas", {})
             for schema_def in schemas.values():

@@ -4,6 +4,32 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Aşama 5.7] — 2026-12-13 (Onboarding, Kişiselleştirilmiş Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, İlan Bildirimleri & Scraper Sağlığı — `feature/stage-5-ux-polish-and-reports`)
+
+### Eklenenler (Aşama 5.7)
+- **Modül A — Hatalı İlan Bildirimi, Alembic `0008` ve Admin Moderasyonu (`app/models.py`, `alembic/versions/0008_add_listing_reports.py`, `app/schemas/report.py`, `app/repositories/report_repository.py`, `app/services/report_service.py`, `app/api/v1/endpoints/listings.py`, `admin.py`, `app/core/rate_limit.py`):**
+  - `listing_reports` tablosu (SQLite + PostgreSQL 16 uyumlu `Uuid` PK, `listings.id` `ON DELETE CASCADE`, `users.id` `ON DELETE SET NULL`, SHA-256 `ip_hash`, `alembic check` = `0` fark).
+  - `POST /api/v1/listings/{listing_id}/report` (`201 Created`, herkese açık + opsiyonel Bearer, sıkı `RATE_LIMIT_LISTING_REPORT_PER_MIN=5/dk`, ham IP/`ip_hash` yanıt dışı, `listing_reported` audit).
+  - `GET /api/v1/admin/reports` ve `PATCH /api/v1/admin/reports/{report_id}` (RBAC `admin`, `reviewed`/`resolved`/`dismissed` durum güncellemesi, `reviewed_at`, `listing_report_updated` audit) — toplam **37** OpenAPI yolu (`0` sır/PII sızıntısı).
+- **Modül B — Canlı Scraper Sağlık Kontrolü CLI (`scripts/check_scrapers_health.py`):**
+  - `source_status` ve `scan_runs` tablolarından sağlıklı/hatalı kaynak sayıları, hata oranı (`--max-fail-ratio=0.30`), son tarama yaşı (`--max-age-hours=36`) ve hatalı kaynak adlarını raporlar (`--json` destekli; DB URL/parola/gizli anahtar asla yazdırılmaz).
+- **Android UX Tamamlama ve Kişiselleştirme (`AppPreferencesStore.kt`, `AppCrashReporter.kt`, `ListingActionHelpers.kt`, `SkeletonComponents.kt`, `ReportDtos.kt`, `OnboardingViewModel.kt`, `OnboardingScreen.kt` + 13 ekran/altyapı entegrasyonu):**
+  - 2 adımlı ilk açılış tercih sihirbazı (feragatname + KPSS/puan/81 il tercihi; girişli kullanıcıda `/api/v1/preferences` senkronu; Ayarlar'dan yeniden açılabilir).
+  - 3 seçenekli tema seçici (`Sistem | Açık | Koyu`) ve ana sayfada tek dokunuşla kişisel profili uygulayan **`Bana Uygun`** çipi.
+  - Keşfet, Kurum Detay ve İlan Detay ekranlarında border-first shimmer iskelet yükleyiciler.
+  - İlan Detay ekranında **Paylaş** (`ACTION_SEND`, doğrulanmış URL), **Takvime Ekle** (`CalendarContract`) ve **`Hatalı / Kırık İlan Bildir`** (`ModalBottomSheet` &rarr; `POST /api/v1/listings/{id}/report`).
+  - PII içermeyen `AppCrashReporter` (`NoOpCrashReporter`) tanılama soyutlaması.
+- **Testler (`tests/test_listing_reports_and_health_stage5_7.py`, `OnboardingAndPersonalFilterTest.kt`, `ListingActionHelpersAndReportTest.kt`):**
+  - Python `pytest -v`: **`117 / 117 PASSED`** (`0` uyarı), Alembic `0008`: **`0` fark**, Android `testDebugUnitTest`: **`42 / 42 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`19.89 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Veritabanını Aşama 5.6 şemasına geri almak için: `python -m alembic downgrade 0007_add_auth_action_tokens` (`listing_reports` tablosu kaldırılır; diğer tüm tablolar ve veriler korunur).
+- Aşama 5.6 noktasına dönmek için: `git checkout feature/stage-5-institution-hub-design` (`b9db68d`).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
 ## [Aşama 5.6] — 2026-12-13 (`DESIGN.md` Tasarım Sistemi & Kurum Odaklı Ana Sayfa / Kurum Detay — `feature/stage-5-institution-hub-design`)
 
 ### Eklenenler (Aşama 5.6)

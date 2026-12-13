@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,7 +56,9 @@ import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.ui.components.CountdownBadge
 import com.kamufirsat.app.ui.components.DisclaimerBanner
 import com.kamufirsat.app.ui.components.EmptyStateCard
+import com.kamufirsat.app.ui.components.InstitutionCardSkeleton
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
+import com.kamufirsat.app.ui.components.PositionCardSkeleton
 import com.kamufirsat.app.ui.components.StatusPill
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
 
@@ -105,11 +106,20 @@ fun InstitutionDetailScreen(
         ) {
             when {
                 state.isLoading && state.detail == null -> {
-                    Box(
+                    LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                        contentPadding = PaddingValues(
+                            horizontal = KamuFirsatTokens.SpaceLg,
+                            vertical = KamuFirsatTokens.SpaceSm,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
                     ) {
-                        CircularProgressIndicator()
+                        item(key = "inst_detail_hero_skeleton") {
+                            InstitutionCardSkeleton()
+                        }
+                        items(count = 4, key = { "inst_detail_pos_skeleton_$it" }) {
+                            PositionCardSkeleton()
+                        }
                     }
                 }
                 state.detail == null -> {

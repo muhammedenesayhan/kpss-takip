@@ -6,7 +6,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 
 ---
 
-## 1. Mimari ve Modüller (Aşama 5.1 – 5.6)
+## 1. Mimari ve Modüller (Aşama 5.1 – 5.7)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
 - **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-rc.1"`
@@ -23,11 +23,15 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
   - `ListingsRepository`, `AuthRepository`, `UserDataRepository`: Ağ yokken Room önbelleğinden kesintisiz okuma (`ListingLocalFilter`) ve `updated_since` delta sync.
 - **Tasarım Sistemi (`DESIGN.md` & `ui/theme/`):**
   - `VoltAgent/awesome-design-md` iki katmanlı formatında hazırlanan kök `DESIGN.md` dosyasındaki renk, tipografi (`tnum`), 4dp boşluk ve `1dp` border-first token'ları `Color.kt`, `Type.kt`, `DesignTokens.kt` ve `Theme.kt` içinde birebir uygulanmıştır (açık/koyu tema, WCAG AA).
+  - **3 Seçenekli Tema Seçici (`AppPreferencesStore`, `MainActivity`, `SettingsScreen`):** Kullanıcı Ayarlar ekranından **`Sistem | Açık | Koyu`** temasını anında değiştirebilir ve tercih yerel `SharedPreferences` (`kamu_firsat_app_prefs`) üzerinde saklanır.
 - **Jetpack Compose Material 3 Ekranları ve MVVM (`ui/`):**
-  - **Kurum Odaklı Keşfet (`DiscoverScreen` + `DiscoverViewModel`):** Varsayılan **Kurumlar** görünümünde her kurum 3 satırlı ferah `InstitutionCard` ile listelenir (`Kurumlar | Tüm İlanlar` seçicisi + her iki modda tek-uçuşlu Infinite Scroll sayfalama + çevrimdışı Room `InstitutionGrouper`).
+  - **2 Adımlı İlk Açılış Tercih Sihirbazı (`OnboardingScreen` + `OnboardingViewModel`):** İlk açılışta uygulama özeti ve bağımsız bilgilendirme feragatnamesi (Adım 1) ile hızlı KPSS türü, taban puan ve 81 il tercihi (Adım 2) sunar; girişli kullanıcıda tercihleri arka planda `/api/v1/preferences` ucuna da senkronlar. İstenirse Ayarlar'dan *"Tercih Sihirbazını Yeniden Aç"* ile tekrar açılabilir.
+  - **Kurum Odaklı Keşfet & `Bana Uygun` Filtresi (`DiscoverScreen` + `DiscoverViewModel`):** Varsayılan **Kurumlar** görünümünde her kurum 3 satırlı ferah `InstitutionCard` ile listelenir (`Kurumlar | Tüm İlanlar` seçicisi + her iki modda tek-uçuşlu Infinite Scroll sayfalama + çevrimdışı Room `InstitutionGrouper`). Hızlı filtre çubuğundaki **`Bana Uygun`** çipi tek dokunuşla kişisel KPSS/puan/il profilini uygular (profil boşsa tercih sihirbazını açar).
+  - **Border-First Shimmer İskelet Yükleyiciler (`SkeletonComponents.kt`):** Keşfet (`InstitutionCardSkeleton`), Kurum Detayı (`InstitutionCardSkeleton` + `PositionCardSkeleton`) ve İlan Detayı (`ListingDetailSkeleton`) ekranlarında açık/koyu temaya uyumlu animasyonlu iskelet kartlar kullanılır.
   - **Kurum Detay Ekranı (`InstitutionDetailScreen` + `InstitutionDetailViewModel`):** Seçilen kurum için üst özet kartı + iki ayrı sekme: **Pozisyonlar (N)** (dokununca 18 alanlı `ListingDetailScreen` açılır) ve **İller (M)** (`TÜRKİYE GENELİ` üstte + alfabetik iller; bir ile dokunulduğunda pozisyonlar o ile göre süzülür).
+  - **18 Alanlı İlan Detayı, Paylaş / Takvime Ekle & Hatalı İlan Bildirimi (`ListingDetailScreen`, `ListingActionHelpers`):** Tüm 18 detay alanı, Chrome Custom Tabs resmî kaynak bağlantıları, güvenli URL doğrulamalı **Paylaş** (`ACTION_SEND`), son başvuru günü için tam günlük **Takvime Ekle** (`CalendarContract`), ve `ModalBottomSheet` ile **`POST /api/v1/listings/{listing_id}/report`** hatalı/kırık ilan bildirimi sunar.
   - **Giriş / Kayıt / Parola Sıfırlama (`AuthScreen` + `AuthViewModel`):** 2 adımlı "Şifremi Unuttum" akışı (`POST /api/v1/auth/password-reset/request` &rarr; `confirm`, canlı `PasswordValidator` doğrulaması).
-  - **18 Alanlı İlan Detayı, Favoriler, Bildirim Merkezi ve Ayarlar & KVKK:** E-posta doğrulama durumu (`Doğrulandı` / `Doğrulanmadı`), `Doğrulama Kodu İste` & `Kodu Gir` diyaloğu, KVKK silme ayrımı (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+  - **Favoriler, Bildirim Merkezi ve Ayarlar & KVKK:** E-posta doğrulama durumu (`Doğrulandı` / `Doğrulanmadı`), `Doğrulama Kodu İste` & `Kodu Gir` diyaloğu, KVKK silme ayrımı (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]) ve PII'siz `AppCrashReporter` (`NoOpCrashReporter`) tanılama soyutlaması.
 - **Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
   - `res/drawable/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml` ve `res/mipmap-anydpi-v26/ic_launcher*.xml`: Google Play *Government Apps* politikasına uygun, devlet arması içermeyen özgün Kamu Fırsat Adaptive İkonu.
   - `androidx.core:core-splashscreen:1.0.1` + `Theme.KamuFirsat.Starting` (açık/koyu tema) + `MainActivity.installSplashScreen()`.
@@ -75,7 +79,7 @@ Gerçek `google-services.json` dosyası `.gitignore` ile engellidir ve **ASLA Gi
 ```powershell
 cd android
 
-# 1) Tüm Android JVM birim testlerini çalıştır (34/34 PASSED)
+# 1) Tüm Android JVM birim testlerini çalıştır (42/42 PASSED)
 .\gradlew.bat :app:testDebugUnitTest
 
 # 2) Debug APK derle (çıktı: app/build/outputs/apk/debug/app-debug.apk)

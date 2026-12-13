@@ -4,6 +4,7 @@ import com.kamufirsat.app.core.network.ApiResult
 import com.kamufirsat.app.core.network.safeApiCall
 import com.kamufirsat.app.core.util.InstitutionDetail
 import com.kamufirsat.app.core.util.InstitutionSummary
+import com.kamufirsat.app.core.util.ListingReportReason
 import com.kamufirsat.app.core.util.toDomain
 import com.kamufirsat.app.data.local.dao.ListingDao
 import com.kamufirsat.app.data.local.dao.SyncMetadataDao
@@ -11,6 +12,8 @@ import com.kamufirsat.app.data.local.entity.ListingEntity
 import com.kamufirsat.app.data.local.entity.SyncMetadataEntity
 import com.kamufirsat.app.data.mapper.EntityMappers.toEntity
 import com.kamufirsat.app.data.remote.api.ListingsApi
+import com.kamufirsat.app.data.remote.dto.ListingReportCreateRequestDto
+import com.kamufirsat.app.data.remote.dto.ListingReportResponseDto
 import com.kamufirsat.app.data.remote.dto.MetaResponseDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
@@ -287,6 +290,20 @@ class ListingsRepository(
             is ApiResult.Error -> result
             is ApiResult.NetworkError -> result
         }
+    }
+
+    suspend fun reportListing(
+        listingId: Int,
+        reason: ListingReportReason,
+        note: String = "",
+    ): ApiResult<ListingReportResponseDto> = safeApiCall {
+        listingsApi.reportListing(
+            listingId = listingId,
+            request = ListingReportCreateRequestDto(
+                reason = reason.apiValue,
+                note = note.trim().take(500),
+            ),
+        )
     }
 
     suspend fun fetchMeta(): ApiResult<MetaResponseDto> {

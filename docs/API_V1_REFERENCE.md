@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.6)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.7)
 
-Bu belge, **Aşama 2–5.6** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **34** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, kurum bazlı gruplama ve kurum detay uçlarını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2–5.7** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **37** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, kurum bazlı gruplama ve kurum detay uçlarını, hatalı ilan bildirimi ve admin moderasyon uçlarını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -39,6 +39,7 @@ Bu belge, **Aşama 2–5.6** kapsamında tamamlanan Kamu Fırsat FastAPI backend
 | `GET` | `/api/v1/notifications` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının sayfalanmış bildirim geçmişi (ham token ve iç hata detayı dönmez) |
 | `GET` | `/api/v1/listings` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Ana ilan listeleme, Türkçe filtreleme, delta sync (`updated_since`) ve sayfalama |
 | `GET` | `/api/v1/listings/{listing_id}` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Tüm ilan detayları, `positions[]`, resmî kaynak bildirimi ve opsiyonel `raw_text` |
+| `POST` | `/api/v1/listings/{listing_id}/report` | Herkese açık + Opsiyonel Bearer | `5 / dk` | `201 Created` | Hatalı/kırık/iptal ilan bildirimi (`ip_hash` SHA-256 saklanır, yanıtta dönmez) |
 | `GET` | `/api/v1/institutions` | Herkese açık | `120 / dk` | `200 OK` | Ana ilanları kurum bazında gruplar (ilan/pozisyon sayısı, il kapsamı, en yakın son başvuru, sayfalama) |
 | `GET` | `/api/v1/institutions/detail` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200` / `404` | Seçilen kurum (`?name=...`) için özet, ayrı `positions[]`, ayrı `provinces[]` ve `listings[]` |
 | `GET` | `/api/v1/meta` | Herkese açık | `120 / dk` | `200 OK` | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama & kaynak özeti |
@@ -52,6 +53,8 @@ Bu belge, **Aşama 2–5.6** kapsamında tamamlanan Kamu Fırsat FastAPI backend
 | `GET` | `/api/v1/admin/users/{user_id}` | Bearer (`admin`) | `120 / dk` | `200 OK` | Tekil kullanıcı detayı (`password_hash` hariç) |
 | `PATCH` | `/api/v1/admin/users/{user_id}/role` | Bearer (`admin`) | `120 / dk` | `200 OK` | Kullanıcı rolünü `user`/`admin` yapar (admin kendi rolünü düşüremez: `400`) |
 | `PATCH` | `/api/v1/admin/users/{user_id}/status` | Bearer (`admin`) | `120 / dk` | `200 OK` | Kullanıcıyı aktif/pasif yapar; pasife almada tüm oturumlar anında iptal edilir |
+| `GET` | `/api/v1/admin/reports` | Bearer (`admin`) | `120 / dk` | `200 OK` | Sayfalanmış hatalı ilan bildirimleri (`page`, `limit`, `status`, `reason`; `ip_hash`/IP hariç) |
+| `PATCH` | `/api/v1/admin/reports/{report_id}` | Bearer (`admin`) | `120 / dk` | `200 OK` | İlan bildirimini `reviewed`/`resolved`/`dismissed` olarak günceller, `reviewed_at` ve audit yazar |
 
 ---
 
@@ -358,3 +361,28 @@ Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemoryS
 - **SHA-256 Tek Kullanımlık Tokenlar (`auth_action_tokens`, Alembic `0007`):** Ham token veritabanına, API yanıtına veya loglara asla yazılmaz (`token_hash` benzersiz SHA-256). Yeni talep aynı amaçtaki eski kullanılmamış tokenları otomatik iptal eder.
 - **Kullanıcı Tespiti (User Enumeration) Engeli:** `POST /api/v1/auth/password-reset/request` kayıtlı, kayıtsız veya pasif e-posta adresleri için daima aynı `200 OK` yanıtını döndürür.
 - **Sıfırlama Sonrası Oturum ve Kilit Temizliği:** `POST /api/v1/auth/password-reset/confirm` başarılı olduğunda tüm `user_sessions` kayıtları (`password_reset`) iptal edilir, `failed_login_attempts = 0` ve `locked_until = NULL` sıfırlanır ve PII içermeyen `security_audit_logs` kaydı yazılır.
+
+---
+
+## 8. Hatalı İlan Bildirimleri ve Admin Moderasyonu (Aşama 5.7)
+
+- **`POST /api/v1/listings/{listing_id}/report`** (`201 Created`, herkese açık + opsiyonel Bearer, sıkı hız sınırı `RATE_LIMIT_LISTING_REPORT_PER_MIN=5 / dk`):
+  - **İstek Gövdesi (`extra="forbid"`):** `{"reason": "broken_link" | "wrong_deadline" | "wrong_kpss" | "cancelled" | "other", "note": "<opsiyonel, en fazla 500 karakter>"}`
+  - **Yanıt (`201 Created` — `ip_hash` veya ham IP asla dönmez):**
+    ```json
+    {
+      "id": "5b6f0f70-2a6e-4c6f-9c83-2d35a0f7e6c1",
+      "listing_id": 42,
+      "reason": "broken_link",
+      "status": "open",
+      "created_at": "2026-12-13T17:40:00Z",
+      "message": "Bildiriminiz alındı. İnceleme için teşekkür ederiz."
+    }
+    ```
+  - **KVKK / Gizlilik:** `listing_reports` tablosu (Alembic `0008_add_listing_reports`) istemci IP adresini yalnızca SHA-256 `ip_hash` olarak saklar; ham IP adresi veritabanına yazılmaz ve `ip_hash` hiçbir API yanıtında döndürülmez. `security_audit_logs` içine PII içermeyen `listing_reported` kaydı işlenir.
+  - **Hata Kodları:** Görünmeyen/olmayan ilan `404`, geçersiz neden veya fazla alan `422`, hız sınırı aşımı `429` (`Retry-After`).
+- **`GET /api/v1/admin/reports`** (`200 OK`, RBAC `admin` zorunlu, `Cache-Control: no-store`):
+  - Sorgu parametreleri: `page` (`>=1`), `limit` (`1`–`100`), opsiyonel `status` (`open`|`reviewed`|`resolved`|`dismissed`), opsiyonel `reason`.
+  - Her öğede `listing_title` ve `listing_institution` yer alır; `ip_hash` ve ham IP döndürülmez.
+- **`PATCH /api/v1/admin/reports/{report_id}`** (`200 OK`, RBAC `admin` zorunlu):
+  - Gövde (`extra="forbid"`): `{"status": "reviewed" | "resolved" | "dismissed"}`. `reviewed_at` zaman damgasını günceller ve PII'siz `listing_report_updated` denetim kaydı oluşturur.

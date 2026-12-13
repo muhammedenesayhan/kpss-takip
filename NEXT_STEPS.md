@@ -31,12 +31,16 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
   - Backend `GET /api/v1/institutions` ve `GET /api/v1/institutions/detail?name=...` (OpenAPI 34 yol, yeni migrasyon yok).
   - Android varsayılan **Kurumlar** ana sayfası (`InstitutionCard`, `Kurumlar | Tüm İlanlar`, çevrimdışı `InstitutionGrouper`) ve ayrı **Pozisyonlar / İller** sekmeli `InstitutionDetailScreen`.
   - Python **`111/111`** test, Alembic **`0007`** (`0` fark), Android **`34/34`** test ve `assembleDebug` yeşil.
+- [x] **Aşama 5.7 — Onboarding, `Bana Uygun` Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi & Scraper Sağlık Kontrolü (`feature/stage-5-ux-polish-and-reports` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor):**
+  - Backend `listing_reports` (Alembic `0008_add_listing_reports`), `POST /api/v1/listings/{id}/report` (`5/dk`, SHA-256 `ip_hash`, PII'siz audit), `GET/PATCH /api/v1/admin/reports*` (RBAC `admin`, OpenAPI **37** yol) ve `scripts/check_scrapers_health.py` CLI.
+  - Android 2 adımlı Onboarding sihirbazı, 3 seçenekli Tema Seçici (`Sistem | Açık | Koyu`), `Bana Uygun` kişiselleştirilmiş filtre çipi, border-first Shimmer iskelet yükleyiciler, **Paylaş / Takvime Ekle**, **Hatalı / Kırık İlan Bildir** bottom sheet ve `AppCrashReporter` soyutlaması.
+  - Python **`117/117`** test, Alembic **`0008`** (`0` fark), Android **`42/42`** test (`0` uyarı) ve `assembleDebug` (`19.89 MB`) yeşil.
 
 ---
 
 ## Final Adım — `v2.0.0-rc.2` Birleştirme, Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
 
-1. Kullanıcı onayıyla `feature/stage-5-institution-hub-design` (Aşama 5.5 + 5.6) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
+1. Kullanıcı onayıyla `feature/stage-5-ux-polish-and-reports` (Aşama 5.5 + 5.6 + 5.7) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
 2. Canlı bulut PostgreSQL 16 + Firebase + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) kurulumu (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`).
 3. Yerel imzalı `.aab` derlemesi ve Google Play Console gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
 4. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.

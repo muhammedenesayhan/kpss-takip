@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen) ve **Aşama 5.6** (`DESIGN.md` Tasarım Sistemi, Kurum Odaklı Ana Sayfa ve Ayrı Pozisyonlar/İller Kurum Detay Ekranı) **`feature/stage-5-institution-hub-design`** dalında doğrulanmıştır (**111/111** Python testi, **34/34** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen), **Aşama 5.6** (`DESIGN.md` Tasarım Sistemi, Kurum Odaklı Ana Sayfa ve Ayrı Pozisyonlar/İller Kurum Detay Ekranı) ve **Aşama 5.7** (Onboarding, `Bana Uygun` Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi `0008` & Scraper Sağlık CLI) **`feature/stage-5-ux-polish-and-reports`** dalında doğrulanmıştır (**117/117** Python testi, **42/42** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
 
 ---
 
@@ -25,7 +25,8 @@ kpss-takip/
 │       ├── 0004_security_hardening_and_audit_logs.py # failed_login_attempts, locked_until, security_audit_logs
 │       ├── 0005_listings_structured_and_bookmarks.py # listings yapısal alanları, user_bookmarks, user_preferences
 │       ├── 0006_devices_and_push_deliveries.py # Android cihazları (devices) ve UNIQUE push_deliveries tablosu
-│       └── 0007_add_auth_action_tokens.py       # Tek kullanımlık SHA-256 parola sıfırlama ve e-posta doğrulama tokenları
+│       ├── 0007_add_auth_action_tokens.py       # Tek kullanımlık SHA-256 parola sıfırlama ve e-posta doğrulama tokenları
+│       └── 0008_add_listing_reports.py          # Kullanıcı hatalı ilan bildirimleri (listing_reports, SHA-256 ip_hash)
 ├── app/
 │   ├── main.py                       # FastAPI uygulama fabrikası (create_app), rate limit, güvenlik başlıkları, /api/v1
 │   ├── core/
@@ -44,8 +45,8 @@ kpss-takip/
 │   │           ├── health.py         # GET /api/v1/health, GET /api/v1/health/database
 │   │           ├── auth.py           # POST /register, /login, /refresh, /logout, /logout-all; GET/DELETE /sessions
 │   │           ├── users.py          # GET/PATCH /api/v1/users/me, POST /api/v1/users/me/password
-│   │           ├── admin.py          # GET /api/v1/admin/users[/{user_id}], PATCH .../role, PATCH .../status
-│   │           ├── listings.py       # GET /api/v1/listings, GET /api/v1/listings/{listing_id}
+│   │           ├── admin.py          # GET/PATCH /api/v1/admin/users*, GET/PATCH /api/v1/admin/reports*
+│   │           ├── listings.py       # GET /api/v1/listings, GET /api/v1/listings/{id}, POST /api/v1/listings/{id}/report
 │   │           ├── institutions.py   # GET /api/v1/institutions, GET /api/v1/institutions/detail
 │   │           ├── meta.py           # GET /api/v1/meta (81 il, kurumlar, sayaçlar, kaynak özeti)
 │   │           ├── bookmarks.py      # GET/POST/PATCH/DELETE /api/v1/bookmarks* (JWT + IDOR korumalı)
@@ -69,7 +70,8 @@ kpss-takip/
 │   ├── scrapers/                    # Kariyer Kapısı, İŞKUR, Resmî Gazete, ÖSYM, 55 kurum, keşif
 │   └── templates/                   # Web yönetim paneli HTML şablonları
 ├── scripts/
-│   ├── check_production_readiness.py # Üretim ortam değişkeni, PostgreSQL ve Alembic head (0006) ön-kontrol aracı
+│   ├── check_production_readiness.py # Üretim ortam değişkeni, PostgreSQL ve Alembic head (0008) ön-kontrol aracı
+│   ├── check_scrapers_health.py      # Canlı scraper (source_status & scan_runs) sağlık kontrolü CLI (--json, sıfır sır)
 │   ├── migrate_sqlite_to_pg.py      # SQLite -> PostgreSQL idempotent aktarım + doğrulama aracı
 │   ├── backfill_listings_structured.py # Mevcut listings kayıtları için idempotent yapısal alan backfill aracı
 │   ├── backup_pg.py                 # pg_dump özel biçimli yedekleme + SHA-256 + saklama temizliği
@@ -77,7 +79,7 @@ kpss-takip/
 ├── docs/
 │   ├── PRODUCTION_DEPLOYMENT_RUNBOOK.md # Canlı bulut PostgreSQL, Docker/Render/Railway, Firebase ve yedekleme kılavuzu
 │   ├── GOOGLE_PLAY_RELEASE_CHECKLIST.md # Android release imzalama (.aab) ve Play Console yayın kontrol listesi
-│   ├── API_V1_REFERENCE.md          # Tüm 34 /api/v1/* ucu, kurum gruplama, parola sıfırlama, hata kodları, FCM yükü ve Android JWT refresh akışı
+│   ├── API_V1_REFERENCE.md          # Tüm 37 /api/v1/* ucu, ilan bildirimleri, kurum gruplama, parola sıfırlama, hata kodları ve Android JWT refresh akışı
 │   ├── KVKK_AND_PLAY_STORE_COMPLIANCE.md # KVKK veri envanteri, silme politikası ve Google Play uyum rehberi
 │   ├── SECURITY_CHECKLIST_STAGE4.md # Aşama 1-4 güvenlik, veri bütünlüğü, FCM ve KVKK denetim listesi
 │   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 tarihsel güvenlik denetim kontrol listesi
@@ -103,7 +105,11 @@ kpss-takip/
 │   ├── test_stage3_e2e_checkpoint.py       # Aşama 3.4 tam yaşam döngüsü E2E, paylaşımlı Redis rate limit ve Alembic 0001-0005 testleri
 │   ├── test_devices_and_kvkk_stage4_1.py   # Aşama 4.1 Alembic 0006, UNIQUE push_deliveries, cihaz/IDOR ve KVKK silme testleri
 │   ├── test_fcm_push_engine_stage4_2.py    # Aşama 4.2 FCM v1 push motoru, PG16 eşzamanlı claim-before-send, retry ve token temizliği testleri
-│   └── test_stage4_e2e_checkpoint.py       # Aşama 4.3 tam yaşam döngüsü E2E, Alembic 0001-0006 tam zincir ve 28-yol OpenAPI testleri
+│   ├── test_stage4_e2e_checkpoint.py       # Aşama 4.3 tam yaşam döngüsü E2E, Alembic 0001-0006 tam zincir ve OpenAPI testleri
+│   ├── test_production_readiness_stage5_4.py # Aşama 5.4 üretim ön-kontrol, yasal sayfalar ve manifest testleri
+│   ├── test_auth_recovery_stage5_5.py      # Aşama 5.5 Alembic 0007, parola sıfırlama & e-posta doğrulama testleri
+│   ├── test_institutions_api_stage5_6.py   # Aşama 5.6 kurum gruplama & kurum detay API testleri
+│   └── test_listing_reports_and_health_stage5_7.py # Aşama 5.7 Alembic 0008, ilan bildirimleri, admin moderasyon & scraper sağlık CLI testleri
 ├── config/                          # settings.yaml ve 55 doğrulanmış resmî kurum listesi
 ├── Dockerfile & docker-compose.yml  # PostgreSQL 16 + uygulama konteyner dağıtımı
 ├── .env.example                     # Gizli yapılandırma şablonu (gerçek .env Git'e eklenmez)
@@ -218,6 +224,9 @@ APP_ENV=production RUN_SCHEDULER=false API_DOCS_ENABLED=false \
 | `GET /api/v1/notifications` | Bildirim geçmişim (`200 OK`) | Sayfalanmış kullanıcı bildirim geçmişi; ham token ve dahili hata detayı sızdırmaz (`no-store`) |
 | `GET /api/v1/listings` | İlan listeleme ve filtreleme (`200 OK`) | Kamuya açık + opsiyonel Bearer (`is_bookmarked`); 8 sekme, 81 il, KPSS, puan, `q`, `updated_since` delta sync |
 | `GET /api/v1/listings/{listing_id}` | İlan detayı (`200 OK` / `404`) | Tüm 18 alan, `positions[]`, resmî kaynak bildirimi, opsiyonel `include_raw_text=true` |
+| `POST /api/v1/listings/{listing_id}/report` | Hatalı ilan bildirimi (`201 Created`) | Herkese açık + opsiyonel Bearer, sıkı `5/dk` hız sınırı, SHA-256 `ip_hash` (yanıtta dönmez) |
+| `GET /api/v1/institutions` | Kurum bazlı özetler (`200 OK`) | Ana ilanları kurumlara göre gruplar (ilan/pozisyon/il özeti, sayfalama) |
+| `GET /api/v1/institutions/detail` | Kurum detayı (`200 OK` / `404`) | Seçilen kurum için ayrı `positions[]`, `provinces[]` ve `listings[]` |
 | `GET /api/v1/meta` | Uygulama meta verileri (`200 OK`) | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama ve kaynak özeti |
 | `GET/POST/PATCH/DELETE /api/v1/bookmarks*` | Kullanıcı favorileri (JWT + IDOR) | Kişisel favori ekleme (`201`/mükerrer `409`), not güncelleme, listeleme ve silme (`no-store`) |
 | `GET/PUT /api/v1/preferences` | Filtre & bildirim tercihleri (JWT) | 81 il/`TÜRKİYE GENELİ`, KPSS, puan, bildirim bayrakları, özet saati ve IANA zaman dilimi (`no-store`) |
@@ -225,6 +234,8 @@ APP_ENV=production RUN_SCHEDULER=false API_DOCS_ENABLED=false \
 | `GET /api/v1/admin/users/{user_id}` | Tekil kullanıcı detayı (`200 OK`, Admin) | RBAC `admin` zorunlu (normal kullanıcı `403`), `password_hash` hariç |
 | `PATCH /api/v1/admin/users/{user_id}/role` | Kullanıcı rolü güncelle (`200 OK`, Admin) | `user`/`admin`; yönetici kendi rolünü düşüremez (`400`) |
 | `PATCH /api/v1/admin/users/{user_id}/status` | Hesap aktif/pasif (`200 OK`, Admin) | Pasife almada tüm oturum/token'lar anında iptal edilir; kendini pasife alamaz (`400`) |
+| `GET /api/v1/admin/reports` | Hatalı ilan bildirimleri (`200 OK`, Admin) | RBAC `admin`, sayfalanmış, `status`/`reason` filtreli (`ip_hash`/IP hariç) |
+| `PATCH /api/v1/admin/reports/{report_id}` | Bildirim durumu güncelle (`200 OK`, Admin) | `reviewed`/`resolved`/`dismissed` + `reviewed_at` + `listing_report_updated` audit |
 | `GET /docs` | Swagger UI etkileşimli API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
 | `GET /redoc` | ReDoc API dokümantasyonu | Geliştirmede açık; üretimde varsayılan kapalı |
 | `GET /openapi.json` | OpenAPI 3.1 şeması | Geliştirmede açık; üretimde varsayılan kapalı |
@@ -285,14 +296,17 @@ Detaylar için: [docs/DATABASE_MIGRATION.md](docs/DATABASE_MIGRATION.md) ve [doc
 > **Önemli:** Test ortamı **asla** üretim veritabanını kullanmamalıdır. Yalnızca izole test veritabanı (`TEST_POSTGRES_URL`, `TEST_POSTGRES_RESTORE_URL`) kullanın.
 
 ```powershell
-# Tüm testler (Aşama 1 + Aşama 2.1–2.5 + Aşama 3.1–3.4 + Aşama 4.1–4.3 + Mevcut Regresyon Testleri — 100 test)
+# Tüm testler (Aşama 1 – Aşama 5.7 + Mevcut Regresyon Testleri — 117 test)
 $env:APP_ENV="test"
 $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_test"
 $env:TEST_POSTGRES_RESTORE_URL="postgresql+psycopg://postgres@127.0.0.1:5433/kpss_restore_test"
 python -m pytest -v
 
-# Sadece Aşama 4.3 uçtan uca E2E, Alembic 0001-0006 tam zincir ve OpenAPI 28-yol checkpoint testleri
-python -m pytest tests/test_stage4_e2e_checkpoint.py -v
+# Sadece Aşama 5.7 ilan bildirimleri, Alembic 0008, scraper sağlık CLI ve 37-yol OpenAPI testleri
+python -m pytest tests/test_listing_reports_and_health_stage5_7.py -v
+
+# Canlı scraper sağlık kontrolü CLI (veritabanı URL/parola sızdırmaz)
+python scripts/check_scrapers_health.py --max-age-hours 36 --max-fail-ratio 0.30
 ```
 
 ---

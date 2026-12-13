@@ -18,6 +18,8 @@ import com.kamufirsat.app.data.remote.dto.InstitutionDetailResponseDto
 import com.kamufirsat.app.data.remote.dto.InstitutionListResponseDto
 import com.kamufirsat.app.data.remote.dto.ListingDetailDto
 import com.kamufirsat.app.data.remote.dto.ListingListResponseDto
+import com.kamufirsat.app.data.remote.dto.ListingReportCreateRequestDto
+import com.kamufirsat.app.data.remote.dto.ListingReportResponseDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
 import com.kamufirsat.app.data.remote.dto.LoginResponseDto
 import com.kamufirsat.app.data.remote.dto.LogoutResponseDto
@@ -123,6 +125,12 @@ interface ListingsApi {
         @Path("listing_id") listingId: Int,
         @Query("include_raw_text") includeRawText: Boolean = false,
     ): Response<ListingDetailDto>
+
+    @POST("api/v1/listings/{listing_id}/report")
+    suspend fun reportListing(
+        @Path("listing_id") listingId: Int,
+        @Body request: ListingReportCreateRequestDto,
+    ): Response<ListingReportResponseDto>
 
     @GET("api/v1/meta")
     suspend fun getMeta(): Response<MetaResponseDto>

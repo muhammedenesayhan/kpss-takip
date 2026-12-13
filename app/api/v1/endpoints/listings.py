@@ -4,13 +4,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.v1.dependencies import AuthenticatedContext, get_optional_auth
+from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
+from app.core.rate_limit import resolve_client_ip
 from app.schemas.listing import ListingDetailResponse, ListingListResponse
+from app.schemas.report import ListingReportCreateRequest, ListingReportCreateResponse
 from app.services.listing_service import ListingService
+from app.services.report_service import ReportService
 
 router = APIRouter(prefix="/listings", tags=["Listings"])
 
@@ -104,5 +108,34 @@ def get_listing_detail(
     return ListingService(db).get_listing_detail(
         listing_id,
         include_raw_text=include_raw_text,
+        user_id=auth.user.id if auth is not None else None,
+    )
+
+
+@router.post(
+    "/{listing_id}/report",
+    response_model=ListingReportCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Hatalı veya Güncel Olmayan İlan Bildir",
+    description=(
+        "Kırık bağlantı, hatalı son başvuru tarihi, hatalı KPSS bilgisi veya iptal edilen "
+        "ilanları bildirmek için kullanılır. Giriş yapmadan erişilebilir (opsiyonel Bearer). "
+        "Sıkı hız sınırı uygulanır ve istemci IP adresi yalnızca SHA-256 özetiyle saklanır."
+    ),
+)
+def report_listing(
+    payload: ListingReportCreateRequest,
+    request: Request,
+    listing_id: int = Path(..., ge=1),
+    auth: AuthenticatedContext | None = Depends(get_optional_auth),
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+) -> ListingReportCreateResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    return ReportService(db).create_report(
+        listing_id=listing_id,
+        reason=payload.reason,
+        note=payload.note,
+        client_ip=client_ip,
         user_id=auth.user.id if auth is not None else None,
     )

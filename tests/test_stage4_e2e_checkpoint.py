@@ -63,8 +63,8 @@ from app.scrapers.base import ScrapeOutcome
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0007_add_auth_action_tokens"
-PREV_REV = "0006_devices_and_push_deliveries"
+HEAD_REV = "0008_add_listing_reports"
+PREV_REV = "0007_add_auth_action_tokens"
 ALL_STAGE4_TABLES = {
     "listings",
     "processed_documents",
@@ -79,6 +79,7 @@ ALL_STAGE4_TABLES = {
     "devices",
     "push_deliveries",
     "auth_action_tokens",
+    "listing_reports",
 }
 TEST_JWT_SECRET = "stage4-3-checkpoint-e2e-jwt-secret-key-99887766554433221100"
 
@@ -558,7 +559,7 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
 
             assert spec["info"]["version"] == get_api_settings().app_version
             paths = spec["paths"]
-            assert len(paths) == 34
+            assert len(paths) == 37
 
             expected_paths = {
                 "/",
@@ -582,8 +583,11 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
                 "/api/v1/admin/users/{user_id}",
                 "/api/v1/admin/users/{user_id}/role",
                 "/api/v1/admin/users/{user_id}/status",
+                "/api/v1/admin/reports",
+                "/api/v1/admin/reports/{report_id}",
                 "/api/v1/listings",
                 "/api/v1/listings/{listing_id}",
+                "/api/v1/listings/{listing_id}/report",
                 "/api/v1/institutions",
                 "/api/v1/institutions/detail",
                 "/api/v1/meta",
