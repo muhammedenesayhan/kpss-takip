@@ -17,6 +17,7 @@ import com.kamufirsat.app.ui.auth.AuthViewModel
 import com.kamufirsat.app.ui.bookmarks.BookmarksViewModel
 import com.kamufirsat.app.ui.detail.ListingDetailViewModel
 import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.institution.InstitutionDetailViewModel
 import com.kamufirsat.app.ui.notifications.NotificationsViewModel
 import com.kamufirsat.app.ui.settings.SettingsViewModel
 
@@ -86,6 +87,12 @@ class AppContainer(context: Context) {
 
     fun discoverViewModelFactory(): ViewModelProvider.Factory =
         DiscoverViewModel.factory(listingsRepository, userDataRepository, authRepository)
+
+    fun institutionDetailViewModelFactory(
+        institutionName: String,
+        tabFilter: String = "active",
+    ): ViewModelProvider.Factory =
+        InstitutionDetailViewModel.factory(institutionName, tabFilter, listingsRepository)
 
     fun listingDetailViewModelFactory(listingId: Int): ViewModelProvider.Factory =
         ListingDetailViewModel.factory(listingId, listingsRepository, userDataRepository, authRepository)

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kamufirsat.app.core.network.ApiResult
+import com.kamufirsat.app.core.util.InstitutionGrouper
+import com.kamufirsat.app.core.util.InstitutionSummary
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.ListingLocalFilter
 import com.kamufirsat.app.core.util.TurkeyProvinces
@@ -26,17 +28,29 @@ import kotlinx.coroutines.launch
 
 enum class DiscoverCategoryTab(val apiValue: String, val label: String) {
     ACTIVE("active", "Aktif"),
-    NEW("new", "Yeni"),
     APPROACHING("approaching", "Son 3 Gün"),
     URGENT("urgent", "Son 1 Gün"),
     NO_KPSS("nokpss", "KPSS Şartsız"),
+    NEW("new", "Yeni"),
     ATTENTION("attention", "Özel Şartlı"),
     PAST("past", "Geçmiş"),
     ALL("all", "Tümü"),
 }
 
+enum class DiscoverViewMode(val label: String) {
+    INSTITUTIONS("Kurumlar"),
+    ALL_LISTINGS("Tüm İlanlar"),
+}
+
 data class DiscoverUiState(
+    val viewMode: DiscoverViewMode = DiscoverViewMode.INSTITUTIONS,
     val filter: ListingQueryParams = ListingQueryParams(),
+    val institutions: List<InstitutionSummary> = emptyList(),
+    val institutionTotalCount: Int = 0,
+    val institutionCurrentPage: Int = 1,
+    val institutionHasNext: Boolean = false,
+    val isLoadingMoreInstitutions: Boolean = false,
+    val loadMoreInstitutionsErrorMessage: String? = null,
     val listings: List<ListingEntity> = emptyList(),
     val totalCount: Int = 0,
     val currentPage: Int = 1,
@@ -76,10 +90,14 @@ class DiscoverViewModel(
     private val authRepository: AuthRepository,
     private val searchDebounceMs: Long = 250L,
     autoLoad: Boolean = true,
+    initialViewMode: DiscoverViewMode = DiscoverViewMode.INSTITUTIONS,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        DiscoverUiState(isLoggedIn = authRepository.isLoggedIn()),
+        DiscoverUiState(
+            viewMode = initialViewMode,
+            isLoggedIn = authRepository.isLoggedIn(),
+        ),
     )
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
@@ -96,15 +114,21 @@ class DiscoverViewModel(
             listingsRepository.observeListings().collect { allCached ->
                 cachedListings = allCached
                 val current = _uiState.value
-                if (current.isOfflineFallback || current.listings.isEmpty()) {
+                if (current.isOfflineFallback || (current.listings.isEmpty() && current.institutions.isEmpty())) {
                     val localFiltered = ListingLocalFilter.apply(allCached, current.filter)
+                    val localGrouped = InstitutionGrouper.groupInstitutions(
+                        localFiltered,
+                        sort = mapInstitutionSort(current.filter.sort),
+                    )
                     _uiState.update { state ->
                         state.copy(
-                            listings = localFiltered,
+                            listings = if (state.isOfflineFallback || state.listings.isEmpty()) localFiltered else state.listings,
                             totalCount = if (state.isOfflineFallback || state.totalCount == 0) localFiltered.size else state.totalCount,
+                            institutions = if (state.isOfflineFallback || state.institutions.isEmpty()) localGrouped else state.institutions,
+                            institutionTotalCount = if (state.isOfflineFallback || state.institutionTotalCount == 0) localGrouped.size else state.institutionTotalCount,
                         )
                     }
-                } else {
+                } else if (current.listings.isNotEmpty()) {
                     val byId = allCached.associateBy { it.id }
                     _uiState.update { state ->
                         state.copy(
@@ -126,14 +150,20 @@ class DiscoverViewModel(
         }
 
         if (autoLoad) {
-            loadListings(isPullToRefresh = false)
+            loadCurrentView(isPullToRefresh = false)
         }
+    }
+
+    fun selectViewMode(mode: DiscoverViewMode) {
+        if (_uiState.value.viewMode == mode) return
+        _uiState.update { it.copy(viewMode = mode, errorMessage = null) }
+        loadCurrentView(isPullToRefresh = false)
     }
 
     fun selectTab(tab: DiscoverCategoryTab) {
         if (_uiState.value.filter.tab == tab.apiValue) return
         _uiState.update { it.copy(filter = it.filter.copy(tab = tab.apiValue, page = 1)) }
-        loadListings(isPullToRefresh = false)
+        loadCurrentView(isPullToRefresh = false)
     }
 
     fun updateSearchQuery(query: String) {
@@ -143,7 +173,7 @@ class DiscoverViewModel(
             if (searchDebounceMs > 0L) {
                 delay(searchDebounceMs)
             }
-            loadListings(isPullToRefresh = false)
+            loadCurrentView(isPullToRefresh = false)
         }
     }
 
@@ -170,7 +200,7 @@ class DiscoverViewModel(
                 ),
             )
         }
-        loadListings(isPullToRefresh = false)
+        loadCurrentView(isPullToRefresh = false)
     }
 
     fun resetAdvancedFilters() {
@@ -182,11 +212,122 @@ class DiscoverViewModel(
                 ),
             )
         }
-        loadListings(isPullToRefresh = false)
+        loadCurrentView(isPullToRefresh = false)
     }
 
     fun refresh() {
-        loadListings(isPullToRefresh = true)
+        loadCurrentView(isPullToRefresh = true)
+    }
+
+    private fun loadCurrentView(isPullToRefresh: Boolean) {
+        when (_uiState.value.viewMode) {
+            DiscoverViewMode.INSTITUTIONS -> loadInstitutions(isPullToRefresh = isPullToRefresh)
+            DiscoverViewMode.ALL_LISTINGS -> loadListings(isPullToRefresh = isPullToRefresh)
+        }
+    }
+
+    fun loadInstitutions(isPullToRefresh: Boolean = false) {
+        fetchJob?.cancel()
+        loadMoreJob?.cancel()
+        val rawFilter = _uiState.value.filter.copy(page = 1)
+        val effectiveQuery = listOfNotNull(
+            rawFilter.query?.trim()?.takeIf { it.isNotBlank() },
+            rawFilter.institution?.trim()?.takeIf { it.isNotBlank() },
+        ).joinToString(" ").ifBlank { null }
+        val activeFilter = rawFilter.copy(query = effectiveQuery)
+        val instSort = mapInstitutionSort(activeFilter.sort)
+        val localSnapshot = InstitutionGrouper.groupInstitutions(
+            ListingLocalFilter.apply(cachedListings, rawFilter),
+            sort = instSort,
+        )
+
+        _uiState.update { state ->
+            state.copy(
+                filter = rawFilter,
+                institutionCurrentPage = 1,
+                isLoading = !isPullToRefresh && state.institutions.isEmpty(),
+                isRefreshing = isPullToRefresh,
+                isLoadingMoreInstitutions = false,
+                loadMoreInstitutionsErrorMessage = null,
+                errorMessage = null,
+                institutions = if (state.institutions.isEmpty() && localSnapshot.isNotEmpty()) localSnapshot else state.institutions,
+            )
+        }
+
+        fetchJob = viewModelScope.launch {
+            when (val result = listingsRepository.fetchInstitutions(activeFilter, institutionSort = instSort)) {
+                is ApiResult.Success -> {
+                    val page = result.data
+                    _uiState.update { state ->
+                        state.copy(
+                            institutions = page.items.distinctBy { ListingFormatters.turkishLower(it.institution) },
+                            institutionTotalCount = page.total,
+                            institutionCurrentPage = 1,
+                            institutionHasNext = page.hasNext,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = null,
+                            isOfflineFallback = false,
+                            offlineBannerMessage = null,
+                            errorMessage = null,
+                            disclaimer = page.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    val fallback = InstitutionGrouper.groupInstitutions(
+                        ListingLocalFilter.apply(cachedListings, rawFilter),
+                        sort = instSort,
+                    )
+                    _uiState.update { state ->
+                        state.copy(
+                            institutions = fallback,
+                            institutionTotalCount = fallback.size,
+                            institutionCurrentPage = 1,
+                            institutionHasNext = false,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = null,
+                            isOfflineFallback = true,
+                            offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                "Çevrimdışı mod — yerel önbellekteki ${fallback.size} kurum gösteriliyor."
+                            } else {
+                                "İnternet bağlantısı yok ve önbellekte eşleşen kurum bulunamadı."
+                            },
+                            errorMessage = if (fallback.isEmpty()) result.message else null,
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    val fallback = InstitutionGrouper.groupInstitutions(
+                        ListingLocalFilter.apply(cachedListings, rawFilter),
+                        sort = instSort,
+                    )
+                    val formatted = ListingFormatters.formatApiError(result.error)
+                    _uiState.update { state ->
+                        state.copy(
+                            institutions = fallback,
+                            institutionTotalCount = fallback.size,
+                            institutionCurrentPage = 1,
+                            institutionHasNext = false,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = null,
+                            isOfflineFallback = fallback.isNotEmpty(),
+                            offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                "Sunucu yanıt veremedi; önbellekteki kurumlar gösteriliyor."
+                            } else {
+                                null
+                            },
+                            errorMessage = formatted,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun loadListings(isPullToRefresh: Boolean = false) {
@@ -279,11 +420,16 @@ class DiscoverViewModel(
     }
 
     /**
-     * Keşfet sonsuz kaydırma (Infinite Scroll) — sonraki sayfayı tek-uçuş korumalı yükler.
-     * Hata durumunda mevcut yüklü ilanlar korunur.
+     * Keşfet sonsuz kaydırma (Infinite Scroll) — hem Kurumlar hem Tüm İlanlar modunda
+     * sonraki sayfayı tek-uçuş korumalı yükler; hata durumunda önceki sayfalar korunur.
      */
     fun loadNextPage() {
         val current = _uiState.value
+        if (current.viewMode == DiscoverViewMode.INSTITUTIONS) {
+            loadNextInstitutionsPage()
+            return
+        }
+
         if (current.isLoading || current.isRefreshing || current.isLoadingMore ||
             !current.hasNext || current.isOfflineFallback
         ) {
@@ -308,7 +454,7 @@ class DiscoverViewModel(
                         val merged = (state.listings + page.items).distinctBy { it.id }
                         state.copy(
                             listings = merged,
-                            totalCount = maxOf(page.total, merged.size),
+                            totalCount = page.total,
                             currentPage = nextPage,
                             hasNext = page.hasNext,
                             isLoadingMore = false,
@@ -336,10 +482,71 @@ class DiscoverViewModel(
         }
     }
 
+    private fun loadNextInstitutionsPage() {
+        val current = _uiState.value
+        if (current.isLoading || current.isRefreshing || current.isLoadingMoreInstitutions ||
+            !current.institutionHasNext || current.isOfflineFallback
+        ) {
+            return
+        }
+
+        val nextPage = current.institutionCurrentPage + 1
+        val rawFilter = current.filter.copy(page = nextPage)
+        val effectiveQuery = listOfNotNull(
+            rawFilter.query?.trim()?.takeIf { it.isNotBlank() },
+            rawFilter.institution?.trim()?.takeIf { it.isNotBlank() },
+        ).joinToString(" ").ifBlank { null }
+        val nextFilter = rawFilter.copy(query = effectiveQuery)
+        val instSort = mapInstitutionSort(nextFilter.sort)
+
+        _uiState.update { state ->
+            state.copy(
+                isLoadingMoreInstitutions = true,
+                loadMoreInstitutionsErrorMessage = null,
+            )
+        }
+
+        loadMoreJob = viewModelScope.launch {
+            when (val result = listingsRepository.fetchInstitutions(nextFilter, institutionSort = instSort)) {
+                is ApiResult.Success -> {
+                    val page = result.data
+                    _uiState.update { state ->
+                        val merged = (state.institutions + page.items)
+                            .distinctBy { ListingFormatters.turkishLower(it.institution) }
+                        state.copy(
+                            institutions = merged,
+                            institutionTotalCount = page.total,
+                            institutionCurrentPage = nextPage,
+                            institutionHasNext = page.hasNext,
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = null,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = result.message,
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoadingMoreInstitutions = false,
+                            loadMoreInstitutionsErrorMessage = ListingFormatters.formatApiError(result.error),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun toggleBookmark(listing: ListingEntity) {
-        if (!authRepository.refreshAuthState()) {
+        if (!authRepository.isLoggedIn()) {
             _events.tryEmit(
-                DiscoverUiEvent.RequireLogin("İlanı favorilerinize eklemek için giriş yapın."),
+                DiscoverUiEvent.RequireLogin("Favorilere eklemek için giriş yapmanız gerekir."),
             )
             return
         }
@@ -351,32 +558,36 @@ class DiscoverViewModel(
             }
             when (result) {
                 is ApiResult.Success -> {
-                    val nextBookmarked = !listing.isBookmarked
+                    val newMarked = !listing.isBookmarked
                     _uiState.update { state ->
                         state.copy(
-                            listings = state.listings.map { item ->
-                                if (item.id == listing.id) item.copy(isBookmarked = nextBookmarked) else item
+                            listings = state.listings.map {
+                                if (it.id == listing.id) it.copy(isBookmarked = newMarked) else it
                             },
                         )
                     }
                     _events.tryEmit(
                         DiscoverUiEvent.ShowMessage(
-                            if (nextBookmarked) "İlan favorilere eklendi." else "İlan favorilerden çıkarıldı.",
+                            if (newMarked) "İlan favorilere eklendi." else "İlan favorilerden kaldırıldı.",
                         ),
                     )
                 }
                 is ApiResult.Error -> {
-                    if (result.error.isUnauthorized) {
-                        _events.tryEmit(DiscoverUiEvent.RequireLogin("Oturumunuzun doğrulanması gerekiyor."))
-                    } else {
-                        _events.tryEmit(DiscoverUiEvent.ShowMessage(ListingFormatters.formatApiError(result.error)))
-                    }
+                    _events.tryEmit(
+                        DiscoverUiEvent.ShowMessage(ListingFormatters.formatApiError(result.error)),
+                    )
                 }
                 is ApiResult.NetworkError -> {
                     _events.tryEmit(DiscoverUiEvent.ShowMessage(result.message))
                 }
             }
         }
+    }
+
+    private fun mapInstitutionSort(listingSort: String): String = when (listingSort) {
+        "listing_count_desc" -> "listing_count_desc"
+        "name_asc" -> "name_asc"
+        else -> "deadline_asc"
     }
 
     companion object {
@@ -386,8 +597,13 @@ class DiscoverViewModel(
             authRepository: AuthRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                DiscoverViewModel(listingsRepository, userDataRepository, authRepository) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return DiscoverViewModel(
+                    listingsRepository = listingsRepository,
+                    userDataRepository = userDataRepository,
+                    authRepository = authRepository,
+                ) as T
+            }
         }
     }
 }

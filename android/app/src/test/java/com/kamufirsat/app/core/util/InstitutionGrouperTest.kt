@@ -1,0 +1,117 @@
+package com.kamufirsat.app.core.util
+
+import com.kamufirsat.app.data.local.entity.ListingEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InstitutionGrouperTest {
+
+    private val sampleListings = listOf(
+        ListingEntity(
+            id = 1,
+            uid = "u-1",
+            source = "kariyer_kapisi",
+            institution = "Sağlık Bakanlığı",
+            title = "Sözleşmeli Personel Alımı",
+            positionsJson = """[{"title":"Büro Personeli","count":"15","location":"Ankara"},{"title":"Destek Personeli","count":"10","location":"İstanbul"}]""",
+            positionSummary = "Büro Personeli, Destek Personeli",
+            totalCount = "25 kişi",
+            locations = "Ankara, İstanbul",
+            provincesJson = """["Ankara","İstanbul"]""",
+            kpssCodesJson = """["P94"]""",
+            minScoreNumeric = 65.0,
+            status = "aktif",
+            eligibility = "eligible",
+            verified = true,
+            endDate = "2026-12-18",
+            daysRemaining = 5,
+        ),
+        ListingEntity(
+            id = 2,
+            uid = "u-2",
+            source = "iskur",
+            institution = "Sağlık Bakanlığı",
+            title = "81 İl İşçi Alımı",
+            positionsJson = "[]",
+            positionSummary = "Temizlik Görevlisi, Güvenlik Görevlisi",
+            totalCount = "40 kişi",
+            locations = "Türkiye Geneli",
+            provincesJson = """["TÜRKİYE GENELİ"]""",
+            kpssCodesJson = """["NONE"]""",
+            kpssRequired = "no",
+            hasSpecialConditions = true,
+            status = "aktif",
+            eligibility = "attention",
+            verified = true,
+            endDate = "2026-12-25",
+            daysRemaining = 12,
+        ),
+        ListingEntity(
+            id = 3,
+            uid = "u-3",
+            source = "kariyer_kapisi",
+            institution = "Adalet Bakanlığı",
+            title = "Zabıt Katibi Alımı",
+            positionsJson = "[]",
+            positionSummary = "Zabıt Katibi",
+            totalCount = "20 kişi",
+            locations = "İzmir",
+            provincesJson = """["İzmir"]""",
+            kpssCodesJson = """["P94"]""",
+            minScoreNumeric = 70.0,
+            status = "aktif",
+            eligibility = "eligible",
+            verified = true,
+            endDate = "2026-12-16",
+            daysRemaining = 3,
+        ),
+    )
+
+    @Test
+    fun groupsByInstitutionCountsPositionsAndFormatsMonograms() {
+        val grouped = InstitutionGrouper.groupInstitutions(sampleListings, sort = "deadline_asc")
+        assertEquals(2, grouped.size)
+        assertEquals("Adalet Bakanlığı", grouped[0].institution)
+        assertEquals("Sağlık Bakanlığı", grouped[1].institution)
+
+        val saglik = grouped[1]
+        assertEquals(2, saglik.listingCount)
+        assertEquals(4, saglik.positionCount)
+        assertEquals("65 kişi", saglik.totalQuotaSummary)
+        assertTrue(saglik.isNationwide)
+        assertEquals("TÜRKİYE GENELİ", saglik.provinces.first())
+        assertEquals(listOf("P94", "NONE"), saglik.kpssCodes)
+        assertEquals(65.0, saglik.minScoreNumeric)
+
+        assertEquals("SB", InstitutionGrouper.monogramFor("T.C. Sağlık Bakanlığı"))
+        assertEquals("DS", InstitutionGrouper.monogramFor("DSİ Genel Müdürlüğü"))
+    }
+
+    @Test
+    fun buildsSeparatePositionsAndProvincesAndFiltersPositionsByProvince() {
+        val detail = InstitutionGrouper.buildInstitutionDetail("Sağlık Bakanlığı", sampleListings)
+        assertNotNull(detail)
+        val d = detail!!
+
+        assertEquals(4, d.positions.size)
+        assertEquals(
+            listOf("Büro Personeli", "Destek Personeli", "Temizlik Görevlisi", "Güvenlik Görevlisi"),
+            d.positions.map { it.positionTitle },
+        )
+
+        assertEquals(
+            listOf("TÜRKİYE GENELİ", "Ankara", "İstanbul"),
+            d.provinces.map { it.province },
+        )
+        assertTrue(d.provinces.first().isNationwide)
+        assertEquals(2, d.provinces.first().positionCount)
+
+        // Ankara seçildiğinde Ankara'daki Büro Personeli + Türkiye Geneli kadroları kalmalı; İstanbul'a özel Destek Personeli dışlanmalı
+        val ankaraFiltered = InstitutionGrouper.filterPositionsByProvince(d.positions, "Ankara")
+        assertEquals(3, ankaraFiltered.size)
+        assertTrue(ankaraFiltered.any { it.positionTitle == "Büro Personeli" })
+        assertTrue(ankaraFiltered.none { it.positionTitle == "Destek Personeli" })
+    }
+}

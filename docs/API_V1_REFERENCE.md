@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.5)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.6)
 
-Bu belge, **Aşama 2–5.5** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **32** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2–5.6** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **34** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, kurum bazlı gruplama ve kurum detay uçlarını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -39,6 +39,8 @@ Bu belge, **Aşama 2–5.5** kapsamında tamamlanan Kamu Fırsat FastAPI backend
 | `GET` | `/api/v1/notifications` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının sayfalanmış bildirim geçmişi (ham token ve iç hata detayı dönmez) |
 | `GET` | `/api/v1/listings` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Ana ilan listeleme, Türkçe filtreleme, delta sync (`updated_since`) ve sayfalama |
 | `GET` | `/api/v1/listings/{listing_id}` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Tüm ilan detayları, `positions[]`, resmî kaynak bildirimi ve opsiyonel `raw_text` |
+| `GET` | `/api/v1/institutions` | Herkese açık | `120 / dk` | `200 OK` | Ana ilanları kurum bazında gruplar (ilan/pozisyon sayısı, il kapsamı, en yakın son başvuru, sayfalama) |
+| `GET` | `/api/v1/institutions/detail` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200` / `404` | Seçilen kurum (`?name=...`) için özet, ayrı `positions[]`, ayrı `provinces[]` ve `listings[]` |
 | `GET` | `/api/v1/meta` | Herkese açık | `120 / dk` | `200 OK` | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama & kaynak özeti |
 | `GET` | `/api/v1/bookmarks` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Yalnızca oturum açmış kullanıcının favorileri (sayfalanmış, `no-store`) |
 | `POST` | `/api/v1/bookmarks/{listing_id}` | Bearer (`user`/`admin`) | `120 / dk` | `201 Created` | İlanı favorilere ekle (opsiyonel `{"note": "..."}`, mükerrer: `409`, yok: `404`) |

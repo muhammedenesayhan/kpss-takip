@@ -1,5 +1,6 @@
 package com.kamufirsat.app.ui.navigation
 
+import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -38,6 +39,8 @@ import com.kamufirsat.app.ui.detail.ListingDetailScreen
 import com.kamufirsat.app.ui.detail.ListingDetailViewModel
 import com.kamufirsat.app.ui.discover.DiscoverScreen
 import com.kamufirsat.app.ui.discover.DiscoverViewModel
+import com.kamufirsat.app.ui.institution.InstitutionDetailScreen
+import com.kamufirsat.app.ui.institution.InstitutionDetailViewModel
 import com.kamufirsat.app.ui.notifications.NotificationsScreen
 import com.kamufirsat.app.ui.notifications.NotificationsViewModel
 import com.kamufirsat.app.ui.settings.SettingsScreen
@@ -165,9 +168,33 @@ fun KamuFirsatApp(
                 val vm: DiscoverViewModel = viewModel(factory = container.discoverViewModelFactory())
                 DiscoverScreen(
                     viewModel = vm,
+                    onInstitutionClick = { institutionName, tab ->
+                        navController.navigate(AppRoutes.institutionDetail(institutionName, tab))
+                    },
                     onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
                     onRequireAuth = { msg -> openAuthWithNotice(msg) },
                     onShowSnackbar = ::showMessage,
+                )
+            }
+
+            composable(
+                route = AppRoutes.INSTITUTION_DETAIL_PATTERN,
+                arguments = listOf(
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("tab") { type = NavType.StringType; defaultValue = "active" },
+                ),
+            ) { entry ->
+                val rawName = entry.arguments?.getString("name").orEmpty()
+                val institutionName = Uri.decode(rawName).ifBlank { return@composable }
+                val tab = Uri.decode(entry.arguments?.getString("tab").orEmpty()).ifBlank { "active" }
+                val vm: InstitutionDetailViewModel = viewModel(
+                    key = "institution_detail_${institutionName}_$tab",
+                    factory = container.institutionDetailViewModelFactory(institutionName, tab),
+                )
+                InstitutionDetailScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
                 )
             }
 

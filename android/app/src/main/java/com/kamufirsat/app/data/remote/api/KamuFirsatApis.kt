@@ -14,6 +14,8 @@ import com.kamufirsat.app.data.remote.dto.DeviceListResponseDto
 import com.kamufirsat.app.data.remote.dto.DevicePublicDto
 import com.kamufirsat.app.data.remote.dto.DeviceRegisterRequestDto
 import com.kamufirsat.app.data.remote.dto.EmailVerificationConfirmRequestDto
+import com.kamufirsat.app.data.remote.dto.InstitutionDetailResponseDto
+import com.kamufirsat.app.data.remote.dto.InstitutionListResponseDto
 import com.kamufirsat.app.data.remote.dto.ListingDetailDto
 import com.kamufirsat.app.data.remote.dto.ListingListResponseDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
@@ -124,6 +126,33 @@ interface ListingsApi {
 
     @GET("api/v1/meta")
     suspend fun getMeta(): Response<MetaResponseDto>
+
+    @GET("api/v1/institutions")
+    suspend fun getInstitutions(
+        @Query("tab") tab: String = "active",
+        @Query("city") city: String? = null,
+        @Query("include_nationwide") includeNationwide: Boolean? = null,
+        @Query("kpss_type") kpssType: String? = null,
+        @Query("max_min_score") maxMinScore: Double? = null,
+        @Query("include_special") includeSpecial: Boolean? = null,
+        @Query("include_uncertain") includeUncertain: Boolean? = null,
+        @Query("q") query: String? = null,
+        @Query("sort") sort: String = "deadline_asc",
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+    ): Response<InstitutionListResponseDto>
+
+    @GET("api/v1/institutions/detail")
+    suspend fun getInstitutionDetail(
+        @Query("name") name: String,
+        @Query("tab") tab: String = "active",
+        @Query("city") city: String? = null,
+        @Query("include_nationwide") includeNationwide: Boolean? = null,
+        @Query("kpss_type") kpssType: String? = null,
+        @Query("max_min_score") maxMinScore: Double? = null,
+        @Query("include_special") includeSpecial: Boolean? = null,
+        @Query("include_uncertain") includeUncertain: Boolean? = null,
+    ): Response<InstitutionDetailResponseDto>
 }
 
 interface BookmarksApi {

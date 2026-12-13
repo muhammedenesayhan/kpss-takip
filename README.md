@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5 Kritik UX ve Hesap İyileştirmeleri** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Android Infinite Scroll Sayfalama, Adaptive Uygulama İkonu ve Android 12+ Splash Screen) **`feature/stage-5-ux-auth-recovery`** dalında doğrulanmıştır (**108/108** Python testi, **28/28** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen) ve **Aşama 5.6** (`DESIGN.md` Tasarım Sistemi, Kurum Odaklı Ana Sayfa ve Ayrı Pozisyonlar/İller Kurum Detay Ekranı) **`feature/stage-5-institution-hub-design`** dalında doğrulanmıştır (**111/111** Python testi, **34/34** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
 
 ---
 
@@ -10,6 +10,7 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 
 ```text
 kpss-takip/
+├── DESIGN.md                        # Kamu Fırsat Tasarım Sistemi (VoltAgent/awesome-design-md standardı)
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
 ├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + FCM + WorkManager)
 │   ├── README.md                    # Android kurulum, Firebase, ADB deep link, birim test ve APK derleme talimatları
@@ -45,6 +46,7 @@ kpss-takip/
 │   │           ├── users.py          # GET/PATCH /api/v1/users/me, POST /api/v1/users/me/password
 │   │           ├── admin.py          # GET /api/v1/admin/users[/{user_id}], PATCH .../role, PATCH .../status
 │   │           ├── listings.py       # GET /api/v1/listings, GET /api/v1/listings/{listing_id}
+│   │           ├── institutions.py   # GET /api/v1/institutions, GET /api/v1/institutions/detail
 │   │           ├── meta.py           # GET /api/v1/meta (81 il, kurumlar, sayaçlar, kaynak özeti)
 │   │           ├── bookmarks.py      # GET/POST/PATCH/DELETE /api/v1/bookmarks* (JWT + IDOR korumalı)
 │   │           ├── preferences.py    # GET/PUT /api/v1/preferences (JWT + 81 il/KPSS/ZoneInfo doğrulamalı)
@@ -75,7 +77,7 @@ kpss-takip/
 ├── docs/
 │   ├── PRODUCTION_DEPLOYMENT_RUNBOOK.md # Canlı bulut PostgreSQL, Docker/Render/Railway, Firebase ve yedekleme kılavuzu
 │   ├── GOOGLE_PLAY_RELEASE_CHECKLIST.md # Android release imzalama (.aab) ve Play Console yayın kontrol listesi
-│   ├── API_V1_REFERENCE.md          # Tüm 32 /api/v1/* ucu, parola sıfırlama, hata kodları, FCM yükü ve Android JWT refresh akışı
+│   ├── API_V1_REFERENCE.md          # Tüm 34 /api/v1/* ucu, kurum gruplama, parola sıfırlama, hata kodları, FCM yükü ve Android JWT refresh akışı
 │   ├── KVKK_AND_PLAY_STORE_COMPLIANCE.md # KVKK veri envanteri, silme politikası ve Google Play uyum rehberi
 │   ├── SECURITY_CHECKLIST_STAGE4.md # Aşama 1-4 güvenlik, veri bütünlüğü, FCM ve KVKK denetim listesi
 │   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 tarihsel güvenlik denetim kontrol listesi

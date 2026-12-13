@@ -1,5 +1,8 @@
 package com.kamufirsat.app.ui.discover
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +22,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -33,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,10 +47,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -55,22 +65,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kamufirsat.app.core.util.InstitutionGrouper
+import com.kamufirsat.app.core.util.InstitutionSummary
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.TurkeyProvinces
 import com.kamufirsat.app.data.repository.ListingQueryParams
+import com.kamufirsat.app.ui.components.CountdownBadge
 import com.kamufirsat.app.ui.components.DisclaimerBanner
 import com.kamufirsat.app.ui.components.EmptyStateCard
 import com.kamufirsat.app.ui.components.ListingSummaryCard
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
+import com.kamufirsat.app.ui.components.StatusPill
+import com.kamufirsat.app.ui.theme.KamuFirsatTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(
     viewModel: DiscoverViewModel,
+    onInstitutionClick: (institutionName: String, activeTab: String) -> Unit,
     onListingClick: (Int) -> Unit,
     onRequireAuth: (String) -> Unit,
     onShowSnackbar: (String) -> Unit,
@@ -87,20 +106,37 @@ fun DiscoverScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val subtitleText = when (state.viewMode) {
+        DiscoverViewMode.INSTITUTIONS -> if (state.institutionTotalCount > 0) {
+            "${state.institutionTotalCount} kurumda alım listeleniyor"
+        } else {
+            "Kurumlara Göre Kamu İlanları"
+        }
+        DiscoverViewMode.ALL_LISTINGS -> if (state.totalCount > 0) {
+            "${state.totalCount} ilan listeleniyor"
+        } else {
+            "Türkiye Geneli Kamu İlanları"
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+            ),
             title = {
                 Column {
                     Text(
                         text = "Kamu Fırsat",
                         style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = if (state.totalCount > 0) {
-                            "${state.totalCount} ilan listeleniyor"
-                        } else {
-                            "Türkiye Geneli Kamu İlanları"
-                        },
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -130,8 +166,23 @@ fun DiscoverScreen(
         OutlinedTextField(
             value = state.filter.query.orEmpty(),
             onValueChange = { viewModel.updateSearchQuery(it) },
-            placeholder = { Text("Kurum, unvan, il veya ilan ara...") },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            placeholder = {
+                Text(
+                    text = if (state.viewMode == DiscoverViewMode.INSTITUTIONS) {
+                        "Kurum, pozisyon veya il ara..."
+                    } else {
+                        "Kurum, unvan, il veya ilan ara..."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             trailingIcon = {
                 if (!state.filter.query.isNullOrEmpty()) {
                     IconButton(onClick = { viewModel.updateSearchQuery("") }) {
@@ -140,20 +191,55 @@ fun DiscoverScreen(
                 }
             },
             singleLine = true,
+            shape = RoundedCornerShape(KamuFirsatTokens.RadiusInput),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = KamuFirsatTokens.SpaceLg, vertical = KamuFirsatTokens.SpaceXs),
+        )
+
+        DiscoverViewModeSwitcher(
+            selected = state.viewMode,
+            institutionCount = state.institutionTotalCount,
+            listingCount = state.totalCount,
+            onSelect = { viewModel.selectViewMode(it) },
+            modifier = Modifier.padding(
+                horizontal = KamuFirsatTokens.SpaceLg,
+                vertical = KamuFirsatTokens.SpaceSm,
+            ),
         )
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = KamuFirsatTokens.SpaceLg, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
         ) {
             items(DiscoverCategoryTab.entries) { tab ->
                 FilterChip(
                     selected = state.filter.tab == tab.apiValue,
                     onClick = { viewModel.selectTab(tab) },
-                    label = { Text(tab.label) },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = state.filter.tab == tab.apiValue,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    ),
                 )
             }
         }
@@ -162,7 +248,10 @@ fun DiscoverScreen(
             OfflineCacheBanner(
                 message = state.offlineBannerMessage.orEmpty(),
                 onRetry = { viewModel.refresh() },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(
+                    horizontal = KamuFirsatTokens.SpaceLg,
+                    vertical = KamuFirsatTokens.SpaceXs,
+                ),
             )
         }
 
@@ -171,140 +260,33 @@ fun DiscoverScreen(
             onRefresh = { viewModel.refresh() },
             modifier = Modifier.weight(1f),
         ) {
-            when {
-                state.isLoading && state.listings.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
+            when (state.viewMode) {
+                DiscoverViewMode.INSTITUTIONS -> {
+                    InstitutionsFeedContent(
+                        state = state,
+                        onInstitutionClick = { inst ->
+                            onInstitutionClick(inst.institution, state.filter.tab)
+                        },
+                        onLoadMore = { viewModel.loadNextPage() },
+                        onResetFilters = {
+                            viewModel.updateSearchQuery("")
+                            viewModel.resetAdvancedFilters()
+                        },
+                        onRefresh = { viewModel.refresh() },
+                    )
                 }
-                state.listings.isEmpty() -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item {
-                            EmptyStateCard(
-                                title = "Eşleşen ilan bulunamadı",
-                                description = state.errorMessage
-                                    ?: "Seçili kategori veya filtre kriterlerine uygun ilan bulunamadı. Filtreleri genişleterek tekrar deneyebilirsiniz.",
-                                actionLabel = if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
-                                    "Filtreleri Temizle"
-                                } else {
-                                    "Yenile"
-                                },
-                                onAction = {
-                                    if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
-                                        viewModel.updateSearchQuery("")
-                                        viewModel.resetAdvancedFilters()
-                                    } else {
-                                        viewModel.refresh()
-                                    }
-                                },
-                            )
-                        }
-                        item {
-                            DisclaimerBanner(text = state.disclaimer)
-                        }
-                    }
-                }
-                else -> {
-                    val listState = rememberLazyListState()
-                    val shouldLoadMore by remember(
-                        state.listings.size,
-                        state.hasNext,
-                        state.isLoadingMore,
-                        state.isOfflineFallback,
-                    ) {
-                        derivedStateOf {
-                            if (!state.hasNext || state.isLoadingMore || state.isOfflineFallback) {
-                                false
-                            } else {
-                                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                                state.listings.isNotEmpty() && lastVisible >= (state.listings.size - 4).coerceAtLeast(0)
-                            }
-                        }
-                    }
-
-                    LaunchedEffect(shouldLoadMore) {
-                        if (shouldLoadMore) {
-                            viewModel.loadNextPage()
-                        }
-                    }
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(state.listings, key = { it.id }) { listing ->
-                            ListingSummaryCard(
-                                listing = listing,
-                                onClick = { onListingClick(listing.id) },
-                                onBookmarkClick = { viewModel.toggleBookmark(listing) },
-                            )
-                        }
-                        item(key = "pagination_footer") {
-                            when {
-                                state.isLoadingMore -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 12.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
-                                    }
-                                }
-                                !state.loadMoreErrorMessage.isNullOrBlank() -> {
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                                        ),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                text = "Daha fazla ilan yüklenemedi.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            TextButton(onClick = { viewModel.loadNextPage() }) {
-                                                Text("Tekrar Dene")
-                                            }
-                                        }
-                                    }
-                                }
-                                !state.hasNext && !state.isOfflineFallback -> {
-                                    Text(
-                                        text = "Tüm eşleşen ilanlar görüntülendi (${state.listings.size}/${maxOf(state.totalCount, state.listings.size)})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
-                                    )
-                                }
-                            }
-                        }
-                        item(key = "discover_disclaimer") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            DisclaimerBanner(text = state.disclaimer)
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
+                DiscoverViewMode.ALL_LISTINGS -> {
+                    AllListingsFeedContent(
+                        state = state,
+                        onListingClick = onListingClick,
+                        onBookmarkClick = { viewModel.toggleBookmark(it) },
+                        onLoadMore = { viewModel.loadNextPage() },
+                        onResetFilters = {
+                            viewModel.updateSearchQuery("")
+                            viewModel.resetAdvancedFilters()
+                        },
+                        onRefresh = { viewModel.refresh() },
+                    )
                 }
             }
         }
@@ -313,6 +295,7 @@ fun DiscoverScreen(
     if (showFilterSheet) {
         DiscoverFilterBottomSheet(
             current = state.filter,
+            viewMode = state.viewMode,
             provinces = state.provinces,
             onDismiss = { showFilterSheet = false },
             onReset = {
@@ -335,10 +318,509 @@ fun DiscoverScreen(
     }
 }
 
+@Composable
+private fun DiscoverViewModeSwitcher(
+    selected: DiscoverViewMode,
+    institutionCount: Int,
+    listingCount: Int,
+    onSelect: (DiscoverViewMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(KamuFirsatTokens.SpaceXs),
+            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceXs),
+        ) {
+            DiscoverViewMode.entries.forEach { mode ->
+                val isSelected = mode == selected
+                val label = when (mode) {
+                    DiscoverViewMode.INSTITUTIONS -> if (institutionCount > 0) {
+                        "${mode.label} ($institutionCount)"
+                    } else {
+                        mode.label
+                    }
+                    DiscoverViewMode.ALL_LISTINGS -> if (listingCount > 0) {
+                        "${mode.label} ($listingCount)"
+                    } else {
+                        mode.label
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { onSelect(mode) },
+                    color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(9.dp),
+                    border = if (isSelected) {
+                        BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.colorScheme.outlineVariant)
+                    } else {
+                        null
+                    },
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstitutionsFeedContent(
+    state: DiscoverUiState,
+    onInstitutionClick: (InstitutionSummary) -> Unit,
+    onLoadMore: () -> Unit,
+    onResetFilters: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    when {
+        state.isLoading && state.institutions.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+        state.institutions.isEmpty() -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(KamuFirsatTokens.SpaceLg),
+                verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+            ) {
+                item {
+                    EmptyStateCard(
+                        title = "Eşleşen kurum bulunamadı",
+                        description = state.errorMessage
+                            ?: "Seçili kategori veya filtre kriterlerine uygun alım yapan kurum bulunamadı. Filtreleri genişleterek tekrar deneyebilirsiniz.",
+                        actionLabel = if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
+                            "Filtreleri Temizle"
+                        } else {
+                            "Yenile"
+                        },
+                        onAction = {
+                            if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
+                                onResetFilters()
+                            } else {
+                                onRefresh()
+                            }
+                        },
+                    )
+                }
+                item {
+                    DisclaimerBanner(text = state.disclaimer)
+                }
+            }
+        }
+        else -> {
+            val listState = rememberLazyListState()
+            val shouldLoadMore by remember(
+                state.institutions.size,
+                state.institutionHasNext,
+                state.isLoadingMoreInstitutions,
+                state.isOfflineFallback,
+            ) {
+                derivedStateOf {
+                    if (!state.institutionHasNext || state.isLoadingMoreInstitutions || state.isOfflineFallback) {
+                        false
+                    } else {
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        state.institutions.isNotEmpty() && lastVisible >= (state.institutions.size - 4).coerceAtLeast(0)
+                    }
+                }
+            }
+
+            LaunchedEffect(shouldLoadMore) {
+                if (shouldLoadMore) {
+                    onLoadMore()
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = KamuFirsatTokens.SpaceLg,
+                    vertical = KamuFirsatTokens.SpaceSm,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(
+                    items = state.institutions,
+                    key = { ListingFormatters.turkishLower(it.institution) },
+                ) { summary ->
+                    InstitutionCard(
+                        summary = summary,
+                        onClick = { onInstitutionClick(summary) },
+                    )
+                }
+
+                item(key = "institutions_pagination_footer") {
+                    PaginationFooter(
+                        isLoadingMore = state.isLoadingMoreInstitutions,
+                        errorMessage = state.loadMoreInstitutionsErrorMessage,
+                        hasNext = state.institutionHasNext,
+                        isOfflineFallback = state.isOfflineFallback,
+                        loadedCount = state.institutions.size,
+                        totalCount = state.institutionTotalCount,
+                        entityLabel = "kurum",
+                        onRetry = onLoadMore,
+                    )
+                }
+
+                item(key = "discover_disclaimer") {
+                    Spacer(modifier = Modifier.height(KamuFirsatTokens.SpaceXs))
+                    DisclaimerBanner(text = state.disclaimer)
+                    Spacer(modifier = Modifier.height(KamuFirsatTokens.SpaceMd))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllListingsFeedContent(
+    state: DiscoverUiState,
+    onListingClick: (Int) -> Unit,
+    onBookmarkClick: (com.kamufirsat.app.data.local.entity.ListingEntity) -> Unit,
+    onLoadMore: () -> Unit,
+    onResetFilters: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    when {
+        state.isLoading && state.listings.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+        state.listings.isEmpty() -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(KamuFirsatTokens.SpaceLg),
+                verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+            ) {
+                item {
+                    EmptyStateCard(
+                        title = "Eşleşen ilan bulunamadı",
+                        description = state.errorMessage
+                            ?: "Seçili kategori veya filtre kriterlerine uygun ilan bulunamadı. Filtreleri genişleterek tekrar deneyebilirsiniz.",
+                        actionLabel = if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
+                            "Filtreleri Temizle"
+                        } else {
+                            "Yenile"
+                        },
+                        onAction = {
+                            if (state.activeAdvancedFilterCount > 0 || !state.filter.query.isNullOrBlank()) {
+                                onResetFilters()
+                            } else {
+                                onRefresh()
+                            }
+                        },
+                    )
+                }
+                item {
+                    DisclaimerBanner(text = state.disclaimer)
+                }
+            }
+        }
+        else -> {
+            val listState = rememberLazyListState()
+            val shouldLoadMore by remember(
+                state.listings.size,
+                state.hasNext,
+                state.isLoadingMore,
+                state.isOfflineFallback,
+            ) {
+                derivedStateOf {
+                    if (!state.hasNext || state.isLoadingMore || state.isOfflineFallback) {
+                        false
+                    } else {
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        state.listings.isNotEmpty() && lastVisible >= (state.listings.size - 4).coerceAtLeast(0)
+                    }
+                }
+            }
+
+            LaunchedEffect(shouldLoadMore) {
+                if (shouldLoadMore) {
+                    onLoadMore()
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = KamuFirsatTokens.SpaceLg,
+                    vertical = KamuFirsatTokens.SpaceSm,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(state.listings, key = { it.id }) { listing ->
+                    ListingSummaryCard(
+                        listing = listing,
+                        onClick = { onListingClick(listing.id) },
+                        onBookmarkClick = { onBookmarkClick(listing) },
+                    )
+                }
+
+                item(key = "pagination_footer") {
+                    PaginationFooter(
+                        isLoadingMore = state.isLoadingMore,
+                        errorMessage = state.loadMoreErrorMessage,
+                        hasNext = state.hasNext,
+                        isOfflineFallback = state.isOfflineFallback,
+                        loadedCount = state.listings.size,
+                        totalCount = state.totalCount,
+                        entityLabel = "ilan",
+                        onRetry = onLoadMore,
+                    )
+                }
+
+                item(key = "discover_disclaimer") {
+                    Spacer(modifier = Modifier.height(KamuFirsatTokens.SpaceXs))
+                    DisclaimerBanner(text = state.disclaimer)
+                    Spacer(modifier = Modifier.height(KamuFirsatTokens.SpaceMd))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * DESIGN.md sıfır karmaşa kuralına uygun 3 satırlı border-first Kurum Kartı.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InstitutionCard(
+    summary: InstitutionSummary,
+    onClick: () -> Unit,
+) {
+    val provinceScope = InstitutionGrouper.formatProvinceScope(
+        provinces = summary.provinces,
+        isNationwide = summary.isNationwide,
+    )
+    val kpssLabels = summary.kpssCodes.take(2).map { code ->
+        if (code.equals("NONE", ignoreCase = true)) "KPSS Şartsız" else code
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(KamuFirsatTokens.SpaceLg),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(KamuFirsatTokens.MonogramSize)
+                    .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = InstitutionGrouper.monogramFor(summary.institution),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // Satır 1: Kurum adı + tek aciliyet / kalan gün rozeti
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = summary.institution,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = KamuFirsatTokens.SpaceSm),
+                    )
+                    if (summary.daysRemaining != null) {
+                        CountdownBadge(
+                            daysRemaining = summary.daysRemaining,
+                            status = "aktif",
+                        )
+                    }
+                }
+
+                // Satır 2: İlan/pozisyon özeti + il kapsamı
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceSm),
+                ) {
+                    Text(
+                        text = "${summary.listingCount} ilan · ${summary.positionCount} pozisyon",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = provinceScope,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Satır 3: En fazla 3 sessiz etiket + zarif yön oku
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        kpssLabels.forEach { label ->
+                            StatusPill(
+                                text = label,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (summary.minScoreNumeric != null && kpssLabels.size < 3) {
+                            StatusPill(
+                                text = "Taban ${summary.minScoreNumeric.toString().removeSuffix(".0")}+",
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Kurumu incele",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaginationFooter(
+    isLoadingMore: Boolean,
+    errorMessage: String?,
+    hasNext: Boolean,
+    isOfflineFallback: Boolean,
+    loadedCount: Int,
+    totalCount: Int,
+    entityLabel: String,
+    onRetry: () -> Unit,
+) {
+    when {
+        isLoadingMore -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+            }
+        }
+        !errorMessage.isNullOrBlank() -> {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Daha fazla $entityLabel yüklenemedi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text("Tekrar Dene")
+                    }
+                }
+            }
+        }
+        !hasNext && !isOfflineFallback -> {
+            Text(
+                text = "Tüm eşleşen ${entityLabel}lar görüntülendi ($loadedCount/${maxOf(totalCount, loadedCount)})",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun DiscoverFilterBottomSheet(
     current: ListingQueryParams,
+    viewMode: DiscoverViewMode,
     provinces: List<String>,
     onDismiss: () -> Unit,
     onReset: () -> Unit,
@@ -396,7 +878,6 @@ private fun DiscoverFilterBottomSheet(
                 }
             }
 
-            // Sıralama
             Text("Sıralama", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -404,16 +885,28 @@ private fun DiscoverFilterBottomSheet(
                     onClick = { selectedSort = "deadline_asc" },
                     label = { Text("En Yakın Son Tarih") },
                 )
-                FilterChip(
-                    selected = selectedSort == "newest",
-                    onClick = { selectedSort = "newest" },
-                    label = { Text("En Yeni İlanlar") },
-                )
+                if (viewMode == DiscoverViewMode.INSTITUTIONS) {
+                    FilterChip(
+                        selected = selectedSort == "listing_count_desc",
+                        onClick = { selectedSort = "listing_count_desc" },
+                        label = { Text("En Çok İlan") },
+                    )
+                    FilterChip(
+                        selected = selectedSort == "name_asc",
+                        onClick = { selectedSort = "name_asc" },
+                        label = { Text("Kurum Adı (A-Z)") },
+                    )
+                } else {
+                    FilterChip(
+                        selected = selectedSort == "newest",
+                        onClick = { selectedSort = "newest" },
+                        label = { Text("En Yeni İlanlar") },
+                    )
+                }
             }
 
             HorizontalDivider()
 
-            // KPSS Puan Türü
             Text("KPSS Puan Türü", style = MaterialTheme.typography.titleSmall)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -433,7 +926,6 @@ private fun DiscoverFilterBottomSheet(
                 }
             }
 
-            // Taban puan üst sınırı
             OutlinedTextField(
                 value = maxScoreInput,
                 onValueChange = { input ->
@@ -448,7 +940,6 @@ private fun DiscoverFilterBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // Kurum arama
             OutlinedTextField(
                 value = institution,
                 onValueChange = { institution = it },
@@ -458,7 +949,6 @@ private fun DiscoverFilterBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // Özel şart anahtarı
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -480,7 +970,6 @@ private fun DiscoverFilterBottomSheet(
 
             HorizontalDivider()
 
-            // 81 İl Seçimi
             Text(
                 text = "İl Seçimi (${selectedCity ?: "Tüm Türkiye — 81 İl"})",
                 style = MaterialTheme.typography.titleSmall,

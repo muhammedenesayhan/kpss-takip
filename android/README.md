@@ -6,7 +6,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 
 ---
 
-## 1. Mimari ve Modüller (Aşama 5.1 – 5.5)
+## 1. Mimari ve Modüller (Aşama 5.1 – 5.6)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
 - **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-rc.1"`
@@ -21,8 +21,11 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 - **Offline-First Room & Repository Katmanı (`data/local/`, `data/repository/`):**
   - 5 Room Entity (`ListingEntity`, `BookmarkEntity`, `PreferenceEntity`, `NotificationEntity`, `SyncMetadataEntity`) + KSP şema ihracı (`app/schemas/`).
   - `ListingsRepository`, `AuthRepository`, `UserDataRepository`: Ağ yokken Room önbelleğinden kesintisiz okuma (`ListingLocalFilter`) ve `updated_since` delta sync.
+- **Tasarım Sistemi (`DESIGN.md` & `ui/theme/`):**
+  - `VoltAgent/awesome-design-md` iki katmanlı formatında hazırlanan kök `DESIGN.md` dosyasındaki renk, tipografi (`tnum`), 4dp boşluk ve `1dp` border-first token'ları `Color.kt`, `Type.kt`, `DesignTokens.kt` ve `Theme.kt` içinde birebir uygulanmıştır (açık/koyu tema, WCAG AA).
 - **Jetpack Compose Material 3 Ekranları ve MVVM (`ui/`):**
-  - **Keşfet (Infinite Scroll Sayfalama):** `DiscoverViewModel` + `DiscoverScreen` üzerinde `currentPage` / `hasNext` / `isLoadingMore` / `loadMoreErrorMessage` ile tek-uçuşlu `loadNextPage()`, `distinctBy { it.id }` tekilleştirme, liste sonuna 4 öğe kala otomatik sonraki sayfa yükleme, alt yükleme/yeniden dene/sona ulaşıldı şeridi ve 2. sayfa hatasında 1. sayfa verisini koruma.
+  - **Kurum Odaklı Keşfet (`DiscoverScreen` + `DiscoverViewModel`):** Varsayılan **Kurumlar** görünümünde her kurum 3 satırlı ferah `InstitutionCard` ile listelenir (`Kurumlar | Tüm İlanlar` seçicisi + her iki modda tek-uçuşlu Infinite Scroll sayfalama + çevrimdışı Room `InstitutionGrouper`).
+  - **Kurum Detay Ekranı (`InstitutionDetailScreen` + `InstitutionDetailViewModel`):** Seçilen kurum için üst özet kartı + iki ayrı sekme: **Pozisyonlar (N)** (dokununca 18 alanlı `ListingDetailScreen` açılır) ve **İller (M)** (`TÜRKİYE GENELİ` üstte + alfabetik iller; bir ile dokunulduğunda pozisyonlar o ile göre süzülür).
   - **Giriş / Kayıt / Parola Sıfırlama (`AuthScreen` + `AuthViewModel`):** 2 adımlı "Şifremi Unuttum" akışı (`POST /api/v1/auth/password-reset/request` &rarr; `confirm`, canlı `PasswordValidator` doğrulaması).
   - **18 Alanlı İlan Detayı, Favoriler, Bildirim Merkezi ve Ayarlar & KVKK:** E-posta doğrulama durumu (`Doğrulandı` / `Doğrulanmadı`), `Doğrulama Kodu İste` & `Kodu Gir` diyaloğu, KVKK silme ayrımı (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
 - **Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
@@ -72,7 +75,7 @@ Gerçek `google-services.json` dosyası `.gitignore` ile engellidir ve **ASLA Gi
 ```powershell
 cd android
 
-# 1) Tüm Android JVM birim testlerini çalıştır (28/28 PASSED)
+# 1) Tüm Android JVM birim testlerini çalıştır (34/34 PASSED)
 .\gradlew.bat :app:testDebugUnitTest
 
 # 2) Debug APK derle (çıktı: app/build/outputs/apk/debug/app-debug.apk)

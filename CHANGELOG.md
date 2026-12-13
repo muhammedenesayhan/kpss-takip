@@ -4,6 +4,27 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Aşama 5.6] — 2026-12-13 (`DESIGN.md` Tasarım Sistemi & Kurum Odaklı Ana Sayfa / Kurum Detay — `feature/stage-5-institution-hub-design`)
+
+### Eklenenler (Aşama 5.6)
+- **`DESIGN.md` Tasarım Sistemi & Android Tema Token'ları (`DESIGN.md`, `android/.../ui/theme/`):**
+  - `VoltAgent/awesome-design-md` iki katmanlı formatında (YAML front matter token'ları + 9 kanonik bölüm) `DESIGN.md` oluşturuldu.
+  - Açık/koyu tema WCAG AA renkleri, `tnum` tipografi ölçeği, `4dp` boşluk ölçeği ve `1dp` border-first kart tasarımı `Color.kt`, `Type.kt`, `DesignTokens.kt` ve `Theme.kt` içinde uygulandı.
+- **Backend Kurum Gruplama ve Kurum Detay API'si (`app/schemas/institution.py`, `app/services/institution_service.py`, `app/api/v1/endpoints/institutions.py`):**
+  - `GET /api/v1/institutions` (sayfalanmış, filtreli, sıralamalı kurum özetleri) ve `GET /api/v1/institutions/detail?name=...` (ayrı `positions[]`, ayrı `provinces[]` ve `listings[]`, Bearer ile `is_bookmarked`) eklendi — toplam 34 OpenAPI yolu, yeni Alembic migrasyonu gerekmedi (`0007` korundu).
+- **Android Kurum Odaklı Ana Sayfa ve Yeni Kurum Detay Ekranı (`InstitutionGrouper.kt`, `DiscoverScreen.kt`, `DiscoverViewModel.kt`, `InstitutionDetailScreen.kt`, `InstitutionDetailViewModel.kt`):**
+  - Ana sayfada varsayılan **Kurumlar** görünümü (3 satırlı ferah `InstitutionCard`, `Kurumlar | Tüm İlanlar` seçicisi, her iki modda Infinite Scroll, çevrimdışı Room `InstitutionGrouper`).
+  - Yeni `InstitutionDetailScreen` (`institution?name=...&tab=...`): **Pozisyonlar (N)** ve **İller (M)** sekmeleri ayrı listelenir; bir ile dokunulduğunda pozisyonlar o ile göre süzülür, pozisyona dokunulduğunda 18 alanlı `ListingDetailScreen` açılır.
+- **Testler (`tests/test_institutions_api_stage5_6.py`, `InstitutionGrouperTest.kt`, `DiscoverInstitutionViewModelTest.kt`, `InstitutionDetailViewModelTest.kt`):**
+  - Python `pytest -v`: **`111 / 111 PASSED`** (`0` uyarı), Alembic `0007`: **`0` fark**, Android `testDebugUnitTest`: **`34 / 34 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`19.77 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.5 noktasına dönmek için: `git checkout feature/stage-5-ux-auth-recovery` (`0a8fd10`) — Aşama 5.6'da veritabanı şema değişikliği yoktur.
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
 ## [Aşama 5.5] — 2026-12-13 (Kritik UX ve Hesap İyileştirmeleri — `feature/stage-5-ux-auth-recovery`)
 
 ### Eklenenler (Aşama 5.5)

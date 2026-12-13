@@ -110,7 +110,7 @@ def test_legal_pages_render_html_with_disclaimer_security_headers_and_not_in_ope
             spec = client.get("/openapi.json").json()
             assert spec["info"]["version"] == "2.0.0-rc.1"
             paths = set(spec["paths"].keys())
-            assert len(paths) == 32
+            assert len(paths) == 34
             for legal_path in ("/legal/privacy", "/legal/kvkk", "/legal/delete-account"):
                 assert legal_path not in paths
     finally:
