@@ -118,7 +118,6 @@ def _make_isolated_app(
 ):
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("DATABASE_URL", db_url)
-    monkeypatch.setenv("AUTO_CREATE_TABLES", "false")
     monkeypatch.setenv("RUN_SCHEDULER", "false")
     monkeypatch.setenv("CATCH_UP_MISSED_RUN", "false")
     monkeypatch.setenv("ENABLE_LEGACY_NOTIFICATIONS", "false")
