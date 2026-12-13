@@ -45,11 +45,13 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
   - Android Coil Compose `2.7.0` + `InstitutionLogoBadge` (`#FFFFFF` OLED/Koyu destek zemini + `1dp` hairline + çevrimdışı monogram fallback) — `InstitutionCard`, `InstitutionHeroCard` ve `ListingSummaryCard` üzerinde canlı.
   - Python **`12/12`** hedefli (**`118/118`** CI) ve Android **`47/47`** test (`0` uyarı, `20.83 MB` APK) yeşil.
 
+- [x] **`v2.0.0-rc.2` Release Candidate (`develop@v2.0.0-rc.2`) — Aşama 5.5–5.9 Birleştirme & Canlı Bulut Hizalaması:**
+  - Aşama 5.5 (Parola Sıfırlama/E-posta Doğrulama, `0007`), Aşama 5.6 (`DESIGN.md` & Kurum Hub), Aşama 5.7 (Onboarding, `Bana Uygun`, Paylaş/Takvim, Shimmer, İlan Bildirimleri `0008` & Scraper Sağlık CLI), Aşama 5.8 (`DESIGN.md` v3.0, 6 Türkçe TTF Font, 4 Palet & AMOLED Saf Siyah) ve Aşama 5.9 (40 Canlı Doğrulanmış Yüksek Çözünürlüklü SVG/PNG Kurum Logosu + Anti-Blur Kapısı + Vektör Kategori Rozeti) `develop` dalında **`v2.0.0-rc.2`** etiketiyle birleştirildi (`APP_VERSION=2.0.0-rc.2`, Android `versionCode=2` / `versionName="2.0.0-rc.2"`).
+
 ---
 
-## Final Adım — `v2.0.0-rc.2` Birleştirme, Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
+## Final Adım — Saha Doğrulaması, Google Play Yayını ve `v2.0.0` Üretim Yayını (`main`)
 
-1. Kullanıcı onayıyla `feature/stage-5-institution-logos` (Aşama 5.5–5.9) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
-2. Canlı bulut PostgreSQL 16 + Firebase + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) kurulumu (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`).
-3. Yerel imzalı `.aab` derlemesi ve Google Play Console gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
-4. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.
+1. `develop@v2.0.0-rc.2` canlı bulut Render API (`https://kamu-firsat-api.onrender.com`), Alembic `0008` ve imzalı Android Release APK (`app-release.apk` / `.aab`) saha doğrulaması.
+2. Google Play Console kapalı/üretim test gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
+3. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır (`main@b46ed727` / `v1.0.0` korunmaktadır).

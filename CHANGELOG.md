@@ -4,6 +4,23 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.0.0-rc.2] — 2026-12-13 (Doğrulanmış Release Candidate — `develop`, Aşama 5.5–5.9 Birleşimi)
+
+### Öne Çıkanlar (`v2.0.0-rc.2`)
+- **Sürüm Hizalaması:** Backend `APP_VERSION` (`app/core/config.py`, `app/schemas/health.py`, `.env.example`) ve Android (`versionCode = 2`, `versionName = "2.0.0-rc.2"`) **`2.0.0-rc.2`** olarak güncellendi.
+- **Birleştirilen Aşamalar (`develop@v2.0.0-rc.2`):**
+  - **Aşama 5.5:** Parola sıfırlama & e-posta doğrulama (`0007_add_auth_action_tokens`, izole `AuthMailTransport`), Android Infinite Scroll, özgün Adaptive İkon & Android 12+ Splash Screen.
+  - **Aşama 5.6:** Kurum odaklı ana sayfa (`GET /api/v1/institutions`) ve ayrı Pozisyonlar/İller sekmeli Kurum Detay (`GET /api/v1/institutions/detail`).
+  - **Aşama 5.7:** 2 adımlı Onboarding sihirbazı, `Bana Uygun` kişiselleştirilmiş filtre, Paylaş/Takvim, Shimmer iskelet yükleyiciler, Hatalı İlan Bildirimi (`0008_add_listing_reports`, 37 OpenAPI yolu) & `scripts/check_scrapers_health.py` CLI.
+  - **Aşama 5.8:** `DESIGN.md` v3.0 (Linear/Vercel/Stripe/Apple/Raycast/InspoAI/Figma benchmark), 6 çevrimdışı Türkçe `.ttf` yazı tipi (`Plus Jakarta Sans` + `Inter`), 4 tema modu (gerçek `#000000` **AMOLED Saf Siyah** dahil) ve 4 canlı renk paleti.
+  - **Aşama 5.9:** 40 canlı doğrulanmış yüksek çözünürlüklü SVG/PNG resmi kurum logosu, `coil-svg:2.7.0`, `<64px` anti-blur kapısı, 10 kategorili keskin Material vektör amblem yedeği ve `kariyerkapisi.gov.tr`/`turkiye.gov.tr` toplayıcı filtrelemesi.
+
+### Geri Alma (Rollback) Adımları
+- Bir önceki RC noktasına dönmek için: `python -m alembic downgrade 0006_devices_and_push_deliveries` ve `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727` dokunulmadan korunur).
+
+---
+
 ## [Aşama 5.9] — 2026-12-13 (Kurum Kartları ve Başlıklarda Resmî Kurum Logoları — `feature/stage-5-institution-logos`)
 
 ### Eklenenler (Aşama 5.9)

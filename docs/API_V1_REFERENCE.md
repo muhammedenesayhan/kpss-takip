@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.7)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.2`)
 
-Bu belge, **Aşama 2–5.7** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **37** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, kurum bazlı gruplama ve kurum detay uçlarını, hatalı ilan bildirimi ve admin moderasyon uçlarını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2–5.9** kapsamında `develop@v2.0.0-rc.2` sürümünde birleştirilen Kamu Fırsat FastAPI backend katmanının tüm **37** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, kurum bazlı gruplama ve yüksek çözünürlüklü kurum logosu/kategori alanlarını, hatalı ilan bildirimi ve admin moderasyon uçlarını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`

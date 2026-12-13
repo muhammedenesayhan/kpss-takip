@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 13.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Aşama 5.9 — Kurum Kartları ve Başlıklarda Resmî Kurum Logoları (`feature/stage-5-institution-logos` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor)**
+**Aktif Aşama:** **Release Candidate `v2.0.0-rc.2` (`develop`) — Aşama 5.5–5.9 Birleştirildi, Canlı Bulut Render + PostgreSQL (`0008`) & İmzalı Android Release APK Doğrulanıyor**
 
 ---
 
@@ -12,8 +12,8 @@
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
 | **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor; final `v2.0.0` yalnızca canlı bulut doğrulaması ve açık onay ile birleştirilecek)* |
-| **Entegrasyon Dalı (`develop`)** | `develop@e31364d` — **`v2.0.0-rc.1`** Release Candidate *(henüz dokunulmadı; Aşama 5.5–5.9 birleştirme onayı bekliyor)* |
-| **Aktif Aşama 5.9 Dalı** | `feature/stage-5-institution-logos` *(Aşama 5.8 `feature/stage-5-design-language-oled@137d8f4` tabanından dallandı; Python CI + Android CI yeşil)* |
+| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.0.0-rc.2`** Release Candidate *(Aşama 5.5 + 5.6 + 5.7 + 5.8 + 5.9 birleştirildi; Python CI + Android CI + Render canlı dağıtımı doğrulanıyor)* |
+| **Son Özellik Dalı** | `feature/stage-5-institution-logos` *(`develop@v2.0.0-rc.2` içine `--no-ff` ile birleştirildi)* |
 
 ---
 
@@ -38,7 +38,7 @@
 
 ---
 
-## 4. Sonraki Adımlar (Kullanıcı Onayı Bekleniyor)
+## 4. Sonraki Adımlar (Final `v2.0.0` Yayını İçin Kullanıcı Onayı Bekleniyor)
 
-1. Onayınızla `feature/stage-5-institution-logos` (Aşama 5.5–5.9) dalı `develop` dalına birleştirilip **`v2.0.0-rc.2`** etiketi oluşturulabilir.
-2. Canlı bulut PostgreSQL 16 sunucusu + Firebase (`google-services.json`, `FIREBASE_CREDENTIALS_JSON`) + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) + yerel upload keystore (`android/keystore.properties`) kurulumunun ardından `develop` &rarr; `main` birleştirilip final **`v2.0.0`** yayını yapılacaktır.
+1. `develop@v2.0.0-rc.2` üzerinde canlı bulut API (`https://kamu-firsat-api.onrender.com`), Alembic `0008` ve imzalı Android Release APK saha testlerinin tamamlanması.
+2. Google Play Console dahili/kapalı test doğrulamasının ardından açık kullanıcı onayıyla `develop` &rarr; `main` birleştirilip final **`v2.0.0`** yayını yapılacaktır (`main@b46ed727` / `v1.0.0` dokunulmadan korunur).

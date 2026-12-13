@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen), **Aşama 5.6** (`DESIGN.md`, Kurum Odaklı Ana Sayfa & Kurum Detay), **Aşama 5.7** (Onboarding, `Bana Uygun`, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi `0008` & Scraper Sağlık CLI), **Aşama 5.8** (`DESIGN.md` v3.0 Benchmark, Çevrimdışı `Plus Jakarta Sans` + `Inter`, 4 Palet & AMOLED Saf Siyah) ve **Aşama 5.9** (Resmî Kurum Logoları + Coil `InstitutionLogoBadge`) **`feature/stage-5-institution-logos`** dalında doğrulanmıştır (**118/118** Python testi, **47/47** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.9** tamamı **`develop@v2.0.0-rc.2`** Release Candidate sürümünde birleştirilmiş ve doğrulanmıştır (**Aşama 5.5** Parola Sıfırlama/E-posta Doğrulama `0007`, **Aşama 5.6** Kurum Odaklı Ana Sayfa/Detay, **Aşama 5.7** Onboarding/`Bana Uygun`/Paylaş-Takvim/Shimmer/İlan Bildirimleri `0008` & Scraper Sağlık CLI, **Aşama 5.8** `DESIGN.md` v3.0 + 6 Türkçe TTF Font + 4 Palet + AMOLED Saf Siyah, **Aşama 5.9** 40 Doğrulanmış Yüksek Çözünürlüklü SVG/PNG Kurum Logosu + Anti-Blur Kapısı; **118/118** Python testi, **47/47** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut ve Play Store doğrulaması sonrası açık kullanıcı onayıyla yapılacaktır.
 
 ---
 
@@ -314,6 +314,6 @@ python scripts/check_scrapers_health.py --max-age-hours 36 --max-fail-ratio 0.30
 ## 7. Git Branch Düzeni ve İlgili Belgeler
 
 - **`main`**: Kararlı ve test edilmiş sürümler (`v1.0.0` korunmaktadır). Doğrudan geliştirme yapılmaz.
-- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-alpha.4`** Aşama 4 checkpoint'i; önceki checkpoint'ler: `v2.0.0-alpha.3`, `v2.0.0-alpha.2`).
+- **`develop`**: Doğrulanmış entegrasyon dalı (**`v2.0.0-rc.2`** Aşama 1–5.9 birleşimi; önceki checkpoint'ler: `v2.0.0-rc.1`, `v2.0.0-beta.1`, `v2.0.0-alpha.4`, `v2.0.0-alpha.3`, `v2.0.0-alpha.2`).
 - **`feature/*`**: Her aşama ayrı özellik dalında yürütülür (`feature/stage-1-*`, `feature/stage-2-*`, `feature/stage-3-*`, `feature/stage-4-*`, `feature/stage-5-*`).
 - Belgeler: [android/README.md](android/README.md) · [docs/API_V1_REFERENCE.md](docs/API_V1_REFERENCE.md) · [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md) · [docs/SECURITY_CHECKLIST_STAGE4.md](docs/SECURITY_CHECKLIST_STAGE4.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [NEXT_STEPS.md](NEXT_STEPS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/GITHUB_WORKFLOW.md](docs/GITHUB_WORKFLOW.md)
