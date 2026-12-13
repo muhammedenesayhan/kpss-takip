@@ -73,6 +73,7 @@ import com.kamufirsat.app.ui.components.AuthRequiredCard
 import com.kamufirsat.app.ui.components.DisclaimerCard
 import com.kamufirsat.app.ui.components.InfoKeyValueRow
 import com.kamufirsat.app.ui.components.OFFICIAL_DISCLAIMER_TEXT
+import com.kamufirsat.app.ui.components.StatusPill
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +84,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPasswordDialog by remember { mutableStateOf(false) }
+    var showVerifyEmailDialog by remember { mutableStateOf(false) }
     var showDeleteDevicesDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
@@ -127,6 +129,8 @@ fun SettingsScreen(
                         onSaveProfile = { name, type, score, city ->
                             viewModel.updateProfile(name, type, score, city)
                         },
+                        onRequestEmailVerification = { viewModel.requestEmailVerification() },
+                        onOpenVerifyEmailDialog = { showVerifyEmailDialog = true },
                     )
                 }
 
@@ -230,6 +234,16 @@ fun SettingsScreen(
         )
     }
 
+    if (showVerifyEmailDialog) {
+        VerifyEmailDialog(
+            onDismiss = { showVerifyEmailDialog = false },
+            onConfirm = { code ->
+                viewModel.confirmEmailVerification(code)
+                showVerifyEmailDialog = false
+            },
+        )
+    }
+
     if (showDeleteDevicesDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDevicesDialog = false },
@@ -276,6 +290,8 @@ private fun ProfileSectionCard(
     profile: UserPublicDto?,
     isSaving: Boolean,
     onSaveProfile: (String, String?, Double?, String?) -> Unit,
+    onRequestEmailVerification: () -> Unit,
+    onOpenVerifyEmailDialog: () -> Unit,
 ) {
     var fullName by remember(profile?.fullName) { mutableStateOf(profile?.fullName.orEmpty()) }
     var kpssType by remember(profile?.kpssScoreType) { mutableStateOf(profile?.kpssScoreType) }
@@ -292,9 +308,51 @@ private fun ProfileSectionCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Profil Bilgilerim", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Profil Bilgilerim", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                if (profile != null) {
+                    StatusPill(
+                        text = if (profile.isVerified) "E-posta Doğrulandı" else "Doğrulanmadı",
+                        containerColor = if (profile.isVerified) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        },
+                        contentColor = if (profile.isVerified) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        },
+                    )
+                }
+            }
             if (profile != null) {
                 InfoKeyValueRow("E-posta", profile.email)
+                if (!profile.isVerified) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onRequestEmailVerification,
+                            enabled = !isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Doğrulama Kodu İste")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenVerifyEmailDialog,
+                            enabled = !isSaving,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Kodu Gir")
+                        }
+                    }
+                }
             }
             OutlinedTextField(
                 value = fullName,
@@ -808,6 +866,45 @@ private fun SourcesStatusSummaryCard(
             }
         }
     }
+}
+
+@Composable
+private fun VerifyEmailDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (token: String) -> Unit,
+) {
+    var code by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("E-posta Adresini Doğrula") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "E-posta adresinize gönderilen tek kullanımlık doğrulama kodunu girin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text("Doğrulama Kodu") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(code) }) {
+                Text("Doğrula")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("İptal")
+            }
+        },
+    )
 }
 
 @Composable

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import math
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ApiSettings
 from app.core.exceptions import (
+    BadRequestError,
     ConflictError,
     ForbiddenError,
     NotFoundError,
@@ -34,20 +36,26 @@ from app.core.security import (
     verify_password,
 )
 from app.models import (
+    AUTH_ACTION_EMAIL_VERIFY,
+    AUTH_ACTION_PASSWORD_RESET,
     REVOKE_REASON_EXPIRED,
     REVOKE_REASON_LOGOUT,
     REVOKE_REASON_LOGOUT_ALL,
+    REVOKE_REASON_PASSWORD_RESET,
     REVOKE_REASON_REUSE_DETECTED,
     REVOKE_REASON_ROTATED,
     REVOKE_REASON_USER_DEACTIVATED,
     ROLE_USER,
+    AuthActionToken,
     User,
     UserSession,
 )
+from app.repositories.auth_action_token_repository import AuthActionTokenRepository
 from app.repositories.session_repository import SessionRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
 from app.services.audit_service import AuditService
+from app.services.auth_mail_service import AuthMailTransport, build_auth_mail_transport
 
 logger = logging.getLogger(__name__)
 
@@ -94,12 +102,20 @@ def _parse_uuid_claim(value: object, claim_name: str) -> uuid.UUID:
 class AuthService:
     """Kullanıcı kayıt, Argon2id giriş, brute-force kilitleme, JWT rotation ve çıkış iş mantığı."""
 
-    def __init__(self, db: Session, api_settings: ApiSettings) -> None:
+    def __init__(
+        self,
+        db: Session,
+        api_settings: ApiSettings,
+        *,
+        mail_transport: AuthMailTransport | None = None,
+    ) -> None:
         self._db = db
         self._settings = api_settings
         self._users = UserRepository(db)
         self._sessions = SessionRepository(db)
+        self._action_tokens = AuthActionTokenRepository(db)
         self._audit = AuditService(db)
+        self._mail = mail_transport or build_auth_mail_transport(api_settings)
 
     def _issue_token_pair(
         self,
@@ -550,3 +566,216 @@ class AuthService:
             }
             for s in active
         ]
+
+    # ------------------------------------------------------------------
+    # Şifremi Unuttum (Password Reset) ve E-posta Doğrulama (Aşama 5.5)
+    # ------------------------------------------------------------------
+
+    def request_password_reset(
+        self,
+        email: str,
+        *,
+        ip_address: str | None = None,
+    ) -> str:
+        """User enumeration engelli şifre sıfırlama isteği.
+
+        Kayıtlı, pasif veya var olmayan e-posta için DAİMA aynı genel mesajı döndürür.
+        """
+        generic_msg = (
+            "Eğer bu e-posta adresi sistemde kayıtlıysa, şifre sıfırlama talimatları gönderilmiştir."
+        )
+        normalized = normalize_email(email)
+        user = self._users.get_by_email(normalized)
+        if user is None or not user.is_active:
+            return generic_msg
+
+        now = _utcnow()
+        expire_minutes = self._settings.password_reset_token_expire_minutes
+        raw_token = secrets.token_urlsafe(24)
+        token_hash = hash_session_token(raw_token)
+
+        self._action_tokens.invalidate_active_for_user(
+            user_id=user.id,
+            purpose=AUTH_ACTION_PASSWORD_RESET,
+            now=now,
+        )
+        self._action_tokens.add(
+            AuthActionToken(
+                user_id=user.id,
+                purpose=AUTH_ACTION_PASSWORD_RESET,
+                token_hash=token_hash,
+                expires_at=now + timedelta(minutes=expire_minutes),
+                request_ip=(ip_address or "").strip()[:64] or None,
+                created_at=now,
+            )
+        )
+        self._audit.record(
+            event_type="password_reset_requested",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe="Şifre sıfırlama kodu oluşturuldu.",
+        )
+        self._db.commit()
+
+        self._mail.send_password_reset(
+            to_email=user.email,
+            full_name=user.full_name,
+            token=raw_token,
+            expire_minutes=expire_minutes,
+        )
+        return generic_msg
+
+    def confirm_password_reset(
+        self,
+        *,
+        token: str,
+        new_password: str,
+        ip_address: str | None = None,
+    ) -> int:
+        """Tek kullanımlık SHA-256 token ile parolayı sıfırlar ve tüm oturumları iptal eder."""
+        now = _utcnow()
+        token_hash = hash_session_token(token.strip())
+        row = self._action_tokens.get_by_token_hash(
+            token_hash=token_hash,
+            purpose=AUTH_ACTION_PASSWORD_RESET,
+        )
+        if row is None or row.used_at is not None or _as_utc(row.expires_at) <= now:
+            self._audit.record(
+                event_type="password_reset_failed",
+                status="denied",
+                actor_user_id=str(row.user_id) if row is not None else None,
+                target_user_id=str(row.user_id) if row is not None else None,
+                ip_address=ip_address,
+                detail_safe="Geçersiz, kullanılmış veya süresi dolmuş şifre sıfırlama kodu.",
+            )
+            self._db.commit()
+            raise BadRequestError("Şifre sıfırlama kodu geçersiz veya süresi dolmuş.")
+
+        user = self._users.get_by_id(row.user_id)
+        if user is None or not user.is_active:
+            raise BadRequestError("Şifre sıfırlama kodu geçersiz veya süresi dolmuş.")
+
+        user.password_hash = hash_password(new_password)
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        user.updated_at = now
+
+        self._action_tokens.mark_used(row, now=now)
+        self._action_tokens.invalidate_active_for_user(
+            user_id=user.id,
+            purpose=AUTH_ACTION_PASSWORD_RESET,
+            now=now,
+        )
+        revoked = self._sessions.revoke_all_for_user(
+            user.id,
+            now_utc=now,
+            reason=REVOKE_REASON_PASSWORD_RESET,
+        )
+        self._audit.record(
+            event_type="password_reset_completed",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe=f"Parola sıfırlandı ve tüm oturumlar iptal edildi (adet={revoked}).",
+        )
+        self._db.commit()
+        return revoked
+
+    def request_email_verification(
+        self,
+        user: User,
+        *,
+        ip_address: str | None = None,
+    ) -> tuple[bool, str]:
+        """Oturum açmış kullanıcı için e-posta doğrulama kodu üretir (doğrulanmışsa idempotent)."""
+        if user.is_verified:
+            return True, "E-posta adresiniz zaten doğrulanmış."
+
+        now = _utcnow()
+        expire_hours = self._settings.email_verify_token_expire_hours
+        raw_token = secrets.token_urlsafe(24)
+        token_hash = hash_session_token(raw_token)
+
+        self._action_tokens.invalidate_active_for_user(
+            user_id=user.id,
+            purpose=AUTH_ACTION_EMAIL_VERIFY,
+            now=now,
+        )
+        self._action_tokens.add(
+            AuthActionToken(
+                user_id=user.id,
+                purpose=AUTH_ACTION_EMAIL_VERIFY,
+                token_hash=token_hash,
+                expires_at=now + timedelta(hours=expire_hours),
+                request_ip=(ip_address or "").strip()[:64] or None,
+                created_at=now,
+            )
+        )
+        self._audit.record(
+            event_type="email_verification_requested",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe="E-posta doğrulama kodu oluşturuldu.",
+        )
+        self._db.commit()
+
+        self._mail.send_email_verification(
+            to_email=user.email,
+            full_name=user.full_name,
+            token=raw_token,
+            expire_hours=expire_hours,
+        )
+        return False, "E-posta doğrulama talimatları gönderildi."
+
+    def confirm_email_verification(
+        self,
+        *,
+        token: str,
+        ip_address: str | None = None,
+    ) -> User:
+        """Tek kullanımlık SHA-256 token ile kullanıcının e-posta adresini doğrular."""
+        now = _utcnow()
+        token_hash = hash_session_token(token.strip())
+        row = self._action_tokens.get_by_token_hash(
+            token_hash=token_hash,
+            purpose=AUTH_ACTION_EMAIL_VERIFY,
+        )
+        if row is None or row.used_at is not None or _as_utc(row.expires_at) <= now:
+            self._audit.record(
+                event_type="email_verification_failed",
+                status="denied",
+                actor_user_id=str(row.user_id) if row is not None else None,
+                target_user_id=str(row.user_id) if row is not None else None,
+                ip_address=ip_address,
+                detail_safe="Geçersiz, kullanılmış veya süresi dolmuş e-posta doğrulama kodu.",
+            )
+            self._db.commit()
+            raise BadRequestError("E-posta doğrulama kodu geçersiz veya süresi dolmuş.")
+
+        user = self._users.get_by_id(row.user_id)
+        if user is None or not user.is_active:
+            raise BadRequestError("E-posta doğrulama kodu geçersiz veya süresi dolmuş.")
+
+        user.is_verified = True
+        user.updated_at = now
+        self._action_tokens.mark_used(row, now=now)
+        self._action_tokens.invalidate_active_for_user(
+            user_id=user.id,
+            purpose=AUTH_ACTION_EMAIL_VERIFY,
+            now=now,
+        )
+        self._audit.record(
+            event_type="email_verified",
+            status="success",
+            actor_user_id=str(user.id),
+            target_user_id=str(user.id),
+            ip_address=ip_address,
+            detail_safe="Kullanıcı e-posta adresi doğrulandı.",
+        )
+        self._db.commit()
+        return user

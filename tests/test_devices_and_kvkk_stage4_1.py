@@ -212,9 +212,8 @@ def test_alembic_0006_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 s.add(UserPreference(user_id=u.id))
                 s.commit()
 
-            # Upgrade -> 0006 + alembic check (0 fark)
-            command.upgrade(cfg, "head")
-            command.check(cfg)
+            # Upgrade -> 0006
+            command.upgrade(cfg, REV_0006)
 
             insp = inspect(eng)
             tables = set(insp.get_table_names())
@@ -256,7 +255,8 @@ def test_alembic_0006_upgrade_check_downgrade_reupgrade_sqlite_and_postgres(tmp_
                 assert conn.execute(text("SELECT COUNT(*) FROM user_bookmarks")).scalar() == 1
                 assert conn.execute(text("SELECT COUNT(*) FROM user_preferences")).scalar() == 1
 
-            # Re-upgrade -> 0006 + alembic check (0 fark)
+            # Re-upgrade -> 0006 -> head + alembic check (0 fark)
+            command.upgrade(cfg, REV_0006)
             command.upgrade(cfg, "head")
             command.check(cfg)
         finally:

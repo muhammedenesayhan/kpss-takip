@@ -168,6 +168,69 @@ class SettingsViewModel(
         }
     }
 
+    fun requestEmailVerification() {
+        if (!authRepository.refreshAuthState()) return
+        _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.requestEmailVerification()) {
+                is ApiResult.Success -> {
+                    val alreadyVerified = result.data.alreadyVerified == true
+                    _uiState.update { state ->
+                        state.copy(
+                            isSaving = false,
+                            profile = if (alreadyVerified) state.profile?.copy(isVerified = true) else state.profile,
+                            statusMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.data.message))
+                }
+                is ApiResult.Error -> {
+                    val msg = ListingFormatters.formatApiError(result.error)
+                    _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.message))
+                }
+            }
+        }
+    }
+
+    fun confirmEmailVerification(token: String) {
+        val cleaned = token.trim()
+        if (cleaned.length < 6) {
+            val msg = "Lütfen geçerli bir doğrulama kodu girin."
+            _uiState.update { it.copy(errorMessage = msg) }
+            _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+            return
+        }
+        _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.confirmEmailVerification(cleaned)) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isSaving = false,
+                            profile = state.profile?.copy(isVerified = true),
+                            statusMessage = result.data.message,
+                        )
+                    }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.data.message))
+                }
+                is ApiResult.Error -> {
+                    val msg = ListingFormatters.formatApiError(result.error)
+                    _uiState.update { it.copy(isSaving = false, errorMessage = msg) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(msg))
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+                    _events.tryEmit(SettingsUiEvent.ShowMessage(result.message))
+                }
+            }
+        }
+    }
+
     fun changePassword(currentPassword: String, newPassword: String) {
         if (currentPassword.isEmpty()) {
             _events.tryEmit(SettingsUiEvent.ShowMessage("Mevcut parolanızı girin."))

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.KamuFirsat" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.KamuFirsat.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0F4C81</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.KamuFirsat</item>
+    </style>
 </resources>

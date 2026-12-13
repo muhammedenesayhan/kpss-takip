@@ -39,8 +39,12 @@ data class DiscoverUiState(
     val filter: ListingQueryParams = ListingQueryParams(),
     val listings: List<ListingEntity> = emptyList(),
     val totalCount: Int = 0,
+    val currentPage: Int = 1,
+    val hasNext: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val loadMoreErrorMessage: String? = null,
     val isOfflineFallback: Boolean = false,
     val offlineBannerMessage: String? = null,
     val errorMessage: String? = null,
@@ -84,6 +88,7 @@ class DiscoverViewModel(
 
     private var cachedListings: List<ListingEntity> = emptyList()
     private var fetchJob: Job? = null
+    private var loadMoreJob: Job? = null
     private var searchJob: Job? = null
 
     init {
@@ -186,13 +191,18 @@ class DiscoverViewModel(
 
     fun loadListings(isPullToRefresh: Boolean = false) {
         fetchJob?.cancel()
-        val activeFilter = _uiState.value.filter
+        loadMoreJob?.cancel()
+        val activeFilter = _uiState.value.filter.copy(page = 1)
         val localSnapshot = ListingLocalFilter.apply(cachedListings, activeFilter)
 
         _uiState.update { state ->
             state.copy(
+                filter = activeFilter,
+                currentPage = 1,
                 isLoading = !isPullToRefresh && state.listings.isEmpty(),
                 isRefreshing = isPullToRefresh,
+                isLoadingMore = false,
+                loadMoreErrorMessage = null,
                 errorMessage = null,
                 listings = if (state.listings.isEmpty() && localSnapshot.isNotEmpty()) localSnapshot else state.listings,
             )
@@ -204,10 +214,14 @@ class DiscoverViewModel(
                     val page = result.data
                     _uiState.update { state ->
                         state.copy(
-                            listings = page.items,
+                            listings = page.items.distinctBy { it.id },
                             totalCount = page.total,
+                            currentPage = 1,
+                            hasNext = page.hasNext,
                             isLoading = false,
                             isRefreshing = false,
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = null,
                             isOfflineFallback = false,
                             offlineBannerMessage = null,
                             errorMessage = null,
@@ -221,8 +235,12 @@ class DiscoverViewModel(
                         state.copy(
                             listings = fallback,
                             totalCount = fallback.size,
+                            currentPage = 1,
+                            hasNext = false,
                             isLoading = false,
                             isRefreshing = false,
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = null,
                             isOfflineFallback = true,
                             offlineBannerMessage = if (fallback.isNotEmpty()) {
                                 "Çevrimdışı mod — yerel önbellekteki ${fallback.size} ilan gösteriliyor."
@@ -240,8 +258,12 @@ class DiscoverViewModel(
                         state.copy(
                             listings = fallback,
                             totalCount = fallback.size,
+                            currentPage = 1,
+                            hasNext = false,
                             isLoading = false,
                             isRefreshing = false,
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = null,
                             isOfflineFallback = fallback.isNotEmpty(),
                             offlineBannerMessage = if (fallback.isNotEmpty()) {
                                 "Sunucu yanıt veremedi; önbellekteki ilanlar gösteriliyor."
@@ -249,6 +271,64 @@ class DiscoverViewModel(
                                 null
                             },
                             errorMessage = formatted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Keşfet sonsuz kaydırma (Infinite Scroll) — sonraki sayfayı tek-uçuş korumalı yükler.
+     * Hata durumunda mevcut yüklü ilanlar korunur.
+     */
+    fun loadNextPage() {
+        val current = _uiState.value
+        if (current.isLoading || current.isRefreshing || current.isLoadingMore ||
+            !current.hasNext || current.isOfflineFallback
+        ) {
+            return
+        }
+
+        val nextPage = current.currentPage + 1
+        val nextFilter = current.filter.copy(page = nextPage)
+
+        _uiState.update { state ->
+            state.copy(
+                isLoadingMore = true,
+                loadMoreErrorMessage = null,
+            )
+        }
+
+        loadMoreJob = viewModelScope.launch {
+            when (val result = listingsRepository.fetchFilteredListings(nextFilter)) {
+                is ApiResult.Success -> {
+                    val page = result.data
+                    _uiState.update { state ->
+                        val merged = (state.listings + page.items).distinctBy { it.id }
+                        state.copy(
+                            listings = merged,
+                            totalCount = maxOf(page.total, merged.size),
+                            currentPage = nextPage,
+                            hasNext = page.hasNext,
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = null,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = result.message,
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoadingMore = false,
+                            loadMoreErrorMessage = ListingFormatters.formatApiError(result.error),
                         )
                     }
                 }

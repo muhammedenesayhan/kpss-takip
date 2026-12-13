@@ -2,6 +2,7 @@ package com.kamufirsat.app.data.remote.api
 
 import com.kamufirsat.app.data.remote.dto.AccountDeleteRequestDto
 import com.kamufirsat.app.data.remote.dto.AccountDeleteResponseDto
+import com.kamufirsat.app.data.remote.dto.AuthActionResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkCreateRequestDto
 import com.kamufirsat.app.data.remote.dto.BookmarkDeleteResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkItemDto
@@ -12,6 +13,7 @@ import com.kamufirsat.app.data.remote.dto.DeviceFcmTokenUpdateRequestDto
 import com.kamufirsat.app.data.remote.dto.DeviceListResponseDto
 import com.kamufirsat.app.data.remote.dto.DevicePublicDto
 import com.kamufirsat.app.data.remote.dto.DeviceRegisterRequestDto
+import com.kamufirsat.app.data.remote.dto.EmailVerificationConfirmRequestDto
 import com.kamufirsat.app.data.remote.dto.ListingDetailDto
 import com.kamufirsat.app.data.remote.dto.ListingListResponseDto
 import com.kamufirsat.app.data.remote.dto.LoginRequestDto
@@ -21,6 +23,8 @@ import com.kamufirsat.app.data.remote.dto.MetaResponseDto
 import com.kamufirsat.app.data.remote.dto.NotificationListResponseDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeRequestDto
 import com.kamufirsat.app.data.remote.dto.PasswordChangeResponseDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetConfirmRequestDto
+import com.kamufirsat.app.data.remote.dto.PasswordResetRequestDto
 import com.kamufirsat.app.data.remote.dto.RefreshTokenRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterRequestDto
 import com.kamufirsat.app.data.remote.dto.RegisterResponseDto
@@ -66,6 +70,18 @@ interface AuthApi {
 
     @DELETE("api/v1/auth/sessions/{session_id}")
     suspend fun revokeSession(@Path("session_id") sessionId: String): Response<LogoutResponseDto>
+
+    @POST("api/v1/auth/password-reset/request")
+    suspend fun requestPasswordReset(@Body request: PasswordResetRequestDto): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/password-reset/confirm")
+    suspend fun confirmPasswordReset(@Body request: PasswordResetConfirmRequestDto): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/email-verification/request")
+    suspend fun requestEmailVerification(): Response<AuthActionResponseDto>
+
+    @POST("api/v1/auth/email-verification/confirm")
+    suspend fun confirmEmailVerification(@Body request: EmailVerificationConfirmRequestDto): Response<AuthActionResponseDto>
 }
 
 interface UserApi {

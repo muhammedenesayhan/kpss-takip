@@ -21,12 +21,17 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
   - Android koşullu `keystore.properties` release imzalama + `keystore.properties.example` + `versionName = "2.0.0-rc.1"` eklendi.
   - `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md` ve `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md` oluşturuldu.
   - `develop@v2.0.0-rc.1` (Python CI + Android CI %100 yeşil).
+- [x] **Aşama 5.5 — Kritik UX ve Hesap İyileştirmeleri (`feature/stage-5-ux-auth-recovery` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor):**
+  - Parola sıfırlama ("Şifremi Unuttum") + e-posta doğrulama (`auth_action_tokens`, Alembic `0007`, izole `AuthMailTransport`, 4 yeni `/api/v1/auth/*` ucu, Android `AuthScreen` & `SettingsScreen` UI).
+  - Android Keşfet ekranı Infinite Scroll sayfalama (`DiscoverViewModel` tek-uçuşlu `loadNextPage()`, `distinctBy`, hata durumunda 1. sayfayı koruma + alt yeniden dene şeridi).
+  - Özgün Google Play uyumlu Adaptive Uygulama İkonu ve Android 12+ `core-splashscreen` başlangıç ekranı.
+  - Python **`108/108`** test, Alembic **`0007`** (PG16 + SQLite 0 fark), Android **`28/28`** test ve `assembleDebug` yeşil.
 
 ---
 
-## Final Adım — Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
+## Final Adım — `v2.0.0-rc.2` Birleştirme, Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
 
-Kullanıcı tarafından canlı bulut PostgreSQL 16 ve Firebase projesi oluşturulduktan sonra:
-1. `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md` adımlarını izleyerek canlı PostgreSQL 16 + API + günlük tarama + otomatik yedekleme kurulumunu doğrulayın.
-2. `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md` adımlarını izleyerek imzalı `.aab` derleyin ve Play Console *Privacy Policy*, *Account Deletion* (`/legal/delete-account`), *Data Safety* ve *Government Apps* kontrollerini tamamlayın.
-3. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.
+1. Kullanıcı onayıyla `feature/stage-5-ux-auth-recovery` dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
+2. Canlı bulut PostgreSQL 16 + Firebase + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) kurulumu (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`).
+3. Yerel imzalı `.aab` derlemesi ve Google Play Console gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
+4. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.

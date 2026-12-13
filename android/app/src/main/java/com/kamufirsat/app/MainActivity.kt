@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.kamufirsat.app.core.navigation.DeepLinkParser
 import com.kamufirsat.app.core.navigation.DeepLinkTarget
 import com.kamufirsat.app.ui.navigation.KamuFirsatApp
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
     private val _pendingDeepLink = MutableStateFlow<DeepLinkTarget?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleDeepLinkIntent(intent)

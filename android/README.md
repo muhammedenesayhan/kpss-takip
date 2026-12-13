@@ -6,7 +6,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 
 ---
 
-## 1. Mimari ve Modüller (Aşama 5.1 – 5.3)
+## 1. Mimari ve Modüller (Aşama 5.1 – 5.5)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
 - **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-rc.1"`
@@ -22,7 +22,12 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
   - 5 Room Entity (`ListingEntity`, `BookmarkEntity`, `PreferenceEntity`, `NotificationEntity`, `SyncMetadataEntity`) + KSP şema ihracı (`app/schemas/`).
   - `ListingsRepository`, `AuthRepository`, `UserDataRepository`: Ağ yokken Room önbelleğinden kesintisiz okuma (`ListingLocalFilter`) ve `updated_since` delta sync.
 - **Jetpack Compose Material 3 Ekranları ve MVVM (`ui/`):**
-  - **Keşfet, 18 Alanlı İlan Detayı, Favoriler, Bildirim Merkezi, Giriş/Kayıt ve Ayarlar & KVKK** (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+  - **Keşfet (Infinite Scroll Sayfalama):** `DiscoverViewModel` + `DiscoverScreen` üzerinde `currentPage` / `hasNext` / `isLoadingMore` / `loadMoreErrorMessage` ile tek-uçuşlu `loadNextPage()`, `distinctBy { it.id }` tekilleştirme, liste sonuna 4 öğe kala otomatik sonraki sayfa yükleme, alt yükleme/yeniden dene/sona ulaşıldı şeridi ve 2. sayfa hatasında 1. sayfa verisini koruma.
+  - **Giriş / Kayıt / Parola Sıfırlama (`AuthScreen` + `AuthViewModel`):** 2 adımlı "Şifremi Unuttum" akışı (`POST /api/v1/auth/password-reset/request` &rarr; `confirm`, canlı `PasswordValidator` doğrulaması).
+  - **18 Alanlı İlan Detayı, Favoriler, Bildirim Merkezi ve Ayarlar & KVKK:** E-posta doğrulama durumu (`Doğrulandı` / `Doğrulanmadı`), `Doğrulama Kodu İste` & `Kodu Gir` diyaloğu, KVKK silme ayrımı (`DELETE /api/v1/devices/me` [hesap & oturum korunur] vs `DELETE /api/v1/users/me` [parola doğrulamalı kalıcı silme]).
+- **Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
+  - `res/drawable/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml` ve `res/mipmap-anydpi-v26/ic_launcher*.xml`: Google Play *Government Apps* politikasına uygun, devlet arması içermeyen özgün Kamu Fırsat Adaptive İkonu.
+  - `androidx.core:core-splashscreen:1.0.1` + `Theme.KamuFirsat.Starting` (açık/koyu tema) + `MainActivity.installSplashScreen()`.
 - **FCM Push Bildirimleri, 4 Bildirim Kanalı ve Deep Link (`core/push/`, `core/navigation/`):**
   - Backend Aşama 4.2 (`app/notifications/fcm_client.py`) ile birebir aynı **4 Android Bildirim Kanalı**:
     1. `new_listings` — *Yeni Kamu İlanları* (`IMPORTANCE_DEFAULT`)
@@ -67,7 +72,7 @@ Gerçek `google-services.json` dosyası `.gitignore` ile engellidir ve **ASLA Gi
 ```powershell
 cd android
 
-# 1) Tüm Android JVM birim testlerini çalıştır (24/24 PASSED)
+# 1) Tüm Android JVM birim testlerini çalıştır (28/28 PASSED)
 .\gradlew.bat :app:testDebugUnitTest
 
 # 2) Debug APK derle (çıktı: app/build/outputs/apk/debug/app-debug.apk)

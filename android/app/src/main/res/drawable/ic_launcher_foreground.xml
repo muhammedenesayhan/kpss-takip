@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Özgün Kamu Fırsat amblemi: belge + doğrulama rozeti (hiçbir resmî kurum logosu içermez) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,27h28l12,12v40c0,2.2 -1.8,4 -4,4H34c-2.2,0 -4,-1.8 -4,-4V31c0,-2.2 1.8,-4 4,-4z" />
+    <path
+        android:fillColor="#D6E4FF"
+        android:pathData="M62,27v10c0,1.1 0.9,2 2,2h10L62,27z" />
+    <path
+        android:fillColor="#0F4C81"
+        android:pathData="M38,46h22v3.5H38zM38,54h28v3.5H38zM38,62h18v3.5H38z" />
+    <!-- Zümrüt fırsat/onay rozeti -->
+    <path
+        android:fillColor="#1F9D6E"
+        android:pathData="M71,61c7.18,0 13,5.82 13,13s-5.82,13 -13,13 -13,-5.82 -13,-13 5.82,-13 13,-13z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.6,79.2l-4.8,-4.8 2.1,-2.1 2.7,2.7 7.1,-7.1 2.1,2.1 -9.2,9.2z" />
+</vector>

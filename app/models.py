@@ -288,6 +288,12 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    action_tokens: Mapped[list[AuthActionToken]] = relationship(
+        "AuthActionToken",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class UserSession(Base):
@@ -543,3 +549,50 @@ class PushDelivery(Base):
     device: Mapped[Device] = relationship("Device", back_populates="push_deliveries")
     user: Mapped[User] = relationship("User", back_populates="push_deliveries")
     listing: Mapped[Listing | None] = relationship("Listing")
+
+
+# ---------------------------------------------------------------------------
+# Aşama 5.5 — Hesap Kurtarma ve E-posta Doğrulama Tokenları (auth_action_tokens)
+# ---------------------------------------------------------------------------
+
+AUTH_ACTION_PASSWORD_RESET = "password_reset"
+AUTH_ACTION_EMAIL_VERIFY = "email_verify"
+ALLOWED_AUTH_ACTION_PURPOSES = (
+    AUTH_ACTION_PASSWORD_RESET,
+    AUTH_ACTION_EMAIL_VERIFY,
+)
+REVOKE_REASON_PASSWORD_RESET = "password_reset"
+
+
+class AuthActionToken(Base):
+    """Şifre sıfırlama ve e-posta doğrulama için tek kullanımlık SHA-256 token kaydı.
+
+    GÜVENLİK: Ham token/kod veritabanında ASLA düz metin saklanmaz; yalnızca
+    SHA-256 özeti (token_hash) tutulur.
+    """
+
+    __tablename__ = "auth_action_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_auth_action_tokens_user_id_users"),
+        index=True,
+        nullable=False,
+    )
+    purpose: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False
+    )
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    request_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("ix_auth_action_tokens_user_purpose", "user_id", "purpose"),
+    )
+
+    user: Mapped[User] = relationship("User", back_populates="action_tokens")

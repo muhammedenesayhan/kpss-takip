@@ -39,8 +39,8 @@ from app.models import ROLE_ADMIN, ROLE_USER, SecurityAuditLog, User
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REVISION = "0006_devices_and_push_deliveries"
-PREV_REVISION = "0005_listings_structured_and_bookmarks"
+HEAD_REVISION = "0007_add_auth_action_tokens"
+PREV_REVISION = "0006_devices_and_push_deliveries"
 ALL_TABLES = {
     "listings",
     "processed_documents",
@@ -54,6 +54,7 @@ ALL_TABLES = {
     "user_preferences",
     "devices",
     "push_deliveries",
+    "auth_action_tokens",
 }
 TEST_JWT_SECRET = "stage2-5-e2e-checkpoint-jwt-secret-key-998877665544332211"
 PROD_ADMIN_PASSWORD = "Stage25!ProdAdmin#StrongPassword99"

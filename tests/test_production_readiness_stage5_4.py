@@ -33,7 +33,7 @@ from scripts.check_production_readiness import format_report_table, run_readines
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0006_devices_and_push_deliveries"
+HEAD_REV = "0007_add_auth_action_tokens"
 
 
 def _make_alembic_config(db_url: str) -> AlembicConfig:
@@ -110,7 +110,7 @@ def test_legal_pages_render_html_with_disclaimer_security_headers_and_not_in_ope
             spec = client.get("/openapi.json").json()
             assert spec["info"]["version"] == "2.0.0-rc.1"
             paths = set(spec["paths"].keys())
-            assert len(paths) == 28
+            assert len(paths) == 32
             for legal_path in ("/legal/privacy", "/legal/kvkk", "/legal/delete-account"):
                 assert legal_path not in paths
     finally:

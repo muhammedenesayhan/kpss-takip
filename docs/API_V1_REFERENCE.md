@@ -1,6 +1,6 @@
-# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1`)
+# Kamu Fırsat REST API v1 Referans Dokümanı (`v2.0.0-rc.1` + Aşama 5.5)
 
-Bu belge, **Aşama 2–5.4** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **28** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
+Bu belge, **Aşama 2–5.5** kapsamında tamamlanan Kamu Fırsat FastAPI backend katmanının tüm **32** `/api/v1/*` ve kök sağlık uç noktalarını, standart hata yapısını, hız sınırlarını (tek-süreç ve çoklu-worker Redis adaptörü), parola sıfırlama ve e-posta doğrulama akışını, KVKK veri silme ayrımını, Android FCM push yük sözleşmesini ve Native **Android (Kotlin + Retrofit/OkHttp)** istemcisi için güvenli JWT yenileme akışını tanımlar.
 
 - **Temel Yol:** `/api/v1` (`API_V1_PREFIX` ile yapılandırılabilir)
 - **İçerik Türü:** `application/json; charset=utf-8`
@@ -24,6 +24,10 @@ Bu belge, **Aşama 2–5.4** kapsamında tamamlanan Kamu Fırsat FastAPI backend
 | `POST` | `/api/v1/auth/logout-all` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Kullanıcının tüm aktif oturum ve refresh token ailelerini iptal eder |
 | `GET` | `/api/v1/auth/sessions` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Yalnızca oturum açmış kullanıcının aktif oturumlarını listeler |
 | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Bearer (Sahip) | `120 / dk` | `200 OK` | IDOR korumalı tekil oturum sonlandırma (başka kullanıcı oturumunda `403`) |
+| `POST` | `/api/v1/auth/password-reset/request` | Herkese açık | `3 / dk` | `200 OK` | Parola sıfırlama talebi (user enumeration korumalı tek tip yanıt; izole `AUTH_MAIL_ENABLED` taşıyıcısı) |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Herkese açık | `5 / dk` | `200 OK` | Tek kullanımlık SHA-256 kodla Argon2id parola sıfırlama, tüm oturum iptali ve brute-force kilit sıfırlama |
+| `POST` | `/api/v1/auth/email-verification/request` | Bearer (`user`/`admin`) | `3 / dk` | `200 OK` | E-posta doğrulama kodu üretir (zaten doğrulanmış hesapta idempotent yanıt) |
+| `POST` | `/api/v1/auth/email-verification/confirm` | Herkese açık | `5 / dk` | `200 OK` | Tek kullanımlık SHA-256 doğrulama koduyla `is_verified = true` günceller |
 | `GET` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Oturum açmış kullanıcının kendi profili (`password_hash` hariç) |
 | `PATCH` | `/api/v1/users/me` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Güvenli profil alanlarını günceller (`extra="forbid"` mass-assignment engeli) |
 | `POST` | `/api/v1/users/me/password` | Bearer (`user`/`admin`) | `5 / dk` | `200 OK` | Mevcut parolayı doğrular, Argon2id ile günceller, diğer oturumları iptal eder |
@@ -343,3 +347,12 @@ Uygulama varsayılan olarak ek dış servis gerektirmeyen thread-safe `InMemoryS
 | `daily_digest` (`listing_id=""`) | `daily_digest` | `home` | `kamufirsat://home` |
 
 - İlgili uyum ve KVKK ayrıntıları için: [docs/KVKK_AND_PLAY_STORE_COMPLIANCE.md](KVKK_AND_PLAY_STORE_COMPLIANCE.md) ve [docs/SECURITY_CHECKLIST_STAGE4.md](SECURITY_CHECKLIST_STAGE4.md).
+
+---
+
+## 7. Parola Sıfırlama ve E-posta Doğrulama Güvenlik Kuralları (Aşama 5.5)
+
+- **İzole İşlemsel E-posta Katmanı:** `app/services/auth_mail_service.py` (`AUTH_MAIL_ENABLED`, varsayılan `false`) yalnızca parola sıfırlama ve e-posta doğrulama kodları için kullanılır; eski ilan bildirim bayrağı (`ENABLE_LEGACY_NOTIFICATIONS=false`) ile tamamen izoledir.
+- **SHA-256 Tek Kullanımlık Tokenlar (`auth_action_tokens`, Alembic `0007`):** Ham token veritabanına, API yanıtına veya loglara asla yazılmaz (`token_hash` benzersiz SHA-256). Yeni talep aynı amaçtaki eski kullanılmamış tokenları otomatik iptal eder.
+- **Kullanıcı Tespiti (User Enumeration) Engeli:** `POST /api/v1/auth/password-reset/request` kayıtlı, kayıtsız veya pasif e-posta adresleri için daima aynı `200 OK` yanıtını döndürür.
+- **Sıfırlama Sonrası Oturum ve Kilit Temizliği:** `POST /api/v1/auth/password-reset/confirm` başarılı olduğunda tüm `user_sessions` kayıtları (`password_reset`) iptal edilir, `failed_login_attempts = 0` ve `locked_until = NULL` sıfırlanır ve PII içermeyen `security_audit_logs` kaydı yazılır.

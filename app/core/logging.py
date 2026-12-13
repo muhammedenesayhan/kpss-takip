@@ -51,7 +51,7 @@ _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # password=..., secret=..., jwt_secret_key=..., refresh_token=..., fcm_token=..., private_key=..., client_email=..., token=...
     (
         re.compile(
-            r"((?:password|passwd|password_hash|jwt_secret_key|secret_key|secret|api[_-]?key|refresh_token|access_token|fcm_token|private_key_id|private_key|client_email|firebase_credentials_json|token)\s*[=:]\s*)([^\s,;'\"]+)",
+            r"((?:password|passwd|password_hash|auth_smtp_password|jwt_secret_key|secret_key|secret|api[_-]?key|refresh_token|access_token|reset_token|verify_token|fcm_token|private_key_id|private_key|client_email|firebase_credentials_json|token)\s*[=:]\s*)([^\s,;'\"]+)",
             re.IGNORECASE,
         ),
         r"\1***",
@@ -70,6 +70,9 @@ def mask_sensitive_text(text: str) -> str:
     env_firebase_json = os.getenv("FIREBASE_CREDENTIALS_JSON", "").strip()
     if len(env_firebase_json) >= 16 and env_firebase_json in masked:
         masked = masked.replace(env_firebase_json, "***REDACTED_FIREBASE_CREDENTIALS***")
+    env_auth_smtp_pw = os.getenv("AUTH_SMTP_PASSWORD", "").strip()
+    if len(env_auth_smtp_pw) >= 6 and env_auth_smtp_pw in masked:
+        masked = masked.replace(env_auth_smtp_pw, "***REDACTED_AUTH_SMTP_PASSWORD***")
     for pattern, repl in _MASK_PATTERNS:
         masked = pattern.sub(repl, masked)
     return masked

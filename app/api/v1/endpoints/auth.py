@@ -11,9 +11,13 @@ from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db
 from app.core.rate_limit import resolve_client_ip
 from app.schemas.auth import (
+    AuthActionResponse,
+    EmailVerificationConfirmRequest,
     LoginRequest,
     LoginResponse,
     LogoutResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     RefreshTokenRequest,
     RegisterRequest,
     RegisterResponse,
@@ -21,9 +25,17 @@ from app.schemas.auth import (
     SessionListResponse,
 )
 from app.schemas.user import UserPublicResponse
+from app.services.auth_mail_service import AuthMailTransport, build_auth_mail_transport
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
+
+
+def get_auth_mail_transport(
+    api_settings: ApiSettings = Depends(get_api_settings),
+) -> AuthMailTransport:
+    """Testlerde override edilebilen hesap kurtarma/doğrulama e-posta sağlayıcısı."""
+    return build_auth_mail_transport(api_settings)
 
 
 @router.post(
@@ -195,3 +207,104 @@ def revoke_my_session(
         ip_address=client_ip,
     )
     return LogoutResponse(message="Seçilen oturum başarıyla sonlandırıldı.", revoked_sessions=revoked)
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=AuthActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Şifre Sıfırlama Talebi (User Enumeration Engelli)",
+    description=(
+        "E-posta sistemde kayıtlı olsun ya da olmasın daima aynı genel 200 OK yanıtını döndürür. "
+        "Aktif kullanıcı için tek kullanımlık SHA-256 kod üretilir."
+    ),
+)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+    mail_transport: AuthMailTransport = Depends(get_auth_mail_transport),
+) -> AuthActionResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    msg = AuthService(db, api_settings, mail_transport=mail_transport).request_password_reset(
+        payload.email,
+        ip_address=client_ip,
+    )
+    return AuthActionResponse(message=msg)
+
+
+@router.post(
+    "/password-reset/confirm",
+    response_model=AuthActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Şifre Sıfırlama Onayı",
+    description=(
+        "Tek kullanımlık sıfırlama kodunu doğrular, yeni güçlü parolayı Argon2id ile kaydeder, "
+        "tüm mevcut oturumları iptal eder ve brute-force kilitlerini temizler."
+    ),
+)
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+) -> AuthActionResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    revoked = AuthService(db, api_settings).confirm_password_reset(
+        token=payload.token,
+        new_password=payload.new_password,
+        ip_address=client_ip,
+    )
+    return AuthActionResponse(
+        message="Parolanız başarıyla güncellendi. Yeni parolanızla giriş yapabilirsiniz.",
+        revoked_sessions=revoked,
+    )
+
+
+@router.post(
+    "/email-verification/request",
+    response_model=AuthActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="E-posta Doğrulama Kodu İste",
+    description=(
+        "Oturum açmış kullanıcı için tek kullanımlık SHA-256 doğrulama kodu üretir. "
+        "E-posta zaten doğrulanmışsa idempotent yanıt döndürür."
+    ),
+)
+def request_email_verification(
+    request: Request,
+    auth: AuthenticatedContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+    mail_transport: AuthMailTransport = Depends(get_auth_mail_transport),
+) -> AuthActionResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    already_verified, msg = AuthService(
+        db, api_settings, mail_transport=mail_transport
+    ).request_email_verification(auth.user, ip_address=client_ip)
+    return AuthActionResponse(message=msg, already_verified=already_verified)
+
+
+@router.post(
+    "/email-verification/confirm",
+    response_model=AuthActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="E-posta Doğrulama Onayı",
+    description="Tek kullanımlık doğrulama kodunu tüketerek kullanıcının e-posta adresini doğrular.",
+)
+def confirm_email_verification(
+    payload: EmailVerificationConfirmRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    api_settings: ApiSettings = Depends(get_api_settings),
+) -> AuthActionResponse:
+    client_ip = resolve_client_ip(request, api_settings.trusted_proxies)
+    AuthService(db, api_settings).confirm_email_verification(
+        token=payload.token,
+        ip_address=client_ip,
+    )
+    return AuthActionResponse(
+        message="E-posta adresiniz başarıyla doğrulandı.",
+        already_verified=True,
+    )

@@ -63,8 +63,8 @@ from app.scrapers.base import ScrapeOutcome
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
-HEAD_REV = "0006_devices_and_push_deliveries"
-PREV_REV = "0005_listings_structured_and_bookmarks"
+HEAD_REV = "0007_add_auth_action_tokens"
+PREV_REV = "0006_devices_and_push_deliveries"
 ALL_STAGE4_TABLES = {
     "listings",
     "processed_documents",
@@ -78,6 +78,7 @@ ALL_STAGE4_TABLES = {
     "user_preferences",
     "devices",
     "push_deliveries",
+    "auth_action_tokens",
 }
 TEST_JWT_SECRET = "stage4-3-checkpoint-e2e-jwt-secret-key-99887766554433221100"
 
@@ -557,7 +558,7 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
 
             assert spec["info"]["version"] == get_api_settings().app_version
             paths = spec["paths"]
-            assert len(paths) == 28
+            assert len(paths) == 32
 
             expected_paths = {
                 "/",
@@ -571,6 +572,10 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
                 "/api/v1/auth/logout-all",
                 "/api/v1/auth/sessions",
                 "/api/v1/auth/sessions/{session_id}",
+                "/api/v1/auth/password-reset/request",
+                "/api/v1/auth/password-reset/confirm",
+                "/api/v1/auth/email-verification/request",
+                "/api/v1/auth/email-verification/confirm",
                 "/api/v1/users/me",
                 "/api/v1/users/me/password",
                 "/api/v1/admin/users",

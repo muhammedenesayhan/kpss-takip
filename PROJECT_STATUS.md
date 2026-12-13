@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md — Kamu Fırsat (Güncel Proje Durumu)
 
-**Son Güncelleme:** 10.12.2026 (`Europe/Istanbul`)  
+**Son Güncelleme:** 13.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Aşama 5.4 — Canlı Bulut Dağıtım Sertleştirmesi, Play Store Web Sayfaları, Android Release Hazırlığı ve `v2.0.0-rc.1` Release Candidate (TAMAMLANDI — Canlıya Çıkış Onayı Bekliyor)**
+**Aktif Aşama:** **Aşama 5.5 — Kritik UX ve Hesap İyileştirmeleri (`feature/stage-5-ux-auth-recovery` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor)**
 
 ---
 
@@ -12,45 +12,39 @@
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
 | **Kararlı Üretim Dalı (`main`)** | `main@b46ed727` — Git tag & GitHub Release: **`v1.0.0`** *(dokunulmadan korunuyor; final `v2.0.0` yalnızca canlı bulut doğrulaması ve açık onay ile birleştirilecek)* |
-| **Entegrasyon Dalı (`develop`)** | **`v2.0.0-rc.1`** Release Candidate (`feature/stage-5-production-readiness` &rarr; `develop` `--no-ff`, Python CI + Android CI yeşil) |
-| **Aktif Aşama 5.4 Dalı** | `feature/stage-5-production-readiness` *(Aşama 5.3 `develop@v2.0.0-beta.1` tabanından dallandı)* |
+| **Entegrasyon Dalı (`develop`)** | `develop@e31364d` — **`v2.0.0-rc.1`** Release Candidate *(henüz dokunulmadı; Aşama 5.5 birleştirme onayı bekliyor)* |
+| **Aktif Aşama 5.5 Dalı** | `feature/stage-5-ux-auth-recovery` *(Aşama 5.4 `develop@v2.0.0-rc.1` tabanından dallandı; Python CI + Android CI yeşil)* |
 
 ---
 
-## 2. Aşama 5.4 Kapsamında Tamamlanan Üretim ve Yayın Hazırlıkları
+## 2. Aşama 5.5 Kapsamında Tamamlanan Kritik UX ve Hesap İyileştirmeleri
 
-1. **Sertleştirilmiş Bulut Dağıtım Manifestoları ve Günlük Tarama (`Dockerfile`, `docker-compose.yml`, `render.yaml`, `railway.toml`, `.github/workflows/daily_scan.yml`):**
-   - Tüm sağlık kontrolleri `/health` JSON ucuna geçirildi; güvenli üretim varsayılanları (`APP_ENV=production`, `RUN_SCHEDULER=false`, `CATCH_UP_MISSED_RUN=false`, `AUTO_CREATE_TABLES=false`, `API_DOCS_ENABLED=false`, `ENABLE_LEGACY_NOTIFICATIONS=false`) sabitlendi.
-   - `render.yaml` içine tüm üretim gizli değişkenleri (`sync: false`) tanımlandı.
-   - `daily_scan.yml`: PostgreSQL fail-closed + `alembic upgrade head` + SQLite/Telegram/SMTP yasağı korundu; isteğe bağlı GitHub Secrets (`ENABLE_FCM_NOTIFICATIONS`, `FIREBASE_CREDENTIALS_JSON`) tanımlıysa `--scan --notify-fcm`, değilse 0 dış bildirimle yalnızca `--scan` çalıştırır.
-2. **Üretim Ön-Kontrol CLI Betiği (`scripts/check_production_readiness.py`):**
-   - Ortam değişkenlerini (`APP_ENV`, PostgreSQL `DATABASE_URL`, `JWT_SECRET_KEY` uzunluk/entropi, `ADMIN_PASSWORD`, CORS wildcard yasağı, `ENABLE_LEGACY_NOTIFICATIONS=false`, `AUTO_CREATE_TABLES=false`, opsiyonel FCM & Redis), canlı DB bağlantısını ve Alembic head (`0006`) durumunu sıfır sır sızıntısıyla denetler (eksik/hatalıysa non-zero çıkış).
-3. **Google Play Zorunlu Harici HTML Sayfaları (`app/web/legal_routes.py`, `app/templates/legal_*.html`):**
-   - `GET /legal/privacy`, `GET /legal/kvkk` ve `GET /legal/delete-account` (`include_in_schema=False` — OpenAPI `/openapi.json` tam 28 API yolu temiz kalır, sürüm `2.0.0-rc.1`).
-   - Tüm sayfalarda Google Play *Government Apps* feragatnamesi, `.gov.tr` resmî kaynak linkleri ve HTTP güvenlik başlıkları (`nosniff`, `DENY`, `Referrer-Policy`) aktiftir.
-4. **Android Release İmzalama Hazırlığı & Sürüm Hizalaması (`android/app/build.gradle.kts`, `android/keystore.properties.example`, `SettingsScreen.kt`):**
-   - Backend `APP_VERSION` ve Android `versionName` **`2.0.0-rc.1`** olarak hizalandı.
-   - `android/keystore.properties` (`.gitignore` içinde) mevcutsa release `signingConfig` otomatik yüklenir; yoksa debug/CI etkilenmez.
-   - Ayarlar ekranına `/legal/privacy` ve `/legal/delete-account` için güvenli `SafeUrlOpener` bağlantıları eklendi.
-5. **Canlı İşletim & Google Play Rehberleri:**
-   - `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`: Adım adım bulut PostgreSQL 16 + Alembic + SQLite aktarım + backfill + ön-kontrol + Docker/Render/Railway + yedekleme/restore + Firebase + smoke test kılavuzu.
-   - `docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`: `keytool`, `keystore.properties`, `:app:bundleRelease` (`.aab`), Play Console *Data Safety*, *Account Deletion* ve *Government Apps* son kontrol listesi.
+1. **Modül A — Güvenli Parola Sıfırlama ("Şifremi Unuttum") ve E-posta Doğrulama (Backend + Alembic `0007` + Android):**
+   - `auth_action_tokens` tablosu ve **`0007_add_auth_action_tokens`** Alembic migrasyonu (`token_hash` benzersiz SHA-256, `ON DELETE CASCADE`; hem PostgreSQL 16 hem SQLite üzerinde `alembic check` = **0 fark**).
+   - İzole işlemsel e-posta katmanı (`app/services/auth_mail_service.py`, `AUTH_MAIL_ENABLED=false` varsayılan; eski `ENABLE_LEGACY_NOTIFICATIONS=false` bayrağına dokunulmadı; `AUTH_SMTP_PASSWORD` maskeli).
+   - 4 yeni API ucu (toplam **32** OpenAPI yolu): `POST /api/v1/auth/password-reset/request` (`3/dk`, user-enumeration korumalı), `POST /api/v1/auth/password-reset/confirm` (`5/dk`, Argon2id + tüm oturum iptali + brute-force kilit sıfırlama), `POST /api/v1/auth/email-verification/request` (`3/dk`, Bearer), `POST /api/v1/auth/email-verification/confirm` (`5/dk`).
+   - Android: `AuthScreen` / `AuthViewModel` üzerinde 2 adımlı "Şifremi Unuttum" akışı ve canlı parola doğrulayıcı; `SettingsScreen` / `SettingsViewModel` üzerinde e-posta doğrulama durumu etiketi, kod isteme ve kod doğrulama diyaloğu.
+2. **Modül B — Android Keşfet Ekranı Infinite Scroll Sayfalama (`DiscoverViewModel` + `DiscoverScreen`):**
+   - `currentPage`, `hasNext`, `isLoadingMore`, `loadMoreErrorMessage` durumları ve tek-uçuşlu `loadNextPage()`.
+   - `distinctBy { it.id }` ile sayfa sınırında sıfır tekrar; 2. sayfa ağ hatasında 1. sayfa ilanları korunur ve alt kısımda "Tekrar Dene" kartı gösterilir.
+   - `LazyListState` ile listenin son 4 öğesine gelindiğinde otomatik sonraki sayfa yüklenir; son sayfada "Tüm ilanlar görüntülendi" bilgisi sunulur.
+3. **Modül C — Özgün Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
+   - Google Play *Government Apps* uyumlu (devlet arması içermeyen) vektör Adaptive İkon (`ic_launcher_background`, `ic_launcher_foreground`, `ic_launcher_monochrome`, `mipmap-anydpi-v26/ic_launcher*.xml`).
+   - `androidx.core:core-splashscreen:1.0.1` + `Theme.KamuFirsat.Starting` (açık/koyu tema) + `MainActivity.installSplashScreen()`.
 
 ---
 
 ## 3. Doğrulanmış Test, Derleme ve Güvenlik Durumu
 
-- **Python Backend & Üretim Hazırlık Testleri (`python -m pytest -v`, SQLite + PG16):** **`104 / 104 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`).
-- **Alembic Doğrulaması (`SQLite` & `PostgreSQL 16`):** **`0006_devices_and_push_deliveries`** (`alembic check` = **0 fark**; yeni migrasyon eklenmedi).
-- **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest`):** **`24 / 24 PASSED`** (`0 failures`, `0 errors`, `0 skipped`, `0` Kotlin uyarısı).
-- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`).
+- **Python Backend & Aşama 5.5 Testleri (`python -m pytest -v`, SQLite + PG16):** **`108 / 108 PASSED`** (`0 failed`, `0 skipped`, `0 warnings`).
+- **Alembic Doğrulaması (`SQLite` & `PostgreSQL 16`):** **`0007_add_auth_action_tokens (head)`** (`alembic check` = **0 fark**).
+- **Android Birim Testleri (`.\gradlew.bat :app:testDebugUnitTest`):** **`28 / 28 PASSED`** (`0 failures`, `0 errors`, `0 skipped`, `0` Kotlin uyarısı).
+- **Android Debug Derlemesi (`.\gradlew.bat :app:assembleDebug`):** **`BUILD SUCCESSFUL`** (`app-debug.apk`, `19.44 MB`).
 - **Gizli Dosya & Artifakt Taraması (`git ls-files`):** **`0` yasaklı dosya**.
 
 ---
 
-## 4. Final `v2.0.0` (Canlıya Çıkış) İçin Kullanıcının Son Manuel Adımları
+## 4. Sonraki Adımlar (Kullanıcı Onayı Bekleniyor)
 
-1. Canlı bulut PostgreSQL 16 sunucusunu açın, `alembic upgrade head` + `migrate_sqlite_to_pg.py` + `backfill_listings_structured.py` + `scripts/check_production_readiness.py` adımlarını çalıştırın.
-2. Firebase Console'da projeyi oluşturup sunucuya `FIREBASE_CREDENTIALS_JSON` (`ENABLE_FCM_NOTIFICATIONS=true`), yerel Android derlemesine `android/app/google-services.json` ekleyin.
-3. Yerel upload keystore (`*.jks`) + `android/keystore.properties` oluşturup `.\gradlew.bat :app:bundleRelease` ile `.aab` alın ve Google Play Console'a `/legal/privacy` + `/legal/delete-account` adreslerini girin.
-4. Canlı smoke testleri doğrulandıktan sonra onayınızla `develop` &rarr; `main` birleştirilip final **`v2.0.0`** etiketi ve GitHub Release'i oluşturulacaktır.
+1. Onayınızla `feature/stage-5-ux-auth-recovery` dalı `develop` dalına birleştirilip **`v2.0.0-rc.2`** etiketi oluşturulabilir.
+2. Canlı bulut PostgreSQL 16 sunucusu + Firebase (`google-services.json`, `FIREBASE_CREDENTIALS_JSON`) + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) + yerel upload keystore (`android/keystore.properties`) kurulumunun ardından `develop` &rarr; `main` birleştirilip final **`v2.0.0`** yayını yapılacaktır.

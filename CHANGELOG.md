@@ -4,6 +4,28 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Aşama 5.5] — 2026-12-13 (Kritik UX ve Hesap İyileştirmeleri — `feature/stage-5-ux-auth-recovery`)
+
+### Eklenenler (Aşama 5.5)
+- **Modül A — Güvenli Parola Sıfırlama ve E-posta Doğrulama (Backend + Alembic `0007` + Android):**
+  - `app/models.py` & `alembic/versions/0007_add_auth_action_tokens.py`: Tek kullanımlık SHA-256 `token_hash` saklayan `auth_action_tokens` tablosu (`ON DELETE CASCADE`, SQLite + PostgreSQL 16 `alembic check` = 0 fark).
+  - `app/services/auth_mail_service.py` & `app/core/config.py`: `AUTH_MAIL_ENABLED` (varsayılan `false`) ile izole işlemsel e-posta taşıyıcısı (`ENABLE_LEGACY_NOTIFICATIONS=false` korunur; `AUTH_SMTP_PASSWORD` loglarda maskelenir).
+  - `app/api/v1/endpoints/auth.py` & `app/core/rate_limit.py`: 4 yeni uç (`POST /api/v1/auth/password-reset/request` [`3/dk`, user-enumeration korumalı], `/password-reset/confirm` [`5/dk`, Argon2id + tüm oturum iptali + kilit sıfırlama], `/email-verification/request` [`3/dk`, Bearer], `/email-verification/confirm` [`5/dk`]) — toplam 32 OpenAPI yolu.
+  - Android: `AuthScreen` / `AuthViewModel` 2 adımlı "Şifremi Unuttum" akışı; `SettingsScreen` / `SettingsViewModel` e-posta doğrulama durumu, kod isteme ve doğrulama diyaloğu.
+- **Modül B — Android Keşfet Infinite Scroll Sayfalama (`DiscoverViewModel.kt`, `DiscoverScreen.kt`):**
+  - Tek-uçuşlu `loadNextPage()`, `distinctBy { it.id }` tekilleştirme, liste sonuna 4 öğe kala otomatik sonraki sayfa yükleme, 2. sayfa hatasında 1. sayfa verisini koruma ve alt yükleme/yeniden dene/sona ulaşıldı şeridi eklendi.
+- **Modül C — Özgün Adaptive Uygulama İkonu ve Android 12+ Splash Screen:**
+  - Google Play *Government Apps* uyumlu Adaptive İkon vektör katmanları (`ic_launcher_background`, `ic_launcher_foreground`, `ic_launcher_monochrome`, `mipmap-anydpi-v26/ic_launcher*.xml`) ve `androidx.core:core-splashscreen:1.0.1` (`Theme.KamuFirsat.Starting`, `MainActivity.installSplashScreen()`).
+- **Testler (`tests/test_auth_recovery_stage5_5.py`, `DiscoverPaginationTest.kt`, `PasswordResetAndVerificationViewModelTest.kt`):**
+  - Python `pytest -v`: **`108 / 108 PASSED`** (`0` uyarı), Alembic `0007`: **`0` fark**, Android `testDebugUnitTest`: **`28 / 28 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`**.
+
+### Geri Alma (Rollback) Adımları
+- Veritabanını Aşama 5.4 şemasına geri almak için: `python -m alembic downgrade 0006_devices_and_push_deliveries` (`auth_action_tokens` tablosu kaldırılır; diğer tüm tablolar ve veriler korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (dokunulmamış `main@b46ed727`).
+
+---
+
 ## [2.0.0-rc.1] — 2026-12-10 (Aşama 5.4 Doğrulanmış Release Candidate — `develop` / `feature/stage-5-production-readiness`)
 
 ### Eklenenler (Aşama 5.4)

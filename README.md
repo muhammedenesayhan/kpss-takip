@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–4 Backend**, **Aşama 5.1–5.3 Native Android İstemcisi** ve **Aşama 5.4 Üretim Sertleştirmesi + Play Store Yasal Sayfaları (`/legal/*`) + Release İmzalama Şablonu + Dağıtım Rehberleri** **`develop@v2.0.0-rc.1`** (Release Candidate — **104/104** Python testi, **24/24** Android JVM testi, Python CI & Android CI yeşil) olarak doğrulanmıştır. Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5 Kritik UX ve Hesap İyileştirmeleri** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Android Infinite Scroll Sayfalama, Adaptive Uygulama İkonu ve Android 12+ Splash Screen) **`feature/stage-5-ux-auth-recovery`** dalında doğrulanmıştır (**108/108** Python testi, **28/28** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
 
 ---
 
@@ -23,7 +23,8 @@ kpss-takip/
 │       ├── 0003_jwt_refresh_tokens_and_rbac.py  # jti, family_id, replaced_by_jti, revoked_reason
 │       ├── 0004_security_hardening_and_audit_logs.py # failed_login_attempts, locked_until, security_audit_logs
 │       ├── 0005_listings_structured_and_bookmarks.py # listings yapısal alanları, user_bookmarks, user_preferences
-│       └── 0006_devices_and_push_deliveries.py # Android cihazları (devices) ve UNIQUE push_deliveries tablosu
+│       ├── 0006_devices_and_push_deliveries.py # Android cihazları (devices) ve UNIQUE push_deliveries tablosu
+│       └── 0007_add_auth_action_tokens.py       # Tek kullanımlık SHA-256 parola sıfırlama ve e-posta doğrulama tokenları
 ├── app/
 │   ├── main.py                       # FastAPI uygulama fabrikası (create_app), rate limit, güvenlik başlıkları, /api/v1
 │   ├── core/
@@ -74,7 +75,7 @@ kpss-takip/
 ├── docs/
 │   ├── PRODUCTION_DEPLOYMENT_RUNBOOK.md # Canlı bulut PostgreSQL, Docker/Render/Railway, Firebase ve yedekleme kılavuzu
 │   ├── GOOGLE_PLAY_RELEASE_CHECKLIST.md # Android release imzalama (.aab) ve Play Console yayın kontrol listesi
-│   ├── API_V1_REFERENCE.md          # Tüm 28 /api/v1/* ucu, hata kodları, FCM yükü ve Android JWT refresh akışı
+│   ├── API_V1_REFERENCE.md          # Tüm 32 /api/v1/* ucu, parola sıfırlama, hata kodları, FCM yükü ve Android JWT refresh akışı
 │   ├── KVKK_AND_PLAY_STORE_COMPLIANCE.md # KVKK veri envanteri, silme politikası ve Google Play uyum rehberi
 │   ├── SECURITY_CHECKLIST_STAGE4.md # Aşama 1-4 güvenlik, veri bütünlüğü, FCM ve KVKK denetim listesi
 │   ├── SECURITY_CHECKLIST_STAGE2.md # Aşama 1-2.5 tarihsel güvenlik denetim kontrol listesi
