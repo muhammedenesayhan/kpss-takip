@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kamufirsat.app.core.util.InstitutionGrouper
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.data.local.entity.ListingEntity
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
@@ -190,16 +192,27 @@ fun ListingSummaryCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val logoUrl = remember(listing.institution, listing.officialUrl, listing.applyUrl) {
+                InstitutionGrouper.resolveLogoUrl(
+                    institutionName = listing.institution,
+                    officialUrls = listOf(listing.officialUrl, listing.applyUrl),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    InstitutionLogoBadge(
+                        institutionName = listing.institution.ifBlank { "Kamu Kurumu" },
+                        logoUrl = logoUrl,
+                        size = 32.dp,
+                    )
                     Text(
                         text = listing.institution.ifBlank { "Kamu Kurumu" },
                         style = MaterialTheme.typography.labelLarge,

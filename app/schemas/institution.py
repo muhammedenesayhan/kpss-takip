@@ -25,6 +25,8 @@ class InstitutionSummaryResponse(BaseModel):
     has_special_conditions: bool = False
     sample_positions: list[str] = Field(default_factory=list)
     verified_all: bool = False
+    official_domain: str = ""
+    logo_url: str = ""
 
 
 class InstitutionListResponse(BaseModel):

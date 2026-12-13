@@ -40,8 +40,8 @@ Bu belge, **Aşama 2–5.7** kapsamında tamamlanan Kamu Fırsat FastAPI backend
 | `GET` | `/api/v1/listings` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Ana ilan listeleme, Türkçe filtreleme, delta sync (`updated_since`) ve sayfalama |
 | `GET` | `/api/v1/listings/{listing_id}` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200 OK` | Tüm ilan detayları, `positions[]`, resmî kaynak bildirimi ve opsiyonel `raw_text` |
 | `POST` | `/api/v1/listings/{listing_id}/report` | Herkese açık + Opsiyonel Bearer | `5 / dk` | `201 Created` | Hatalı/kırık/iptal ilan bildirimi (`ip_hash` SHA-256 saklanır, yanıtta dönmez) |
-| `GET` | `/api/v1/institutions` | Herkese açık | `120 / dk` | `200 OK` | Ana ilanları kurum bazında gruplar (ilan/pozisyon sayısı, il kapsamı, en yakın son başvuru, sayfalama) |
-| `GET` | `/api/v1/institutions/detail` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200` / `404` | Seçilen kurum (`?name=...`) için özet, ayrı `positions[]`, ayrı `provinces[]` ve `listings[]` |
+| `GET` | `/api/v1/institutions` | Herkese açık | `120 / dk` | `200 OK` | Ana ilanları kurum bazında gruplar (ilan/pozisyon sayısı, il kapsamı, en yakın son başvuru, `official_domain`/`logo_url`, sayfalama) |
+| `GET` | `/api/v1/institutions/detail` | Herkese açık + Opsiyonel Bearer | `120 / dk` | `200` / `404` | Seçilen kurum (`?name=...`) için özet (`official_domain`/`logo_url` dahil), ayrı `positions[]`, ayrı `provinces[]` ve `listings[]` |
 | `GET` | `/api/v1/meta` | Herkese açık | `120 / dk` | `200 OK` | 81 il, KPSS türleri, aktif kurumlar, sekme sayaçları, son tarama & kaynak özeti |
 | `GET` | `/api/v1/bookmarks` | Bearer (`user`/`admin`) | `120 / dk` | `200 OK` | Yalnızca oturum açmış kullanıcının favorileri (sayfalanmış, `no-store`) |
 | `POST` | `/api/v1/bookmarks/{listing_id}` | Bearer (`user`/`admin`) | `120 / dk` | `201 Created` | İlanı favorilere ekle (opsiyonel `{"note": "..."}`, mükerrer: `409`, yok: `404`) |

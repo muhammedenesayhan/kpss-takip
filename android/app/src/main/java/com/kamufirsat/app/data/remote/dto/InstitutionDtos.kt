@@ -19,6 +19,8 @@ data class InstitutionSummaryDto(
     @SerialName("has_special_conditions") val hasSpecialConditions: Boolean = false,
     @SerialName("sample_positions") val samplePositions: List<String> = emptyList(),
     @SerialName("verified_all") val verifiedAll: Boolean = false,
+    @SerialName("official_domain") val officialDomain: String = "",
+    @SerialName("logo_url") val logoUrl: String = "",
 )
 
 @Serializable

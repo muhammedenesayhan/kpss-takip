@@ -40,12 +40,16 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
   - 6 çevrimdışı SIL OFL 1.1 `.ttf` yazı tipi (`Plus Jakarta Sans` 500/600/700 + `Inter` 400/500/600, 12/12 Türkçe glif + `tnum` doğrulamalı).
   - 4 Tema Modu (**`Sistem`**, **`Açık`**, **`Koyu`**, **`Saf Siyah`** gerçek `#000000` AMOLED + dinamik sistem çubukları) × 4 Canlı Renk Paleti (**`Kurumsal Kobalt`**, **`Zümrüt Yeşil`**, **`Editoryal Grafit`**, **`Anadolu Bakır`** `#FAF8F5` sıcak açık zemin).
   - Android **`46/46`** test (`0` uyarı), `assembleDebug` (`20.60 MB`) ve Python regresyon (`11/11`, `117/117` CI) yeşil.
+- [x] **Aşama 5.9 — Kurum Kartları ve Başlıklarda Resmî Kurum Logoları (`feature/stage-5-institution-logos` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor):**
+  - Backend `InstitutionSummaryResponse` (`official_domain`, `logo_url`) + 50+ kamu kurumu Türkçe alan adı eşleştirici + `.gov.tr`/`.edu.tr`/`.bel.tr` URL çıkarımı (toplayıcı portalları atlar; 0 yeni Alembic migrasyonu).
+  - Android Coil Compose `2.7.0` + `InstitutionLogoBadge` (`#FFFFFF` OLED/Koyu destek zemini + `1dp` hairline + çevrimdışı monogram fallback) — `InstitutionCard`, `InstitutionHeroCard` ve `ListingSummaryCard` üzerinde canlı.
+  - Python **`12/12`** hedefli (**`118/118`** CI) ve Android **`47/47`** test (`0` uyarı, `20.83 MB` APK) yeşil.
 
 ---
 
 ## Final Adım — `v2.0.0-rc.2` Birleştirme, Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
 
-1. Kullanıcı onayıyla `feature/stage-5-design-language-oled` (Aşama 5.5 + 5.6 + 5.7 + 5.8) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
+1. Kullanıcı onayıyla `feature/stage-5-institution-logos` (Aşama 5.5–5.9) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
 2. Canlı bulut PostgreSQL 16 + Firebase + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) kurulumu (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`).
 3. Yerel imzalı `.aab` derlemesi ve Google Play Console gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
 4. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.

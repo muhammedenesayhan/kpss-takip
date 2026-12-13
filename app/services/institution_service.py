@@ -7,6 +7,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
 
@@ -35,6 +36,175 @@ from app.utils import tr_lower
 _QUOTA_INT_RE = re.compile(r"\b(\d{1,6})\b")
 _POSITION_SPLIT_RE = re.compile(r"[,;/|]+")
 _FALLBACK_INSTITUTION_NAME = "Diğer Kamu Kurumları"
+
+_VALID_DOMAIN_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$"
+)
+_PUBLIC_DOMAIN_SUFFIXES = (
+    ".gov.tr",
+    ".edu.tr",
+    ".bel.tr",
+    ".pol.tr",
+    ".tsk.tr",
+    ".org.tr",
+    ".net.tr",
+)
+_AGGREGATOR_HOSTS = frozenset(
+    {
+        "kariyerkapisi.cbiko.gov.tr",
+        "isealimkariyerkapisi.cbiko.gov.tr",
+        "esube.iskur.gov.tr",
+        "iskur.gov.tr",
+        "resmigazete.gov.tr",
+        "ilan.gov.tr",
+        "kamuilan.sbb.gov.tr",
+    }
+)
+
+# Özgül kurum/genel müdürlük eşleşmeleri üst bakanlıklardan önce gelir.
+_INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
+    # Gelir, Hazine, Maliye ve Denetim Kurumları
+    (("gelir idaresi",), "gib.gov.tr"),
+    (("tüik", "türkiye istatistik"), "tuik.gov.tr"),
+    (("bddk", "bankacılık düzenleme"), "bddk.gov.tr"),
+    (("spk", "sermaye piyasası"), "spk.gov.tr"),
+    (("merkez bankası", "tcmb"), "tcmb.gov.tr"),
+    (("rekabet kurumu", "rekabet"), "rekabet.gov.tr"),
+    (("sayıştay",), "sayistay.gov.tr"),
+    (("hazine ve maliye",), "hmb.gov.tr"),
+    # Enerji, Maden ve Kamu İktisadi Teşebbüsleri
+    (("eti maden",), "etimaden.gov.tr"),
+    (("botaş", "botas"), "botas.gov.tr"),
+    (("tpao", "türkiye petrolleri"), "tpao.gov.tr"),
+    (("teiaş", "teias"), "teias.gov.tr"),
+    (("eüaş", "euas"), "euas.gov.tr"),
+    (("enerji ve tabii",), "enerji.gov.tr"),
+    # Tarım, Orman, Su ve Gıda Kurumları
+    (("devlet su işleri", "dsi"), "dsi.gov.tr"),
+    (("toprak mahsulleri", "tmo"), "tmo.gov.tr"),
+    (("çaykur", "caykur"), "caykur.gov.tr"),
+    (("tarım ve orman", "doğa koruma", "orman genel"), "tarimorman.gov.tr"),
+    # Sağlık
+    (("sağlık bakanlığı", "halk sağlığı"), "saglik.gov.tr"),
+    # Adalet ve Yüksek Yargı
+    (("danıştay",), "danistay.gov.tr"),
+    (("yargıtay",), "yargitay.gov.tr"),
+    (("adalet bakanlığı",), "adalet.gov.tr"),
+    # İçişleri ve Güvenlik
+    (("emniyet genel",), "egm.gov.tr"),
+    (("jandarma",), "jandarma.gov.tr"),
+    (("sahil güvenlik",), "sg.gov.tr"),
+    (("afad", "afet ve acil durum"), "afad.gov.tr"),
+    (("içişleri",), "icisleri.gov.tr"),
+    # Millî Savunma ve Savunma Sanayii
+    (("mke", "makine ve kimya"), "mke.gov.tr"),
+    (("milli savunma", "millî savunma"), "msb.gov.tr"),
+    # Eğitim ve Bilim
+    (("milli eğitim", "millî eğitim"), "meb.gov.tr"),
+    (("ösym", "ölçme, seçme ve yerleştirme"), "osym.gov.tr"),
+    (("yök", "yükseköğretim kurulu"), "yok.gov.tr"),
+    (("tübitak",), "tubitak.gov.tr"),
+    # Ulaştırma, Haberleşme ve Altyapı
+    (("karayolları",), "kgm.gov.tr"),
+    (("tcdd", "devlet demiryolları"), "tcdd.gov.tr"),
+    (("ptt", "posta ve telgraf"), "ptt.gov.tr"),
+    (("dhmi", "devlet hava meydanları"), "dhmi.gov.tr"),
+    (("kıyı emniyeti",), "kiyiemniyeti.gov.tr"),
+    (("türksat",), "turksat.com.tr"),
+    (("ulaştırma ve altyapı",), "uab.gov.tr"),
+    # Çevre, Tapu ve Meteoroloji
+    (("tapu ve kadastro",), "tkgm.gov.tr"),
+    (("meteoroloji",), "mgm.gov.tr"),
+    (("çevre, şehircilik", "çevre şehircilik", "çevre ve şehircilik"), "csb.gov.tr"),
+    # Çalışma, Sosyal Güvenlik ve Aile
+    (("sgk", "sosyal güvenlik"), "sgk.gov.tr"),
+    (("işkur", "türkiye iş kurumu"), "iskur.gov.tr"),
+    (("çalışma ve sosyal",), "csgb.gov.tr"),
+    (("aile ve sosyal",), "aile.gov.tr"),
+    # Ticaret, Sanayi, Kültür, Gençlik, Dışişleri ve Diğer Bağımsız Kurumlar
+    (("helal akreditasyon",), "hak.gov.tr"),
+    (("ticaret bakanlığı",), "ticaret.gov.tr"),
+    (("sanayi ve teknoloji",), "sanayi.gov.tr"),
+    (("gençlik ve spor",), "gsb.gov.tr"),
+    (("kültür ve turizm",), "ktb.gov.tr"),
+    (("dışişleri",), "mfa.gov.tr"),
+    (("diyanet",), "diyanet.gov.tr"),
+    (("trt", "türkiye radyo"), "trt.net.tr"),
+    (("kızılay",), "kizilay.org.tr"),
+)
+
+
+def _matches_keyword(inst_low: str, keyword: str) -> bool:
+    if len(keyword) <= 5 and " " not in keyword:
+        pattern = rf"(?<![a-z0-9çğıöşü]){re.escape(keyword)}(?![a-z0-9çğıöşü])"
+        return re.search(pattern, inst_low) is not None
+    return keyword in inst_low
+
+
+def _extract_valid_public_host(raw_url: str | None, *, inst_low: str) -> str:
+    if not raw_url or not raw_url.strip():
+        return ""
+    try:
+        parsed = urlparse(raw_url.strip())
+    except ValueError:
+        return ""
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return ""
+
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    if not host or not _VALID_DOMAIN_RE.match(host):
+        return ""
+    if not any(host.endswith(suffix) for suffix in _PUBLIC_DOMAIN_SUFFIXES):
+        return ""
+
+    if host in _AGGREGATOR_HOSTS:
+        if host in {"iskur.gov.tr", "esube.iskur.gov.tr"} and (
+            _matches_keyword(inst_low, "işkur") or "türkiye iş kurumu" in inst_low
+        ):
+            return "iskur.gov.tr"
+        if host in {"kariyerkapisi.cbiko.gov.tr", "isealimkariyerkapisi.cbiko.gov.tr"} and (
+            "cumhurbaşkanlığı" in inst_low or _matches_keyword(inst_low, "cbiko")
+        ):
+            return "cbiko.gov.tr"
+        if host == "kamuilan.sbb.gov.tr" and (
+            "strateji ve bütçe" in inst_low or _matches_keyword(inst_low, "sbb")
+        ):
+            return "sbb.gov.tr"
+        return ""
+
+    return host
+
+
+def resolve_institution_domain_and_logo(
+    institution_name: str,
+    rows: list[Listing],
+) -> tuple[str, str]:
+    """Kurum adı ve resmî ilan bağlantılarından doğrulanmış alan adı ve logo URL'si çözümler."""
+    inst_low = tr_lower(normalize_institution_name(institution_name))
+    domain = ""
+
+    for keywords, mapped_domain in _INSTITUTION_KEYWORD_DOMAINS:
+        if any(_matches_keyword(inst_low, kw) for kw in keywords):
+            domain = mapped_domain
+            break
+
+    if not domain:
+        for row in rows:
+            for candidate_url in (row.official_url, row.apply_url):
+                host = _extract_valid_public_host(candidate_url, inst_low=inst_low)
+                if host:
+                    domain = host
+                    break
+            if domain:
+                break
+
+    if not domain or not _VALID_DOMAIN_RE.match(domain):
+        return "", ""
+
+    logo_url = f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
+    return domain, logo_url
 
 
 def normalize_institution_name(raw: str | None) -> str:
@@ -203,6 +373,7 @@ def _build_institution_summary(
     positions: list[InstitutionPositionItem],
     *,
     now_utc: datetime,
+    fallback_domain_rows: list[Listing] | None = None,
 ) -> InstitutionSummaryResponse:
     province_set: set[str] = set()
     kpss_set: set[str] = set()
@@ -253,6 +424,10 @@ def _build_institution_summary(
     earliest_days = min(remaining_list) if remaining_list else None
     kpss_order = {"P94": 0, "NONE": 1, "P93": 2, "P3": 3}
     kpss_sorted = sorted(kpss_set, key=lambda c: (kpss_order.get(c, 99), c))
+    official_domain, logo_url = resolve_institution_domain_and_logo(
+        institution_name,
+        rows if rows else (fallback_domain_rows or []),
+    )
 
     return InstitutionSummaryResponse(
         institution=institution_name,
@@ -269,6 +444,8 @@ def _build_institution_summary(
         has_special_conditions=has_special,
         sample_positions=sample_positions,
         verified_all=verified_all,
+        official_domain=official_domain,
+        logo_url=logo_url,
     )
 
 
@@ -533,7 +710,13 @@ class InstitutionService:
             )
 
         provinces = _build_province_items(matched_rows, positions)
-        summary = _build_institution_summary(canonical_name, matched_rows, positions, now_utc=now_utc)
+        summary = _build_institution_summary(
+            canonical_name,
+            matched_rows,
+            positions,
+            now_utc=now_utc,
+            fallback_domain_rows=inst_all_rows,
+        )
         listing_summaries = [
             serialize_listing_summary(r, now_utc=now_utc, is_bookmarked=(r.id in bookmarked_ids))
             for r in matched_rows

@@ -4,6 +4,25 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Aşama 5.9] — 2026-12-13 (Kurum Kartları ve Başlıklarda Resmî Kurum Logoları — `feature/stage-5-institution-logos`)
+
+### Eklenenler (Aşama 5.9)
+- **Backend Kurum Alan Adı & Logo Çözümleyici (`app/schemas/institution.py`, `app/services/institution_service.py`):**
+  - `InstitutionSummaryResponse` şemasına geriye dönük uyumlu `official_domain: str = ""` ve `logo_url: str = ""` eklendi (`GET /api/v1/institutions` ve `GET /api/v1/institutions/detail`; yeni Alembic migrasyonu yok).
+  - 50+ Türk bakanlık/kurum için Türkçe duyarlı (`tr_lower`) anahtar kelime eşlemesi + `official_url`/`apply_url` üzerinden `.gov.tr`/`.edu.tr`/`.bel.tr`/`.pol.tr`/`.tsk.tr`/`.org.tr`/`.net.tr` alan adı çıkarımı (toplayıcı portalları `kariyerkapisi`/`resmigazete`/`ilan.gov.tr`/`esube.iskur` hariç tutulur; katı hostname regex doğrulaması ve `https://www.google.com/s2/favicons?domain=...&sz=128`).
+- **Android Coil Compose & `InstitutionLogoBadge` (`libs.versions.toml`, `app/build.gradle.kts`, `InstitutionDtos.kt`, `InstitutionGrouper.kt`, `InstitutionLogoBadge.kt`, `DiscoverScreen.kt`, `InstitutionDetailScreen.kt`, `CommonComponents.kt`):**
+  - Coil Compose `2.7.0` eklendi; `InstitutionLogoBadge` katı `https://` + `SafeUrlOpener` kontrolüyle resmî kaynak logosunu `#FFFFFF` iç zemin + `1dp` `hairline` kenarlık içinde sunar (Açık, Koyu ve Saf Siyah `#000000` AMOLED modlarda yüksek okunaklılık) ve yüklenme/hata/çevrimdışı durumda monograma düşer.
+  - `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) sol tarafına entegre edildi; `InstitutionGrouper` çevrimdışı Room önbelleği için de alan adı/logo çözümü yapar.
+- **Testler (`tests/test_institutions_api_stage5_6.py`, `InstitutionGrouperTest.kt`):**
+  - Python hedefli + regresyon: **`12 / 12 PASSED`** (`0` uyarı; tam CI paketi `118 / 118 PASSED`), Android `testDebugUnitTest`: **`47 / 47 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.83 MB`).
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.8 noktasına dönmek için: `git checkout feature/stage-5-design-language-oled` (`137d8f4`) — Aşama 5.9'da veritabanı şema değişikliği yoktur (`0008` korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
 ## [Aşama 5.8] — 2026-12-13 (`DESIGN.md` v3.0 Benchmark, Çevrimdışı Font Eşleştirmesi, 4 Renk Paleti & Gerçek AMOLED Saf Siyah — `feature/stage-5-design-language-oled`)
 
 ### Eklenenler (Aşama 5.8)

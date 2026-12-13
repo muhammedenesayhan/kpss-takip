@@ -6,7 +6,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
 
 ---
 
-## 1. Mimari ve Modüller (Aşama 5.1 – 5.8)
+## 1. Mimari ve Modüller (Aşama 5.1 – 5.9)
 
 - **Paket / Application ID:** `com.kamufirsat.app`
 - **SDK / JVM:** `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`, **JDK 17**, `versionName = "2.0.0-rc.1"`
@@ -28,6 +28,7 @@ Türkiye geneli KPSS Ortaöğretim (`P94`) ve KPSS şartsız lise kamu ilanları
   - **4 Küratörlü Canlı Renk Paleti (`AccentPalette`):** **`Kurumsal Kobalt`** *(varsayılan)*, **`Zümrüt Yeşil`**, **`Editoryal Grafit`** ve **`Anadolu Bakır`** *(açık modda sıcak `#FAF8F5` tuval)* — 4 yüzey × 4 palet = 12 somut tema kombinasyonu canlı geçişle desteklenir.
 - **Jetpack Compose Material 3 Ekranları ve MVVM (`ui/`):**
   - **2 Adımlı İlk Açılış Tercih Sihirbazı (`OnboardingScreen` + `OnboardingViewModel`):** İlk açılışta uygulama özeti ve bağımsız bilgilendirme feragatnamesi (Adım 1) ile hızlı KPSS türü, taban puan ve 81 il tercihi (Adım 2) sunar; girişli kullanıcıda tercihleri arka planda `/api/v1/preferences` ucuna da senkronlar. İstenirse Ayarlar'dan *"Tercih Sihirbazını Yeniden Aç"* ile tekrar açılabilir.
+  - **Resmî Kurum Logoları & Çevrimdışı Fallback (`InstitutionLogoBadge.kt`, Coil Compose `2.7.0`, `InstitutionGrouper.kt`):** `InstitutionCard` (`44dp`), `InstitutionHeroCard` (`52dp`) ve `ListingSummaryCard` (`32dp`) sol tarafında resmî kurum kaynak logosu (katı `https://` + `SafeUrlOpener` doğrulamalı; Koyu ve Saf Siyah AMOLED modlarda okunaklılık için `#FFFFFF` destek zemini + `1dp` hairline) gösterilir. Çevrimdışı durumda veya logo bulunamazsa kurum monogramına düşer; `InstitutionGrouper.resolveOfficialDomain`/`resolveLogoUrl` çevrimdışı Room önbelleğinde de 50+ kamu kurumu + `.gov.tr`/`.edu.tr`/`.bel.tr` alan adını çözer.
   - **Kurum Odaklı Keşfet & `Bana Uygun` Filtresi (`DiscoverScreen` + `DiscoverViewModel`):** Varsayılan **Kurumlar** görünümünde her kurum 3 satırlı ferah `InstitutionCard` ile listelenir (`Kurumlar | Tüm İlanlar` seçicisi + her iki modda tek-uçuşlu Infinite Scroll sayfalama + çevrimdışı Room `InstitutionGrouper`). Hızlı filtre çubuğundaki **`Bana Uygun`** çipi tek dokunuşla kişisel KPSS/puan/il profilini uygular (profil boşsa tercih sihirbazını açar).
   - **Border-First Shimmer İskelet Yükleyiciler (`SkeletonComponents.kt`):** Keşfet (`InstitutionCardSkeleton`), Kurum Detayı (`InstitutionCardSkeleton` + `PositionCardSkeleton`) ve İlan Detayı (`ListingDetailSkeleton`) ekranlarında açık/koyu temaya uyumlu animasyonlu iskelet kartlar kullanılır.
   - **Kurum Detay Ekranı (`InstitutionDetailScreen` + `InstitutionDetailViewModel`):** Seçilen kurum için üst özet kartı + iki ayrı sekme: **Pozisyonlar (N)** (dokununca 18 alanlı `ListingDetailScreen` açılır) ve **İller (M)** (`TÜRKİYE GENELİ` üstte + alfabetik iller; bir ile dokunulduğunda pozisyonlar o ile göre süzülür).
@@ -81,7 +82,7 @@ Gerçek `google-services.json` dosyası `.gitignore` ile engellidir ve **ASLA Gi
 ```powershell
 cd android
 
-# 1) Tüm Android JVM birim testlerini çalıştır (46/46 PASSED)
+# 1) Tüm Android JVM birim testlerini çalıştır (47/47 PASSED)
 .\gradlew.bat :app:testDebugUnitTest
 
 # 2) Debug APK derle (çıktı: app/build/outputs/apk/debug/app-debug.apk)

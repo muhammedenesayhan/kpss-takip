@@ -57,6 +57,7 @@ import com.kamufirsat.app.ui.components.CountdownBadge
 import com.kamufirsat.app.ui.components.DisclaimerBanner
 import com.kamufirsat.app.ui.components.EmptyStateCard
 import com.kamufirsat.app.ui.components.InstitutionCardSkeleton
+import com.kamufirsat.app.ui.components.InstitutionLogoBadge
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.PositionCardSkeleton
 import com.kamufirsat.app.ui.components.StatusPill
@@ -288,20 +289,11 @@ private fun InstitutionHeroCard(summary: InstitutionSummary) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceMd),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(KamuFirsatTokens.RadiusButton))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = InstitutionGrouper.monogramFor(summary.institution),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                InstitutionLogoBadge(
+                    institutionName = summary.institution,
+                    logoUrl = summary.logoUrl,
+                    size = 52.dp,
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),

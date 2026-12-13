@@ -114,4 +114,59 @@ class InstitutionGrouperTest {
         assertTrue(ankaraFiltered.any { it.positionTitle == "Büro Personeli" })
         assertTrue(ankaraFiltered.none { it.positionTitle == "Destek Personeli" })
     }
+
+    @Test
+    fun resolvesOfficialDomainsAndHttpsLogoUrlsWithAggregatorSkipping() {
+        assertEquals("saglik.gov.tr", InstitutionGrouper.resolveOfficialDomain("T.C. Sağlık Bakanlığı"))
+        assertEquals("gib.gov.tr", InstitutionGrouper.resolveOfficialDomain("Gelir İdaresi Başkanlığı"))
+        assertEquals("etimaden.gov.tr", InstitutionGrouper.resolveOfficialDomain("Eti Maden İşletmeleri Genel Müdürlüğü"))
+        assertEquals("dsi.gov.tr", InstitutionGrouper.resolveOfficialDomain("DSİ Genel Müdürlüğü"))
+        assertEquals("tarimorman.gov.tr", InstitutionGrouper.resolveOfficialDomain("Tarım ve Orman Bakanlığı"))
+
+        val saglikLogo = InstitutionGrouper.resolveLogoUrl("Sağlık Bakanlığı")
+        assertTrue(saglikLogo.startsWith("https://"))
+        assertEquals("https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128", saglikLogo)
+
+        // Doğrudan üniversite (.edu.tr) bağlantısından domain çıkarımı
+        assertEquals(
+            "personel.istanbul.edu.tr",
+            InstitutionGrouper.resolveOfficialDomain(
+                institutionName = "İstanbul Üniversitesi",
+                officialUrls = listOf("https://personel.istanbul.edu.tr/ilan"),
+            ),
+        )
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain=personel.istanbul.edu.tr&sz=128",
+            InstitutionGrouper.resolveLogoUrl(
+                institutionName = "İstanbul Üniversitesi",
+                officialUrls = listOf("https://personel.istanbul.edu.tr/ilan"),
+            ),
+        )
+
+        // Genel portal/toplayıcı alan adları (kariyerkapisi.cbiko.gov.tr, resmigazete.gov.tr vb.) atlanmalı
+        assertEquals(
+            "",
+            InstitutionGrouper.resolveOfficialDomain(
+                institutionName = "Örnek Yerel Kurum",
+                officialUrls = listOf(
+                    "https://kariyerkapisi.cbiko.gov.tr/ilan/123",
+                    "https://www.resmigazete.gov.tr/ilanlar/456",
+                    "https://esube.iskur.gov.tr/ilan/789",
+                ),
+            ),
+        )
+        assertEquals(
+            "",
+            InstitutionGrouper.resolveLogoUrl(
+                institutionName = "Örnek Yerel Kurum",
+                officialUrls = listOf("https://kariyerkapisi.cbiko.gov.tr/ilan/123"),
+            ),
+        )
+
+        // Offline gruplama çıktısı da officialDomain & logoUrl doldurmalı
+        val grouped = InstitutionGrouper.groupInstitutions(sampleListings)
+        val saglikSummary = grouped.first { it.institution == "Sağlık Bakanlığı" }
+        assertEquals("saglik.gov.tr", saglikSummary.officialDomain)
+        assertEquals("https://www.google.com/s2/favicons?domain=saglik.gov.tr&sz=128", saglikSummary.logoUrl)
+    }
 }

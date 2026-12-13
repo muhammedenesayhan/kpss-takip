@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
 import java.util.Locale
 
 data class InstitutionSummary(
@@ -26,6 +27,8 @@ data class InstitutionSummary(
     val hasSpecialConditions: Boolean,
     val samplePositions: List<String>,
     val verifiedAll: Boolean,
+    val officialDomain: String = "",
+    val logoUrl: String = "",
 )
 
 data class InstitutionPosition(
@@ -73,8 +76,160 @@ object InstitutionGrouper {
     private val trLocale = Locale("tr", "TR")
     private val quotaRegex = Regex("""\b(\d{1,6})\b""")
     private val splitRegex = Regex("""[,;/|]+""")
+    private val hostnameRegex = Regex("""^[a-z0-9.-]+\.[a-z]{2,}$""")
     private val ignoreMonogramWords = setOf("t.c.", "tc", "ve", "ile", "genel", "müdürlüğü", "başkanlığı")
     private val parserJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val allowedPublicDomainSuffixes = listOf(
+        ".gov.tr",
+        ".edu.tr",
+        ".bel.tr",
+        ".pol.tr",
+        ".tsk.tr",
+        ".org.tr",
+        ".net.tr",
+    )
+
+    private val aggregatorHosts = setOf(
+        "kariyerkapisi.cbiko.gov.tr",
+        "isealimkariyerkapisi.cbiko.gov.tr",
+        "esube.iskur.gov.tr",
+        "iskur.gov.tr",
+        "resmigazete.gov.tr",
+        "ilan.gov.tr",
+        "kamuilan.sbb.gov.tr",
+    )
+
+    private val institutionDomainKeywords: List<Pair<String, String>> = listOf(
+        "gelir idaresi" to "gib.gov.tr",
+        "eti maden" to "etimaden.gov.tr",
+        "devlet su işleri" to "dsi.gov.tr",
+        "dsi" to "dsi.gov.tr",
+        "tarım ve orman" to "tarimorman.gov.tr",
+        "doğa koruma" to "tarimorman.gov.tr",
+        "orman genel" to "tarimorman.gov.tr",
+        "sağlık bakanlığı" to "saglik.gov.tr",
+        "halk sağlığı" to "saglik.gov.tr",
+        "adalet bakanlığı" to "adalet.gov.tr",
+        "emniyet genel" to "egm.gov.tr",
+        "jandarma" to "jandarma.gov.tr",
+        "sahil güvenlik" to "sg.gov.tr",
+        "milli eğitim" to "meb.gov.tr",
+        "içişleri" to "icisleri.gov.tr",
+        "hazine ve maliye" to "hmb.gov.tr",
+        "ulaştırma ve altyapı" to "uab.gov.tr",
+        "çevre, şehircilik" to "csb.gov.tr",
+        "çevre şehircilik" to "csb.gov.tr",
+        "gençlik ve spor" to "gsb.gov.tr",
+        "aile ve sosyal" to "aile.gov.tr",
+        "çalışma ve sosyal" to "csgb.gov.tr",
+        "ticaret bakanlığı" to "ticaret.gov.tr",
+        "sanayi ve teknoloji" to "sanayi.gov.tr",
+        "kültür ve turizm" to "ktb.gov.tr",
+        "enerji ve tabii" to "enerji.gov.tr",
+        "milli savunma" to "msb.gov.tr",
+        "dışişleri" to "mfa.gov.tr",
+        "karayolları" to "kgm.gov.tr",
+        "devlet demiryolları" to "tcdd.gov.tr",
+        "tcdd" to "tcdd.gov.tr",
+        "ptt" to "ptt.gov.tr",
+        "sosyal güvenlik" to "sgk.gov.tr",
+        "sgk" to "sgk.gov.tr",
+        "türkiye iş kurumu" to "iskur.gov.tr",
+        "işkur" to "iskur.gov.tr",
+        "tübitak" to "tubitak.gov.tr",
+        "afad" to "afad.gov.tr",
+        "diyanet" to "diyanet.gov.tr",
+        "ösym" to "osym.gov.tr",
+        "yükseköğretim kurulu" to "yok.gov.tr",
+        "yök" to "yok.gov.tr",
+        "bddk" to "bddk.gov.tr",
+        "sermaye piyasası" to "spk.gov.tr",
+        "spk" to "spk.gov.tr",
+        "rekabet" to "rekabet.gov.tr",
+        "merkez bankası" to "tcmb.gov.tr",
+        "trt" to "trt.net.tr",
+        "tapu ve kadastro" to "tkgm.gov.tr",
+        "meteoroloji" to "mgm.gov.tr",
+        "tüik" to "tuik.gov.tr",
+        "kızılay" to "kizilay.org.tr",
+        "türksat" to "turksat.com.tr",
+        "botaş" to "botas.gov.tr",
+        "botas" to "botas.gov.tr",
+        "türkiye petrolleri" to "tpao.gov.tr",
+        "tpao" to "tpao.gov.tr",
+        "teiaş" to "teias.gov.tr",
+        "eüaş" to "euas.gov.tr",
+        "toprak mahsulleri" to "tmo.gov.tr",
+        "tmo" to "tmo.gov.tr",
+        "çaykur" to "caykur.gov.tr",
+        "makine ve kimya" to "mke.gov.tr",
+        "mke" to "mke.gov.tr",
+        "devlet hava meydanları" to "dhmi.gov.tr",
+        "dhmi" to "dhmi.gov.tr",
+        "kıyı emniyeti" to "kiyiemniyeti.gov.tr",
+        "helal akreditasyon" to "hak.gov.tr",
+        "danıştay" to "danistay.gov.tr",
+        "yargıtay" to "yargitay.gov.tr",
+        "sayıştay" to "sayistay.gov.tr",
+    )
+
+    fun resolveOfficialDomain(
+        institutionName: String,
+        officialUrls: List<String> = emptyList(),
+    ): String {
+        val lowerName = ListingFormatters.turkishLower(normalizeName(institutionName))
+        for ((keyword, domain) in institutionDomainKeywords) {
+            if (lowerName.contains(keyword)) {
+                return domain
+            }
+        }
+
+        val allowIskur = lowerName.contains("işkur") || lowerName.contains("iş kurumu")
+        val allowCbiko = lowerName.contains("cumhurbaşkanlığı") || lowerName.contains("insan kaynakları ofisi")
+        val allowSbb = lowerName.contains("strateji ve bütçe")
+
+        for (rawUrl in officialUrls) {
+            val safeUrl = SafeUrlOpener.validateHttpUrl(rawUrl) ?: continue
+            val host = try {
+                URI(safeUrl).host?.lowercase(Locale.ROOT)?.removePrefix("www.").orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+            if (host.isEmpty() || host.contains("..") || !hostnameRegex.matches(host)) {
+                continue
+            }
+            val hasAllowedSuffix = allowedPublicDomainSuffixes.any { host.endsWith(it) }
+            if (!hasAllowedSuffix) {
+                continue
+            }
+            if (host in aggregatorHosts) {
+                val allowedAggregator = when {
+                    host.endsWith("iskur.gov.tr") && allowIskur -> true
+                    host.endsWith("cbiko.gov.tr") && allowCbiko -> true
+                    host.endsWith("sbb.gov.tr") && allowSbb -> true
+                    else -> false
+                }
+                if (!allowedAggregator) {
+                    continue
+                }
+            }
+            return host
+        }
+        return ""
+    }
+
+    fun resolveLogoUrl(
+        institutionName: String,
+        officialUrls: List<String> = emptyList(),
+    ): String {
+        val domain = resolveOfficialDomain(institutionName, officialUrls)
+        return if (domain.isNotEmpty()) {
+            "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+        } else {
+            ""
+        }
+    }
 
     fun normalizeName(raw: String?): String {
         val cleaned = raw.orEmpty().trim().replace(Regex("\\s+"), " ")
@@ -336,6 +491,13 @@ object InstitutionGrouper {
 
         val kpssOrder = mapOf("P94" to 0, "NONE" to 1, "P93" to 2, "P3" to 3)
         val sortedKpss = kpssSet.sortedWith(compareBy({ kpssOrder[it] ?: 99 }, { it }))
+        val candidateUrls = rows.flatMap { listOf(it.officialUrl, it.applyUrl) }.filter { it.isNotBlank() }
+        val resolvedDomain = resolveOfficialDomain(institutionName, candidateUrls)
+        val resolvedLogoUrl = if (resolvedDomain.isNotEmpty()) {
+            "https://www.google.com/s2/favicons?domain=$resolvedDomain&sz=128"
+        } else {
+            ""
+        }
 
         return InstitutionSummary(
             institution = institutionName,
@@ -352,6 +514,8 @@ object InstitutionGrouper {
             hasSpecialConditions = hasSpecial,
             samplePositions = samplePositions,
             verifiedAll = verifiedAll,
+            officialDomain = resolvedDomain,
+            logoUrl = resolvedLogoUrl,
         )
     }
 
@@ -417,22 +581,36 @@ object InstitutionGrouper {
     }
 }
 
-fun InstitutionSummaryDto.toDomain(): InstitutionSummary = InstitutionSummary(
-    institution = institution,
-    listingCount = listingCount,
-    positionCount = positionCount,
-    totalQuotaSummary = totalQuotaSummary,
-    provinces = provinces,
-    provinceCount = provinceCount,
-    isNationwide = isNationwide,
-    kpssCodes = kpssCodes,
-    minScoreNumeric = minScoreNumeric,
-    earliestEndDate = earliestEndDate,
-    daysRemaining = daysRemaining,
-    hasSpecialConditions = hasSpecialConditions,
-    samplePositions = samplePositions,
-    verifiedAll = verifiedAll,
-)
+fun InstitutionSummaryDto.toDomain(): InstitutionSummary {
+    val resolvedDomain = officialDomain.trim().ifBlank {
+        InstitutionGrouper.resolveOfficialDomain(institution)
+    }
+    val resolvedLogo = logoUrl.trim().ifBlank {
+        if (resolvedDomain.isNotEmpty()) {
+            "https://www.google.com/s2/favicons?domain=$resolvedDomain&sz=128"
+        } else {
+            ""
+        }
+    }
+    return InstitutionSummary(
+        institution = institution,
+        listingCount = listingCount,
+        positionCount = positionCount,
+        totalQuotaSummary = totalQuotaSummary,
+        provinces = provinces,
+        provinceCount = provinceCount,
+        isNationwide = isNationwide,
+        kpssCodes = kpssCodes,
+        minScoreNumeric = minScoreNumeric,
+        earliestEndDate = earliestEndDate,
+        daysRemaining = daysRemaining,
+        hasSpecialConditions = hasSpecialConditions,
+        samplePositions = samplePositions,
+        verifiedAll = verifiedAll,
+        officialDomain = resolvedDomain,
+        logoUrl = resolvedLogo,
+    )
+}
 
 fun InstitutionPositionDto.toDomain(): InstitutionPosition = InstitutionPosition(
     listingId = listingId,

@@ -386,7 +386,7 @@ Her palet InspoAI **80 / 15 / 5** kuralını izler ve tüm modlarda `>= 4.89:1` 
 
 - **Kurum Kartı (`InstitutionCard`):**
   - `surface` arka planı, `16dp` köşe yuvarlaklığı, `1dp` `border_hairline`, `0dp` gölge (border-first).
-  - Sol: `44dp` yuvarlatılmış kare (`12dp`) kurum baş harf monogramı (`accent_soft` zeminde `accent_on_soft` `Plus Jakarta Sans Bold`).
+  - Sol: `InstitutionLogoBadge` (`44dp` kartta, `52dp` kurum başlığında, `32dp` ilan satırında, `12dp`/`8dp` köşe). Yalnızca doğrulanmış `https://` kurum kaynak logosu yüklendiğinde Açık, Koyu ve Saf Siyah (`#000000` AMOLED) modlarda okunaklılık için **`#FFFFFF` beyaz iç destek zemini (`6dp`/`4dp` padding) + `1dp` `hairline` kenarlık** uygulanır; çevrimdışı/yüklenme/hata durumunda sorunsuz kurum monogramına (`accent_soft` / `accent_on_soft` `Plus Jakarta Sans Bold`) düşer.
   - En fazla **3 katmanlı** sade içerik:
     1. Kurum Adı (`titleMedium`) + sağda tek aciliyet/kalan gün rozeti (`labelMedium`, `tnum`).
     2. Tek satır özet (`3 ilan · 7 pozisyon` ve `Türkiye Geneli` / `Ankara, İstanbul +4 il`).
@@ -427,7 +427,7 @@ Her palet InspoAI **80 / 15 / 5** kuralını izler ve tüm modlarda `>= 4.89:1` 
 - **YAP:** AMOLED Saf Siyah modunda ekran arka planını gerçekten `#000000` tut; kart ayrımını `#0A0A0D` + `1dp #1F1F26` hairline ile kur.
 - **YAP:** Başlık/kurum adlarında `Plus Jakarta Sans`, gövde metinleri ve tablo/sayaç rakamlarında `Inter` (`tnum`) kullan.
 - **YAP:** Kırmızı/turuncu semantik renkleri yalnızca gerçek başvuru aciliyeti (`Son 1 Gün` / `Son 3 Gün`) için sakla.
-- **YAP:** Bağımsız bilgilendirme feragatnamesini görünür ama sakin bir alt dipnot/kart olarak koru.
+- **YAP:** Bağımsız bilgilendirme feragatnamesini görünür ama sakin bir alt dipnot/kart olarak koru; `InstitutionLogoBadge` içindeki kurum favicon/logolarını yalnızca **kaynak/kurum tanımlama (source attribution)** amacıyla kullan, asla uygulama ikonu/marka kimliği yerine koyma ve Koyu/AMOLED modlarda daima beyaz (`#FFFFFF`) iç destek zemini + `1dp` hairline ile sergile.
 - **YAPMA:** Bileşen içine sabit hex renk yazma; hardcoded `Color(0xFF...)` kullanımı palet/AMOLED geçişlerini bozar.
 - **YAPMA:** AMOLED modunda saf siyah (`#000000`) kartı kenarlıksız saf siyah zemin üstüne koyma veya saf `#FFFFFF` büyük metin bloğuyla halasyon yaratma.
 - **YAPMA:** Ana sayfa kartına 4'ten fazla renkli rozet, uzun açıklama paragrafları veya devlet arması/mührü taklidi ekleme.
