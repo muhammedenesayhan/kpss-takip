@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.data.local.entity.ListingEntity
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @Composable
 fun OfflineCacheBanner(
@@ -48,10 +49,15 @@ fun OfflineCacheBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extendedColors = MaterialTheme.kamuColors
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
+        color = extendedColors.statusWarningSoft,
         shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(
+            KamuFirsatTokens.BorderHairline,
+            extendedColors.statusWarning.copy(alpha = 0.25f),
+        ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -61,19 +67,19 @@ fun OfflineCacheBanner(
             Icon(
                 imageVector = Icons.Outlined.CloudOff,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                tint = extendedColors.statusWarning,
                 modifier = Modifier.size(18.dp),
             )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = extendedColors.statusWarning,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRetry) {
                 Text(
                     text = "Yenile",
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = extendedColors.statusWarning,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -126,16 +132,17 @@ fun CountdownBadge(
 ) {
     val label = ListingFormatters.formatCountdownLabel(daysRemaining, status)
     val lower = ListingFormatters.turkishLower(status)
+    val extendedColors = MaterialTheme.kamuColors
     val (bg, fg) = when {
         lower.contains("iptal") || lower.contains("kaldır") || lower.contains("doldu") ||
             (daysRemaining != null && daysRemaining < 0) ->
-            MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+            extendedColors.statusNeutralSoft to extendedColors.statusNeutral
         daysRemaining != null && daysRemaining <= 1 ->
-            MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+            extendedColors.statusUrgentSoft to extendedColors.statusUrgent
         daysRemaining != null && daysRemaining <= 3 ->
-            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+            extendedColors.statusWarningSoft to extendedColors.statusWarning
         else ->
-            MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+            extendedColors.statusPositiveSoft to extendedColors.statusPositive
     }
     StatusPill(text = label, containerColor = bg, contentColor = fg, modifier = modifier)
 }
@@ -170,12 +177,13 @@ fun ListingSummaryCard(
         }
     }
 
+    val extendedColors = MaterialTheme.kamuColors
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -204,7 +212,7 @@ fun ListingSummaryCard(
                         Icon(
                             imageVector = Icons.Outlined.Verified,
                             contentDescription = "Resmî kaynak doğrulandı",
-                            tint = MaterialTheme.colorScheme.secondary,
+                            tint = extendedColors.statusPositive,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -258,8 +266,8 @@ fun ListingSummaryCard(
                 if (listing.hasSpecialConditions || listing.eligibility == "attention") {
                     StatusPill(
                         text = "Özel Şart",
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        containerColor = extendedColors.statusWarningSoft,
+                        contentColor = extendedColors.statusWarning,
                         icon = Icons.Outlined.WarningAmber,
                     )
                 }
@@ -324,7 +332,10 @@ fun AuthRequiredCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -367,7 +378,10 @@ fun EmptyStateCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -408,7 +422,7 @@ fun InfoKeyValueRow(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.kamuColors.textMuted,
         )
         Text(
             text = value.ifBlank { "Belirtilmedi" },

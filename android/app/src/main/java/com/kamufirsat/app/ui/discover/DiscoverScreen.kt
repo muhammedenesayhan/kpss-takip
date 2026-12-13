@@ -87,6 +87,7 @@ import com.kamufirsat.app.ui.components.ListingSummaryCard
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.StatusPill
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,7 +144,7 @@ fun DiscoverScreen(
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.kamuColors.textMuted,
                     )
                 }
             },
@@ -861,7 +862,7 @@ private fun PaginationFooter(
             Text(
                 text = "Tüm eşleşen ${entityLabel}lar görüntülendi ($loadedCount/${maxOf(totalCount, loadedCount)})",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.kamuColors.textMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -914,6 +915,11 @@ private fun DiscoverFilterBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.kamuColors.surfaceElevated,
+        shape = RoundedCornerShape(
+            topStart = KamuFirsatTokens.RadiusSheet,
+            topEnd = KamuFirsatTokens.RadiusSheet,
+        ),
     ) {
         Column(
             modifier = Modifier

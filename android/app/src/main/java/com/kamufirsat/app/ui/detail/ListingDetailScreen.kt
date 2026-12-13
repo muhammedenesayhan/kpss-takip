@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +84,7 @@ import com.kamufirsat.app.ui.components.OFFICIAL_DISCLAIMER_TEXT
 import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.StatusPill
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,8 +130,12 @@ fun ListingDetailScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = { Text("İlan Detayı", maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -303,9 +309,13 @@ private fun ListingDetailBody(
 
         // 1. Başlık, Kurum, Durum & Uygunluk, Hızlı Aksiyonlar
         item {
+            val extendedColors = MaterialTheme.kamuColors
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -325,7 +335,7 @@ private fun ListingDetailBody(
                             Icon(
                                 imageVector = Icons.Outlined.Verified,
                                 contentDescription = "Doğrulanmış resmî kaynak",
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = extendedColors.statusPositive,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -467,11 +477,18 @@ private fun ListingDetailBody(
         // 2. Özel Şartlar Uyarı Kartı
         if (listing.hasSpecialConditions || listing.specialConditions.isNotBlank() || listing.eligibility == "attention") {
             item {
+                val extendedColors = MaterialTheme.kamuColors
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        containerColor = extendedColors.statusWarningSoft,
                     ),
+                    border = BorderStroke(
+                        KamuFirsatTokens.BorderHairline,
+                        extendedColors.statusWarning.copy(alpha = 0.28f),
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -484,13 +501,13 @@ private fun ListingDetailBody(
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                tint = extendedColors.statusWarning,
                             )
                             Text(
                                 text = "Özel Şartlar Uyarısı",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = extendedColors.statusWarning,
                             )
                         }
                         Text(
@@ -498,13 +515,13 @@ private fun ListingDetailBody(
                                 "Bu ilan belirli meslek lisesi bölümü, sertifika, ehliyet, boy/kilo veya yaş gibi özel şartlar içerebilir. Resmî duyuruyu inceleyiniz."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            color = extendedColors.statusWarning,
                         )
                         if (listing.eligibilityReasons.isNotBlank()) {
                             Text(
                                 text = "Değerlendirme Notu: ${listing.eligibilityReasons}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = extendedColors.statusWarning,
                             )
                         }
                     }
@@ -680,7 +697,10 @@ private fun DetailSectionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, MaterialTheme.kamuColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -761,7 +781,7 @@ private fun ListingReportBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.kamuColors.surfaceElevated,
         shape = RoundedCornerShape(
             topStart = KamuFirsatTokens.RadiusSheet,
             topEnd = KamuFirsatTokens.RadiusSheet,

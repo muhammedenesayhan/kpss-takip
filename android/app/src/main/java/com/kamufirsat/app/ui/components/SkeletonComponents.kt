@@ -31,11 +31,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @Composable
 private fun rememberSkeletonBrush(): Brush {
-    val baseColor = MaterialTheme.colorScheme.surfaceVariant
-    val highlightColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+    val extendedColors = MaterialTheme.kamuColors
+    val baseColor = extendedColors.surfaceSubtle
+    val highlightColor = if (extendedColors.isPureBlack) {
+        extendedColors.borderStrong.copy(alpha = 0.55f)
+    } else {
+        extendedColors.hairline.copy(alpha = 0.8f)
+    }
     val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
     val translateX by transition.animateFloat(
         initialValue = -240f,

@@ -35,12 +35,17 @@ Her aşama **ayrı bir `feature/*` dalında** geliştirilir, tüm testleri geçm
   - Backend `listing_reports` (Alembic `0008_add_listing_reports`), `POST /api/v1/listings/{id}/report` (`5/dk`, SHA-256 `ip_hash`, PII'siz audit), `GET/PATCH /api/v1/admin/reports*` (RBAC `admin`, OpenAPI **37** yol) ve `scripts/check_scrapers_health.py` CLI.
   - Android 2 adımlı Onboarding sihirbazı, 3 seçenekli Tema Seçici (`Sistem | Açık | Koyu`), `Bana Uygun` kişiselleştirilmiş filtre çipi, border-first Shimmer iskelet yükleyiciler, **Paylaş / Takvime Ekle**, **Hatalı / Kırık İlan Bildir** bottom sheet ve `AppCrashReporter` soyutlaması.
   - Python **`117/117`** test, Alembic **`0008`** (`0` fark), Android **`42/42`** test (`0` uyarı) ve `assembleDebug` (`19.89 MB`) yeşil.
+- [x] **Aşama 5.8 — `DESIGN.md` v3.0 Benchmark, Çevrimdışı Font Eşleştirmesi, 4 Renk Paleti & Gerçek AMOLED Saf Siyah Modu (`feature/stage-5-design-language-oled` — Doğrulandı, `develop` Birleştirme Onayı Bekliyor):**
+  - `VoltAgent/awesome-design-md` (Linear, Vercel, Stripe, Apple, Raycast, Supabase, Notion), InspoAI ve Figma Font Pairings kıyaslamalı `DESIGN.md` v3.0.
+  - 6 çevrimdışı SIL OFL 1.1 `.ttf` yazı tipi (`Plus Jakarta Sans` 500/600/700 + `Inter` 400/500/600, 12/12 Türkçe glif + `tnum` doğrulamalı).
+  - 4 Tema Modu (**`Sistem`**, **`Açık`**, **`Koyu`**, **`Saf Siyah`** gerçek `#000000` AMOLED + dinamik sistem çubukları) × 4 Canlı Renk Paleti (**`Kurumsal Kobalt`**, **`Zümrüt Yeşil`**, **`Editoryal Grafit`**, **`Anadolu Bakır`** `#FAF8F5` sıcak açık zemin).
+  - Android **`46/46`** test (`0` uyarı), `assembleDebug` (`20.60 MB`) ve Python regresyon (`11/11`, `117/117` CI) yeşil.
 
 ---
 
 ## Final Adım — `v2.0.0-rc.2` Birleştirme, Canlı Bulut Açılışı ve `v2.0.0` Üretim Yayını (`main`)
 
-1. Kullanıcı onayıyla `feature/stage-5-ux-polish-and-reports` (Aşama 5.5 + 5.6 + 5.7) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
+1. Kullanıcı onayıyla `feature/stage-5-design-language-oled` (Aşama 5.5 + 5.6 + 5.7 + 5.8) dalının `develop` dalına birleştirilmesi (`v2.0.0-rc.2`).
 2. Canlı bulut PostgreSQL 16 + Firebase + opsiyonel işlemsel SMTP (`AUTH_MAIL_ENABLED=true`) kurulumu (`docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`).
 3. Yerel imzalı `.aab` derlemesi ve Google Play Console gönderimi (`docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md`).
 4. Canlı smoke testleri geçtiğinde açık onayınızla `develop` &rarr; `main` birleştirmesi ve final **`v2.0.0`** Git tag + GitHub Release oluşturulacaktır.

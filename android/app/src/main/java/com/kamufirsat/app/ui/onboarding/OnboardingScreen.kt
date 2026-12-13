@@ -65,6 +65,7 @@ import com.kamufirsat.app.core.util.ListingFormatters
 import com.kamufirsat.app.core.util.TurkeyProvinces
 import com.kamufirsat.app.ui.components.DisclaimerBanner
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 private data class KpssQuickOption(
     val code: String?,
@@ -186,7 +187,7 @@ private fun OnboardingTopHeader(
             Text(
                 text = "Adım ${step + 1} / 2",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.kamuColors.textMuted,
             )
 
             TextButton(
@@ -245,7 +246,10 @@ private fun OnboardingBottomBar(
                 .padding(horizontal = KamuFirsatTokens.SpaceLg, vertical = KamuFirsatTokens.SpaceMd),
             verticalArrangement = Arrangement.spacedBy(KamuFirsatTokens.SpaceXs),
         ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(
+                thickness = KamuFirsatTokens.BorderHairline,
+                color = MaterialTheme.kamuColors.hairline,
+            )
             Spacer(modifier = Modifier.height(KamuFirsatTokens.SpaceXs))
 
             if (step == 0) {
@@ -376,7 +380,10 @@ private fun WelcomeStepContent() {
                     description = "Aynı kuruma ait tüm ilanlar tek kartta toplanır; son başvuru ve KPSS özetini karmaşa olmadan görürsünüz.",
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(
+                thickness = KamuFirsatTokens.BorderHairline,
+                color = MaterialTheme.kamuColors.hairline,
+            )
 
                 OnboardingFeatureRow(
                     icon = Icons.Outlined.LocationOn,
@@ -384,7 +391,10 @@ private fun WelcomeStepContent() {
                     description = "Bir kuruma girdiğinizde açık kadroları ve alım yapılan illeri ayrı sekmelerde görüp il bazında süzebilirsiniz.",
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(
+                thickness = KamuFirsatTokens.BorderHairline,
+                color = MaterialTheme.kamuColors.hairline,
+            )
 
                 OnboardingFeatureRow(
                     icon = Icons.Outlined.VerifiedUser,
@@ -710,7 +720,10 @@ private fun QuickPreferencesStepContent(
                     checked = state.includeNationwide,
                     onCheckedChange = onToggleNationwide,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(
+                thickness = KamuFirsatTokens.BorderHairline,
+                color = MaterialTheme.kamuColors.hairline,
+            )
                 OnboardingToggleRow(
                     title = "Özel şartlı ilanları göster",
                     subtitle = "Belge, sertifika veya yaş şartı içeren ilanları listele.",

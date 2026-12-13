@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Uygulama tema tercihi (Açık / Koyu / Sistem).
+ * Uygulama tema tercihi (Sistem / Açık / Koyu / Saf Siyah OLED).
  */
 enum class ThemeMode(
     val key: String,
@@ -16,11 +16,48 @@ enum class ThemeMode(
     SYSTEM("system", "Sistem"),
     LIGHT("light", "Açık"),
     DARK("dark", "Koyu"),
+    AMOLED_BLACK("amoled_black", "Saf Siyah"),
     ;
 
     companion object {
         fun fromKey(key: String?): ThemeMode =
             entries.firstOrNull { it.key.equals(key?.trim(), ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+/**
+ * DESIGN.md v3.0 küratörlü kurumsal renk paletleri (tümü WCAG 2.1 AA).
+ */
+enum class AccentPalette(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+) {
+    CIVIC_COBALT(
+        key = "civic_cobalt",
+        label = "Kurumsal Kobalt",
+        subtitle = "Güven veren lacivert-kobalt",
+    ),
+    EMERALD_TEAL(
+        key = "emerald_teal",
+        label = "Zümrüt Yeşil",
+        subtitle = "Sakin ve odaklanmış ton",
+    ),
+    EDITORIAL_SLATE(
+        key = "editorial_slate",
+        label = "Editoryal Grafit",
+        subtitle = "Minimalist monokrom",
+    ),
+    WARM_TERRACOTTA(
+        key = "warm_terracotta",
+        label = "Anadolu Bakır",
+        subtitle = "Sıcak editoryal vurgu",
+    ),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): AccentPalette =
+            entries.firstOrNull { it.key.equals(key?.trim(), ignoreCase = true) } ?: CIVIC_COBALT
     }
 }
 
@@ -45,14 +82,16 @@ data class LocalUserProfile(
 }
 
 /**
- * Tema, ilk kurulum (onboarding) ve yerel profil tercihlerini yöneten depo arayüzü.
+ * Tema, renk paleti, ilk kurulum (onboarding) ve yerel profil tercihlerini yöneten depo arayüzü.
  */
 interface AppPreferencesStore {
     val themeMode: StateFlow<ThemeMode>
+    val accentPalette: StateFlow<AccentPalette>
     val onboardingCompleted: StateFlow<Boolean>
     val localProfile: StateFlow<LocalUserProfile>
 
     fun setThemeMode(mode: ThemeMode)
+    fun setAccentPalette(palette: AccentPalette)
     fun setOnboardingCompleted(completed: Boolean)
     fun saveLocalProfile(profile: LocalUserProfile)
     fun clearLocalProfile()
@@ -74,6 +113,9 @@ class SharedPreferencesAppPreferencesStore(
     private val _themeMode = MutableStateFlow(readThemeMode())
     override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _accentPalette = MutableStateFlow(readAccentPalette())
+    override val accentPalette: StateFlow<AccentPalette> = _accentPalette.asStateFlow()
+
     private val _onboardingCompleted = MutableStateFlow(readOnboardingCompleted())
     override val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
 
@@ -83,6 +125,11 @@ class SharedPreferencesAppPreferencesStore(
     override fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.key).apply()
         _themeMode.value = mode
+    }
+
+    override fun setAccentPalette(palette: AccentPalette) {
+        prefs.edit().putString(KEY_ACCENT_PALETTE, palette.key).apply()
+        _accentPalette.value = palette
     }
 
     override fun setOnboardingCompleted(completed: Boolean) {
@@ -128,6 +175,9 @@ class SharedPreferencesAppPreferencesStore(
     private fun readThemeMode(): ThemeMode =
         ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.key))
 
+    private fun readAccentPalette(): AccentPalette =
+        AccentPalette.fromKey(prefs.getString(KEY_ACCENT_PALETTE, AccentPalette.CIVIC_COBALT.key))
+
     private fun readOnboardingCompleted(): Boolean =
         prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 
@@ -143,6 +193,7 @@ class SharedPreferencesAppPreferencesStore(
         const val PREFS_NAME = "kamu_firsat_app_prefs"
 
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_ACCENT_PALETTE = "accent_palette"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_PROFILE_KPSS_TYPE = "profile_kpss_type"
         private const val KEY_PROFILE_KPSS_SCORE = "profile_kpss_score"
@@ -159,10 +210,14 @@ class InMemoryAppPreferencesStore(
     initialThemeMode: ThemeMode = ThemeMode.SYSTEM,
     initialOnboardingCompleted: Boolean = true,
     initialProfile: LocalUserProfile = LocalUserProfile(),
+    initialAccentPalette: AccentPalette = AccentPalette.CIVIC_COBALT,
 ) : AppPreferencesStore {
 
     private val _themeMode = MutableStateFlow(initialThemeMode)
     override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _accentPalette = MutableStateFlow(initialAccentPalette)
+    override val accentPalette: StateFlow<AccentPalette> = _accentPalette.asStateFlow()
 
     private val _onboardingCompleted = MutableStateFlow(initialOnboardingCompleted)
     override val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
@@ -172,6 +227,10 @@ class InMemoryAppPreferencesStore(
 
     override fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
+    }
+
+    override fun setAccentPalette(palette: AccentPalette) {
+        _accentPalette.value = palette
     }
 
     override fun setOnboardingCompleted(completed: Boolean) {

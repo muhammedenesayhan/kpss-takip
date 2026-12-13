@@ -4,6 +4,27 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [Aşama 5.8] — 2026-12-13 (`DESIGN.md` v3.0 Benchmark, Çevrimdışı Font Eşleştirmesi, 4 Renk Paleti & Gerçek AMOLED Saf Siyah — `feature/stage-5-design-language-oled`)
+
+### Eklenenler (Aşama 5.8)
+- **Tasarım Sistemi v3.0 & Gerçek Kıyaslama Matrisi (`DESIGN.md`):**
+  - `VoltAgent/awesome-design-md` (Linear, Vercel, Stripe, Apple, Raycast, Supabase, Notion), InspoAI mobil renk oranları (80/15/5) ve Figma Font Pairings ilkeleriyle benchmark tablosu, 4 tema modu (AMOLED Saf Siyah dahil), 4 küratörlü renk paleti ve WCAG 2.1 AA kontrast doğrulamaları yazıldı.
+- **Çevrimdışı Gömülü Yazı Tipleri (`android/app/src/main/res/font/*.ttf`, `ui/theme/Type.kt`):**
+  - SIL OFL 1.1 lisanslı 6 statik `.ttf` dosyası eklendi (`plus_jakarta_sans_medium/semibold/bold.ttf` + `inter_regular/medium/semibold.ttf`; 12/12 Türkçe Latin-Extended glif ve `tnum` doğrulamalı).
+- **4 Tema Modu (Gerçek AMOLED Saf Siyah) & 4 Canlı Renk Paleti (`AppPreferencesStore.kt`, `Color.kt`, `DesignTokens.kt`, `Theme.kt`, `MainActivity.kt`, `KamuFirsatApp.kt`, `SettingsViewModel.kt`, `SettingsScreen.kt` + 7 ekran cilası):**
+  - `ThemeMode.AMOLED_BLACK` (`#000000` zemin, `#0A0A0D` kart, `#131318` alt yüzey, `#18181F` modal/sheet, `#1F1F26` hairline, `#F4F4F6` halasyonsuz ana metin) ve dinamik edge-to-edge sistem çubuğu kontrastı.
+  - 4 küratörlü palet (`CIVIC_COBALT`, `EMERALD_TEAL`, `EDITORIAL_SLATE`, `WARM_TERRACOTTA` [`#FAF8F5` sıcak açık zemin]) ve Ayarlar ekranında 2×2 canlı önizlemeli tema/palet seçici kartlar.
+  - `MaterialTheme.kamuColors` (`KamuFirsatExtendedColors`) ile tüm ekranlarda `0.dp` border-first kartlar, tutarlı `hairline` ayırıcılar ve AMOLED-görünür iskelet yükleyiciler.
+- **Testler (`android/app/src/test/java/com/kamufirsat/app/ui/theme/ThemeAndPaletteStoreTest.kt`):**
+  - 4 yeni JVM birim testi (tüm 4 `ThemeMode`, tüm 4 `AccentPalette`, 12 somut `SurfaceMode × AccentPalette` renk şeması, `#000000` AMOLED ve `#FAF8F5` Warm Light doğrulamaları) — Android `testDebugUnitTest`: **`46 / 46 PASSED`** (`0` Kotlin uyarısı), `assembleDebug`: **`BUILD SUCCESSFUL`** (`20.60 MB`), Python regresyon (`tests/test_system.py`, `tests/test_institutions_api_stage5_6.py`): **`11 / 11 PASSED`**.
+
+### Geri Alma (Rollback) Adımları
+- Aşama 5.7 noktasına dönmek için: `git checkout feature/stage-5-ux-polish-and-reports` (`89827d2`) — Aşama 5.8'de Python backend veya Alembic şema değişikliği yoktur (`0008` korunur).
+- Aşama 5.4 RC checkpoint'ine dönmek için: `git checkout v2.0.0-rc.1`.
+- Kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`main@b46ed727`).
+
+---
+
 ## [Aşama 5.7] — 2026-12-13 (Onboarding, Kişiselleştirilmiş Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, İlan Bildirimleri & Scraper Sağlığı — `feature/stage-5-ux-polish-and-reports`)
 
 ### Eklenenler (Aşama 5.7)

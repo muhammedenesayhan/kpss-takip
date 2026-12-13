@@ -61,6 +61,7 @@ import com.kamufirsat.app.ui.components.OfflineCacheBanner
 import com.kamufirsat.app.ui.components.PositionCardSkeleton
 import com.kamufirsat.app.ui.components.StatusPill
 import com.kamufirsat.app.ui.theme.KamuFirsatTokens
+import com.kamufirsat.app.ui.theme.kamuColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -358,10 +359,11 @@ private fun InstitutionHeroCard(summary: InstitutionSummary) {
                     )
                 }
                 if (summary.verifiedAll) {
+                    val extendedColors = MaterialTheme.kamuColors
                     StatusPill(
                         text = "Resmî Kaynak",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        containerColor = extendedColors.statusPositiveSoft,
+                        contentColor = extendedColors.statusPositive,
                         icon = Icons.Outlined.Verified,
                     )
                 }
@@ -618,10 +620,11 @@ private fun InstitutionPositionCard(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     if (position.hasSpecialConditions) {
+                        val extendedColors = MaterialTheme.kamuColors
                         StatusPill(
                             text = "Özel Şartlı",
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            containerColor = extendedColors.statusWarningSoft,
+                            contentColor = extendedColors.statusWarning,
                             icon = Icons.Outlined.WarningAmber,
                         )
                     }

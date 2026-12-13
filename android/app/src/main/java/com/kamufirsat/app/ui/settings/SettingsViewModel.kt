@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kamufirsat.app.core.network.ApiResult
+import com.kamufirsat.app.core.preferences.AccentPalette
 import com.kamufirsat.app.core.preferences.AppPreferencesStore
 import com.kamufirsat.app.core.preferences.InMemoryAppPreferencesStore
 import com.kamufirsat.app.core.preferences.ThemeMode
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val isLoggedIn: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val accentPalette: AccentPalette = AccentPalette.CIVIC_COBALT,
     val profile: UserPublicDto? = null,
     val sessions: List<SessionItemDto> = emptyList(),
     val preference: PreferenceEntity? = null,
@@ -57,6 +59,7 @@ class SettingsViewModel(
         SettingsUiState(
             isLoggedIn = authRepository.isLoggedIn(),
             themeMode = appPreferencesStore.themeMode.value,
+            accentPalette = appPreferencesStore.accentPalette.value,
         ),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -68,6 +71,12 @@ class SettingsViewModel(
         viewModelScope.launch {
             appPreferencesStore.themeMode.collect { mode ->
                 _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+
+        viewModelScope.launch {
+            appPreferencesStore.accentPalette.collect { palette ->
+                _uiState.update { it.copy(accentPalette = palette) }
             }
         }
 
@@ -106,6 +115,10 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         appPreferencesStore.setThemeMode(mode)
+    }
+
+    fun setAccentPalette(palette: AccentPalette) {
+        appPreferencesStore.setAccentPalette(palette)
     }
 
     fun refreshAll() {

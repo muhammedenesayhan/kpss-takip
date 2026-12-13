@@ -2,7 +2,7 @@
 
 Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/B), memur, sürekli işçi (4/D) ve geçici işçi alım ilanlarını resmî kaynaklardan otomatik tarayan; **lise / ortaöğretim mezunlarının** başvurabileceği (**KPSS P94 — taban puan sınırı olmaksızın** ve **KPSS şartı aranmayan**) kadroları ayıklayan modüler Python + FastAPI + PostgreSQL + Alembic backend sistemi.
 
-> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen), **Aşama 5.6** (`DESIGN.md` Tasarım Sistemi, Kurum Odaklı Ana Sayfa ve Ayrı Pozisyonlar/İller Kurum Detay Ekranı) ve **Aşama 5.7** (Onboarding, `Bana Uygun` Filtre, Tema Seçici, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi `0008` & Scraper Sağlık CLI) **`feature/stage-5-ux-polish-and-reports`** dalında doğrulanmıştır (**117/117** Python testi, **42/42** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
+> **Sürüm & Mimari Durumu:** Mevcut çalışan `v1.0.0` Python tarama ve sınıflandırma tabanı (`main`) dokunulmadan korunarak; **Aşama 1–5.4** (`develop@v2.0.0-rc.1`) üzerine **Aşama 5.5** (Parola Sıfırlama + E-posta Doğrulama, Alembic `0007`, Infinite Scroll, Adaptive İkon, Splash Screen), **Aşama 5.6** (`DESIGN.md` Tasarım Sistemi, Kurum Odaklı Ana Sayfa ve Kurum Detay Ekranı), **Aşama 5.7** (Onboarding, `Bana Uygun` Filtre, Paylaş/Takvim, Shimmer, Hatalı İlan Bildirimi `0008` & Scraper Sağlık CLI) ve **Aşama 5.8** (`DESIGN.md` v3.0 Benchmark, Çevrimdışı `Plus Jakarta Sans` + `Inter` Yazı Tipleri, 4 Canlı Renk Paleti & Gerçek AMOLED Saf Siyah Modu) **`feature/stage-5-design-language-oled`** dalında doğrulanmıştır (**117/117** Python testi, **46/46** Android JVM testi, Python CI & Android CI yeşil). Final `v2.0.0` (`main`) yayını canlı bulut PostgreSQL + Firebase kurulumu ve açık kullanıcı onayı sonrası yapılacaktır.
 
 ---
 
@@ -10,7 +10,7 @@ Türkiye'nin **81 ilinde** yayımlanan kamu personeli, sözleşmeli personel (4/
 
 ```text
 kpss-takip/
-├── DESIGN.md                        # Kamu Fırsat Tasarım Sistemi (VoltAgent/awesome-design-md standardı)
+├── DESIGN.md                        # Kamu Fırsat Tasarım Sistemi v3.0 (awesome-design-md/InspoAI/Figma benchmark, 4 mod & 4 palet)
 ├── alembic.ini                      # Alembic yapılandırması (URL hardcoded değildir)
 ├── android/                         # Native Android uygulaması (Kotlin + Compose Material 3 + Room + FCM + WorkManager)
 │   ├── README.md                    # Android kurulum, Firebase, ADB deep link, birim test ve APK derleme talimatları
