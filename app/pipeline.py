@@ -3,15 +3,21 @@ from __future__ import annotations
 
 import json
 import logging
-import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import func, select
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from .classifier import ClassificationResult, classify_listing
-from .config import get_settings
+from .config import (
+    FCM_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+    get_settings,
+)
+from .core.locks import acquire_scan_lock, is_scan_lock_held
 from .db import init_db, session_scope
 from .dedup import (
     SOURCE_PRIORITY,
@@ -32,8 +38,10 @@ from .models import (
     ProcessedDocument,
     ScanRun,
     SourceStatus,
+    utcnow_naive,
 )
 from .notifier import send_and_record_daily_report
+from .services.listing_enrichment import apply_structured_fields
 from .telegram_notifier import send_and_record_telegram_report
 from .schemas import RawListing
 from .scrapers.base import ScrapeOutcome
@@ -48,15 +56,14 @@ from .utils import BELIRTILMEMIS, make_uid, sha256_text, tr_lower
 
 logger = logging.getLogger(__name__)
 
-_SCAN_LOCK = threading.Lock()
 
-
-def is_scan_running() -> bool:
-    return _SCAN_LOCK.locked()
+def is_scan_running(target_engine: Engine | None = None) -> bool:
+    """Yerel SQLite veya dağıtık PostgreSQL (pg_locks) tarama kilidinin durumunu döndürür."""
+    return is_scan_lock_held(engine=target_engine)
 
 
 def _record_source_status(session: Session, outcome: ScrapeOutcome, duration_ms: int) -> None:
-    now_utc = datetime.utcnow()
+    now_utc = utcnow_naive()
     row = session.get(SourceStatus, outcome.source_name)
     if row is None:
         row = SourceStatus(name=outcome.source_name, display_name=outcome.display_name)
@@ -98,6 +105,7 @@ def _handle_cancellation_notice(session: Session, raw: RawListing) -> int:
             c.status = ST_CANCELLED
             c.status_notified_at = None
             c.verification_note = f"İptal duyurusu tespit edildi ({raw.official_url})"
+            c.updated_at = datetime.now(timezone.utc)
             affected += 1
     return affected
 
@@ -115,10 +123,13 @@ def _upsert_listing(
     fp = build_fingerprint(raw.institution, raw.title, cls.position_summary, cls.end_date)
 
     if existing is not None:
+        now_aware = now_utc.replace(tzinfo=timezone.utc) if now_utc.tzinfo is None else now_utc.astimezone(timezone.utc)
         existing.last_seen_at = now_utc
         existing.last_checked_at = now_utc
-        if existing.status not in (ST_CANCELLED,):
+        status_changed = False
+        if existing.status not in (ST_CANCELLED,) and existing.status != cls.status:
             existing.status = cls.status
+            status_changed = True
         if existing.content_hash != c_hash:
             existing.title = raw.title or existing.title
             existing.institution = raw.institution or existing.institution
@@ -139,6 +150,9 @@ def _upsert_listing(
             existing.eligibility_reasons = "; ".join(cls.reasons)
             existing.content_hash = c_hash
             existing.updated_content_at = now_utc
+            apply_structured_fields(existing, now_utc=now_aware, force_touch_updated_at=True)
+        elif status_changed or existing.updated_at is None:
+            apply_structured_fields(existing, now_utc=now_aware, force_touch_updated_at=status_changed)
         return existing, False
 
     # Yeni kayıt: kaynaklar arası kopya kontrolü
@@ -192,6 +206,8 @@ def _upsert_listing(
         last_seen_at=now_utc,
         last_checked_at=now_utc,
     )
+    now_aware = now_utc.replace(tzinfo=timezone.utc) if now_utc.tzinfo is None else now_utc.astimezone(timezone.utc)
+    apply_structured_fields(row, now_utc=now_aware, force_touch_updated_at=True)
     session.add(row)
     session.flush()
 
@@ -221,20 +237,24 @@ def _refresh_lifecycle_statuses(
 ) -> None:
     """Süresi dolan aktif ilanları 'süresi doldu', tam liste veren kaynaklardan erken kalkanları 'yayından kaldırıldı' yapar."""
     now_naive = now_local.replace(tzinfo=None)
+    now_aware = datetime.now(timezone.utc)
     active_rows = session.scalars(
         select(Listing).where(Listing.status.in_([ST_ACTIVE, ST_UPCOMING]))
     ).all()
     for item in active_rows:
         if item.end_date is not None and item.end_date < now_naive:
             item.status = ST_EXPIRED
+            item.updated_at = now_aware
             continue
         if item.start_date is not None and item.start_date <= now_naive and item.status == ST_UPCOMING:
             item.status = ST_ACTIVE
+            item.updated_at = now_aware
         src_active = active_sets.get(item.source)
         if src_active is not None and len(src_active) >= 5 and item.external_id not in src_active:
             if item.end_date is None or item.end_date > now_naive:
                 item.status = ST_REMOVED
                 item.status_notified_at = None
+                item.updated_at = now_aware
 
 
 def run_full_scan(
@@ -242,24 +262,40 @@ def run_full_scan(
     trigger: str = "manual",
     send_email: bool = True,
     send_telegram: bool = True,
+    send_fcm: bool = False,
+    include_fcm_daily_digest: bool = False,
+    fcm_transport=None,
     only_sources: set[str] | None = None,
+    target_engine: Engine | None = None,
 ) -> dict:
-    """Tüm etkin kaynakları tarar, filtreler, tekilleştirir, kaydeder ve gerekirse günlük e-postayı gönderir."""
-    if not _SCAN_LOCK.acquire(blocking=False):
-        return {"status": "busy", "message": "Başka bir tarama şu anda devam ediyor."}
+    """Tüm etkin kaynakları dağıtık kilit altında tarar, filtreler, tekilleştirir ve kaydeder."""
+    with acquire_scan_lock(engine=target_engine) as scan_lock:
+        if not scan_lock.acquired:
+            logger.warning(
+                "Tarama atlandı: dağıtık kilit başka bir süreç/worker tarafından tutuluyor "
+                "(backend=%s, lock_key=%s, trigger=%s).",
+                scan_lock.backend,
+                scan_lock.lock_key,
+                trigger,
+            )
+            return {
+                "status": "skipped_locked",
+                "already_running": True,
+                "lock_backend": scan_lock.backend,
+                "message": "Başka bir tarama şu anda devam ediyor (dağıtık kilit aktif).",
+            }
 
-    init_db()
-    settings = get_settings()
-    now_local = datetime.now(settings.tz)
-    log_lines: list[str] = []
+        init_db(target_engine=target_engine)
+        settings = get_settings()
+        now_local = datetime.now(settings.tz)
+        log_lines: list[str] = []
 
-    try:
-        with session_scope() as session:
+        with session_scope(target_engine=target_engine) as session:
             existing_total = session.scalar(select(func.count(Listing.id))) or 0
             first_run = existing_total == 0
             known_urls = set(session.scalars(select(ProcessedDocument.url)).all())
 
-            scan_run = ScanRun(trigger=trigger, started_at=datetime.utcnow(), status="running")
+            scan_run = ScanRun(trigger=trigger, started_at=utcnow_naive(), status="running")
             session.add(scan_run)
             session.flush()
             run_id = scan_run.id
@@ -336,12 +372,23 @@ def run_full_scan(
         found_count = 0
         new_count = 0
         new_eligible_count = 0
+        new_eligible_ids: list[int] = []
         error_count = 0
         email_result: dict = {"sent": False, "error": "E-posta gönderimi istenmedi"}
         telegram_result: dict = {"sent": False, "error": "Telegram gönderimi istenmedi"}
+        fcm_result: dict = {
+            "status": "not_requested",
+            "candidates": 0,
+            "claimed": 0,
+            "sent": 0,
+            "skipped_duplicate": 0,
+            "token_invalid": 0,
+            "failed": 0,
+            "disabled_devices": 0,
+        }
 
-        with session_scope() as session:
-            now_utc = datetime.utcnow()
+        with session_scope(target_engine=target_engine) as session:
+            now_utc = utcnow_naive()
             now_local = datetime.now(settings.tz)
 
             for out, dt_ms in outcomes:
@@ -382,49 +429,71 @@ def run_full_scan(
                         new_count += 1
                         if row.eligibility in (ELIGIBLE, ATTENTION) and row.verified:
                             new_eligible_count += 1
+                            if row.id is not None:
+                                new_eligible_ids.append(row.id)
 
             _refresh_lifecycle_statuses(session, now_local, active_sets)
             session.flush()
 
-            will_send_email = send_email and settings.email_configured
-            will_send_tg = send_telegram and settings.telegram_configured
+            if not settings.enable_legacy_notifications:
+                if send_telegram:
+                    telegram_result = {
+                        "sent": False,
+                        "disabled": True,
+                        "reason": LEGACY_NOTIFICATIONS_DISABLED_CODE,
+                        "error": LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+                    }
+                if send_email:
+                    email_result = {
+                        "sent": False,
+                        "disabled": True,
+                        "reason": LEGACY_NOTIFICATIONS_DISABLED_CODE,
+                        "error": LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+                    }
+                if send_telegram or send_email:
+                    log_lines.append(
+                        f"[BİLDİRİM] {LEGACY_NOTIFICATIONS_DISABLED_CODE} (ENABLE_LEGACY_NOTIFICATIONS=false)"
+                    )
+            else:
+                will_send_email = send_email and settings.email_configured
+                will_send_tg = send_telegram and settings.telegram_configured
 
-            if will_send_tg:
-                telegram_result = send_and_record_telegram_report(
-                    session,
-                    kind="telegram",
-                    mark_notified=not will_send_email,
-                )
-                log_lines.append(
-                    f"[TELEGRAM] gönderildi={telegram_result['sent']} parça={telegram_result.get('chunks', 0)} "
-                    f"sayaçlar={telegram_result['counts']} {telegram_result['error']}"
-                )
-            elif send_telegram and not will_send_email:
-                telegram_result = {"sent": False, "error": "TELEGRAM_BOT_TOKEN veya TELEGRAM_CHAT_ID tanımlı değil"}
+                if will_send_tg:
+                    telegram_result = send_and_record_telegram_report(
+                        session,
+                        kind="telegram",
+                        mark_notified=not will_send_email,
+                    )
+                    log_lines.append(
+                        f"[TELEGRAM] gönderildi={telegram_result['sent']} parça={telegram_result.get('chunks', 0)} "
+                        f"sayaçlar={telegram_result['counts']} {telegram_result['error']}"
+                    )
+                elif send_telegram and not will_send_email:
+                    telegram_result = {"sent": False, "error": "TELEGRAM_BOT_TOKEN veya TELEGRAM_CHAT_ID tanımlı değil"}
 
-            if will_send_email:
-                email_result = send_and_record_daily_report(session, kind="daily", mark_notified=True)
-                log_lines.append(
-                    f"[E-POSTA] gönderildi={email_result['sent']} konu='{email_result['subject']}' "
-                    f"sayaçlar={email_result['counts']} {email_result['error']}"
-                )
-                # E-posta başarısız ama Telegram başarılı olduysa mükerrer bildirim gitmesin diye işaretle
-                if not email_result.get("sent") and telegram_result.get("sent"):
-                    from .notifier import build_daily_report_payload
-                    p = build_daily_report_payload(session)
-                    now_m = datetime.utcnow()
-                    for it in p["refs"]["new"]:
-                        it.notified_new_at = now_m
-                    for it in p["refs"]["rem3"]:
-                        it.reminder3_sent_at = now_m
-                    for it in p["refs"]["rem1"]:
-                        it.reminder1_sent_at = now_m
-                    for it in p["refs"]["cancelled"]:
-                        it.status_notified_at = now_m
+                if will_send_email:
+                    email_result = send_and_record_daily_report(session, kind="daily", mark_notified=True)
+                    log_lines.append(
+                        f"[E-POSTA] gönderildi={email_result['sent']} konu='{email_result['subject']}' "
+                        f"sayaçlar={email_result['counts']} {email_result['error']}"
+                    )
+                    # E-posta başarısız ama Telegram başarılı olduysa mükerrer bildirim gitmesin diye işaretle
+                    if not email_result.get("sent") and telegram_result.get("sent"):
+                        from .notifier import build_daily_report_payload
+                        p = build_daily_report_payload(session)
+                        now_m = utcnow_naive()
+                        for it in p["refs"]["new"]:
+                            it.notified_new_at = now_m
+                        for it in p["refs"]["rem3"]:
+                            it.reminder3_sent_at = now_m
+                        for it in p["refs"]["rem1"]:
+                            it.reminder1_sent_at = now_m
+                        for it in p["refs"]["cancelled"]:
+                            it.status_notified_at = now_m
 
             run_row = session.get(ScanRun, run_id)
             if run_row:
-                run_row.finished_at = datetime.utcnow()
+                run_row.finished_at = utcnow_naive()
                 run_row.found_count = found_count
                 run_row.new_count = new_count
                 run_row.new_eligible_count = new_eligible_count
@@ -433,16 +502,49 @@ def run_full_scan(
                 run_row.status = "partial" if error_count > 0 else "success"
                 run_row.log = "\n".join(log_lines)[:30000]
 
+        # Tarama ve yaşam döngüsü commit edildikten sonra (hâlâ dağıtık kilit altında) FCM push dağıtımı
+        if send_fcm:
+            if not settings.enable_fcm_notifications:
+                fcm_result = {
+                    "status": FCM_DISABLED_CODE,
+                    "candidates": 0,
+                    "claimed": 0,
+                    "sent": 0,
+                    "skipped_duplicate": 0,
+                    "token_invalid": 0,
+                    "failed": 0,
+                    "disabled_devices": 0,
+                }
+                log_lines.append(f"[FCM] {FCM_DISABLED_CODE} (ENABLE_FCM_NOTIFICATIONS=false)")
+            else:
+                from .notifications.fcm_service import FcmNotificationService
+
+                fcm_service = FcmNotificationService(
+                    engine=target_engine,
+                    transport=fcm_transport,
+                    settings=settings,
+                )
+                fcm_result = fcm_service.dispatch_from_database(
+                    new_listing_ids=new_eligible_ids,
+                    include_daily_digest=include_fcm_daily_digest,
+                )
+                log_lines.append(
+                    f"[FCM] durum={fcm_result.get('status')} gönderildi={fcm_result.get('sent', 0)} "
+                    f"atlanan_mükerrer={fcm_result.get('skipped_duplicate', 0)} "
+                    f"geçersiz_token={fcm_result.get('token_invalid', 0)} "
+                    f"hata={fcm_result.get('failed', 0)}"
+                )
+
         return {
             "status": "ok",
             "run_id": run_id,
+            "lock_backend": scan_lock.backend,
             "found_count": found_count,
             "new_count": new_count,
             "new_eligible_count": new_eligible_count,
             "error_count": error_count,
             "telegram": telegram_result,
             "email": email_result,
+            "fcm": fcm_result,
             "log": log_lines,
         }
-    finally:
-        _SCAN_LOCK.release()

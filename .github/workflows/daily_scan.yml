@@ -1,20 +1,23 @@
-name: Gunluk KPSS Ortaogretim Kamu Ilanlari (09.00 TR)
+name: Gunluk Kamu Ilanlari Taramasi (PostgreSQL - 09.00 TR)
 
 on:
   schedule:
     # Türkiye kalıcı UTC+3'tedir. 05:55 UTC = 08:55 Türkiye saati.
-    # ~2-3 dakikalık tarama sonrası rapor tam ~09.00 civarında Telegram'a ulaşır.
     - cron: "55 5 * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: "Çalıştırma modu (full: tam tarama + Telegram, test: sadece bağlantı testi)"
+        description: "Çalıştırma modu (scan: PostgreSQL tarama, db_check: sadece bağlantı + Alembic kontrolü)"
         required: true
-        default: "full"
+        default: "scan"
         type: choice
         options:
-          - full
-          - test
+          - scan
+          - db_check
+
+concurrency:
+  group: daily-public-listings-scan
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -26,22 +29,35 @@ jobs:
     env:
       TZ: Europe/Istanbul
       PYTHONIOENCODING: utf-8
+      APP_ENV: production
       RUN_SCHEDULER: "false"
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      # İsteğe bağlı: E-posta da almak isterseniz bu Secret'ları doldurabilirsiniz
-      SMTP_HOST: ${{ secrets.SMTP_HOST || 'smtp.gmail.com' }}
-      SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
-      SMTP_SECURITY: ${{ secrets.SMTP_SECURITY || 'starttls' }}
-      SMTP_USER: ${{ secrets.SMTP_USER }}
-      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-      MAIL_TO: ${{ secrets.MAIL_TO }}
-      # İsteğe bağlı: Harici PostgreSQL (ör. ücretsiz Neon/Supabase) kullanmak isterseniz
+      CATCH_UP_MISSED_RUN: "false"
+      AUTO_CREATE_TABLES: "false"
+      API_DOCS_ENABLED: "false"
+      ENABLE_LEGACY_NOTIFICATIONS: "false"
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ENABLE_FCM_NOTIFICATIONS: ${{ secrets.ENABLE_FCM_NOTIFICATIONS }}
+      FIREBASE_CREDENTIALS_JSON: ${{ secrets.FIREBASE_CREDENTIALS_JSON }}
 
     steps:
       - name: Kodu indir
         uses: actions/checkout@v4
+
+      - name: PostgreSQL DATABASE_URL ön kontrolü (SQLite cache devre dışı)
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL GitHub Secret tanımlı değil. Üretim taraması PostgreSQL bağlantısı olmadan başlatılmaz."
+            exit 1
+          fi
+          case "$DATABASE_URL" in
+            postgres://*|postgresql://*|postgresql+psycopg://*)
+              echo "PostgreSQL DATABASE_URL biçimi doğrulandı (kimlik bilgileri gizli tutulur)."
+              ;;
+            *)
+              echo "::error::DATABASE_URL geçerli bir PostgreSQL bağlantı adresi değil (SQLite üretimde yasaktır)."
+              exit 1
+              ;;
+          esac
 
       - name: Python 3.12 kur
         uses: actions/setup-python@v5
@@ -54,38 +70,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Önceki veritabanı durumunu geri yükle (mükerrer bildirimi önler)
-        uses: actions/cache/restore@v4
-        with:
-          path: data/kpss.db
-          key: kpss-db-${{ github.run_id }}
-          restore-keys: |
-            kpss-db-
-
-      - name: Telegram bağlantı testi (sadece mode=test seçildiyse)
-        if: ${{ github.event.inputs.mode == 'test' }}
+      - name: Veritabanı bağlantısı ve Alembic migrasyonlarını doğrula
         run: |
-          python -u cli.py --test-telegram
+          python -c "from app.db import check_db_connection; ok, detail = check_db_connection(); print('DB Check:', detail); assert ok, detail"
+          alembic upgrade head
+          alembic current
 
-      - name: Kamu ilanlarını tara ve Telegram bildirimi gönder
-        if: ${{ github.event.inputs.mode != 'test' }}
+      - name: Kamu ilanlarını tara ve PostgreSQL veritabanına kaydet
+        if: ${{ github.event.inputs.mode != 'db_check' }}
         run: |
-          python -u cli.py --scan --notify --preview-email --preview-telegram
-
-      - name: Güncel veritabanı durumunu kaydet
-        if: ${{ always() && github.event.inputs.mode != 'test' }}
-        uses: actions/cache/save@v4
-        with:
-          path: data/kpss.db
-          key: kpss-db-${{ github.run_id }}
-
-      - name: Günlük HTML ve Telegram rapor arşivini sakla (14 gün)
-        if: ${{ always() && github.event.inputs.mode != 'test' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: gunluk-kpss-raporu-${{ github.run_number }}
-          path: |
-            data/son_rapor_onizleme.html
-            data/son_telegram_onizleme.txt
-          retention-days: 14
-          if-no-files-found: ignore
+          # Eski Telegram ve SMTP kanalları yapısal olarak kapalıdır (ENABLE_LEGACY_NOTIFICATIONS=false).
+          # Yalnızca GitHub Secrets üzerinden ENABLE_FCM_NOTIFICATIONS=true ve FIREBASE_CREDENTIALS_JSON
+          # birlikte tanımlanmışsa Android FCM push dağıtımı (--notify-fcm) çalıştırılır.
+          if [ "${ENABLE_FCM_NOTIFICATIONS}" = "true" ] && [ -n "${FIREBASE_CREDENTIALS_JSON}" ]; then
+            echo "FCM push bildirimleri etkin; PostgreSQL tarama + Android FCM dağıtımı başlatılıyor."
+            python -u cli.py --scan --notify-fcm
+          else
+            echo "FCM yapılandırılmadı veya devre dışı; yalnızca PostgreSQL tarama ve kayıt çalıştırılıyor (0 dış bildirim)."
+            python -u cli.py --scan
+          fi

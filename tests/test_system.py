@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.classifier import classify_listing
 from app.db import Base
-from app.models import ATTENTION, ELIGIBLE, INELIGIBLE, NOT_JOB, ST_ACTIVE, Listing
+from app.models import ATTENTION, ELIGIBLE, INELIGIBLE, NOT_JOB, ST_ACTIVE, Listing, utcnow_naive
 from app.notifier import build_daily_report_payload
 from app.pipeline import _upsert_listing
 from app.schemas import RawListing, RawPosition
@@ -198,7 +198,7 @@ def test_dedup_and_email_lifecycle():
             raw_text="Ortaöğretim kurumlarının herhangi bir alanından mezun olmak. KPSS P94 en az 70 puan.",
         )
         c1 = classify_listing(r1, now_local=now_local)
-        row1, is_new1 = _upsert_listing(s, r1, c1, datetime.utcnow())
+        row1, is_new1 = _upsert_listing(s, r1, c1, utcnow_naive())
         assert is_new1 and row1.duplicate_of is None
 
         # Aynı ilanın Resmî Gazete kopyası -> duplicate_of olarak bağlanmalı!
@@ -213,7 +213,7 @@ def test_dedup_and_email_lifecycle():
             raw_text="Ortaöğretim kurumlarının herhangi bir alanından mezun olmak. KPSS P94 en az 70 puan.",
         )
         c1_rg = classify_listing(r1_rg, now_local=now_local)
-        row1_rg, _ = _upsert_listing(s, r1_rg, c1_rg, datetime.utcnow())
+        row1_rg, _ = _upsert_listing(s, r1_rg, c1_rg, utcnow_naive())
         assert row1_rg.duplicate_of == row1.id
 
         # Aynı kurumun FARKLI kadrosu (Şoför) aynı tarihte bitse bile BİRLEŞTİRİLMEMELİ!
@@ -228,7 +228,7 @@ def test_dedup_and_email_lifecycle():
             raw_text="Ortaöğretim mezunu. KPSS P94 en az 70 puan. B sınıfı sürücü belgesi şartı.",
         )
         c2 = classify_listing(r2, now_local=now_local)
-        row2, _ = _upsert_listing(s, r2, c2, datetime.utcnow())
+        row2, _ = _upsert_listing(s, r2, c2, utcnow_naive())
         assert row2.duplicate_of is None
         s.commit()
 
@@ -241,8 +241,8 @@ def test_dedup_and_email_lifecycle():
         assert "yeni bir kamu personeli alım ilanı bulunamadı" not in p_day1["text_body"]
 
         # Bildirildi olarak işaretle -> Ertesi taramada aynı ilan tekrar YENİ (A) olmamalı, B'ye geçmeli!
-        row1.notified_new_at = datetime.utcnow()
-        row2.notified_new_at = datetime.utcnow()
+        row1.notified_new_at = utcnow_naive()
+        row2.notified_new_at = utcnow_naive()
         s.commit()
 
         p_day2 = build_daily_report_payload(s, now_local=now_local)
@@ -264,24 +264,35 @@ def test_dedup_and_email_lifecycle():
         assert "yeni bir kamu personeli alım ilanı bulunamadı" in tg_chunks_day2[0]
 
 
-def test_web_endpoints(monkeypatch):
-    monkeypatch.setenv("RUN_SCHEDULER", "false")
+def test_web_endpoints(monkeypatch, tmp_path):
     from app.config import get_settings
+    from app.db import configure_database
+
+    iso_url = f"sqlite:///{(tmp_path / 'web_endpoints_test.db').as_posix()}"
+    monkeypatch.setenv("RUN_SCHEDULER", "false")
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("DATABASE_URL", iso_url)
     get_settings.cache_clear()
+    configure_database(iso_url)
     from app.main import app
 
-    with TestClient(app) as client:
-        r = client.get("/healthz")
-        assert r.status_code == 200
-        assert r.json()["status"] == "ok"
+    try:
+        with TestClient(app) as client:
+            r = client.get("/healthz")
+            assert r.status_code == 200
+            assert r.json()["status"] == "ok"
 
-        r_dash = client.get("/")
-        assert r_dash.status_code == 200
-        assert "KPSS Ortaöğretim" in r_dash.text
+            r_dash = client.get("/")
+            assert r_dash.status_code == 200
+            assert "KPSS Ortaöğretim" in r_dash.text
 
-        r_src = client.get("/sources")
-        assert r_src.status_code == 200
+            r_src = client.get("/sources")
+            assert r_src.status_code == 200
 
-        r_prev = client.get("/email-preview")
-        assert r_prev.status_code == 200
-        assert "KPSS ORTAÖĞRETİM | Günlük Kamu İlanları" in r_prev.text
+            r_prev = client.get("/email-preview")
+            assert r_prev.status_code == 200
+            assert "KPSS ORTAÖĞRETİM | Günlük Kamu İlanları" in r_prev.text
+    finally:
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        get_settings.cache_clear()
+        configure_database()

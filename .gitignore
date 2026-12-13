@@ -1,12 +1,58 @@
+# Gizli yapılandırma ve ortam dosyaları (ASLA Git'e eklenmez)
 .env
-__pycache__/
-*.pyc
-.pytest_cache/
-.venv/
-venv/
+.env.*
+!.env.example
+
+# Veritabanı dosyaları ve yedekler (ASLA Git'e eklenmez)
+backups/
+*.dump
+*.sql
+*.sql.gz
+*.sql.gpg
+*.sql.age
+*.bak
+*.sqlite
+*.sqlite3
 data/*.db
 data/*.db-shm
 data/*.db-wal
 data/*.html
 data/*.txt
+
+# Firebase, sertifika ve Android imzalama anahtarları (ASLA Git'e eklenmez)
+*firebase*.json
+*service-account*.json
+*service_account*.json
+google-services.json
+google-services-*.json
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+local.properties
+
+# Python & test geçici dosyaları
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+
+# Android derleme çıktıları ve yerel ayarlar (ASLA Git'e eklenmez)
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+
+# Geçici yerel klasörler
 github-yukle/

@@ -1,0 +1,66 @@
+{% extends "legal_base.html" %}
+{% block content %}
+<h1>6698 Sayılı KVKK Aydınlatma Metni</h1>
+<p>
+  Bu aydınlatma metni, 6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") Madde 10 uyarınca
+  <strong>Kamu Fırsat</strong> mobil uygulaması ve arka uç hizmetleri kapsamında işlenen kişisel veriler
+  hakkında kullanıcıları şeffaf biçimde bilgilendirmek amacıyla hazırlanmıştır.
+</p>
+
+<h2>1. İşlenen Kişisel Veri Kategorileri ve Amaçları</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Veri Kategorisi</th>
+      <th>Kapsam</th>
+      <th>İşleme Amacı</th>
+      <th>Saklama Süresi</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Kimlik &amp; İletişim</td>
+      <td>E-posta adresi, ad soyad, Argon2id parola özeti</td>
+      <td>Üyelik oluşturma, kimlik doğrulama ve oturum güvenliği</td>
+      <td>Hesap silinene kadar (silmede anında yok edilir)</td>
+    </tr>
+    <tr>
+      <td>Tercih &amp; Favoriler</td>
+      <td>Seçili iller, KPSS puan türü/puanı, favori ilanlar ve kullanıcı notları</td>
+      <td>Kişiselleştirilmiş kamu ilanı filtreleme ve takip</td>
+      <td>Hesap silinene kadar (<code>ON DELETE CASCADE</code>)</td>
+    </tr>
+    <tr>
+      <td>Cihaz &amp; Bildirim</td>
+      <td>Cihaz kurulum UUID, FCM token, teslimat geçmişi</td>
+      <td>Yeni ilan, son 1–3 gün, iptal ve günlük 09.00 push bildirimleri</td>
+      <td>Cihaz verisi/hesap silinene kadar (pasif kayıtlar 90–180 gün)</td>
+    </tr>
+    <tr>
+      <td>İşlem Güvenliği</td>
+      <td>SHA-256 oturum özeti, PII'siz güvenlik denetim olayı, IP</td>
+      <td>Yetkisiz erişim, IDOR ve kaba kuvvet saldırılarının önlenmesi</td>
+      <td>Oturumlar 30–90 gün; PII'siz denetim kayıtları 180–365 gün</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. Kişisel Verilerin Toplanma Yöntemi ve Hukuki Sebebi</h2>
+<p>
+  Kişisel verileriniz yalnızca Kamu Fırsat Android uygulaması üzerinden kullanıcının kendi beyanı ve işlemi
+  sonucunda elektronik ortamda toplanır; KVKK Madde 5/2-c (hizmetin doğrudan ifası), Madde 5/2-ç (hukuki
+  yükümlülük) ve Madde 5/2-f (bilgi güvenliğinin sağlanması) hukuki sebeplerine dayanılarak işlenir.
+</p>
+
+<h2>3. KVKK Madde 11 Kapsamındaki Haklarınız</h2>
+<ul>
+  <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme ve bilgi talep etme,</li>
+  <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+  <li>Eksik veya yanlış işlenmiş verilerin uygulama içi <strong>Ayarlar &gt; Profil</strong> üzerinden düzeltilmesini sağlama,</li>
+  <li>KVKK Madde 7 kapsamında cihaz/bildirim verilerinizi veya hesabınızı tüm ilişkili verilerle kalıcı olarak silme.</li>
+</ul>
+<div class="box">
+  <strong>Doğrudan Silme İşlemi:</strong> Cihaz verisi silme ve kalıcı hesap silme adımları için
+  <a href="/legal/delete-account">Hesap ve Veri Silme</a> sayfasına geçebilirsiniz.
+</div>
+{% endblock %}

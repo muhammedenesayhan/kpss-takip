@@ -20,8 +20,10 @@ _scheduler: BackgroundScheduler | None = None
 
 
 def _scheduled_job() -> None:
-    logger.info("Günlük 09.00 zamanlanmış kamu ilan taraması başlatılıyor...")
-    res = run_full_scan(trigger="schedule", send_email=True, send_telegram=True)
+    settings = get_settings()
+    legacy_on = settings.enable_legacy_notifications
+    logger.info("Günlük 09.00 zamanlanmış kamu ilan taraması başlatılıyor (legacy_notify=%s)...", legacy_on)
+    res = run_full_scan(trigger="schedule", send_email=legacy_on, send_telegram=legacy_on)
     logger.info("Günlük tarama tamamlandı: %s", res.get("status"))
 
 
@@ -43,7 +45,9 @@ def _catch_up_if_needed() -> None:
         any_run = session.scalars(select(ScanRun).order_by(ScanRun.id.desc()).limit(1)).first()
 
     should_run = False
-    notify_configured = settings.telegram_configured or settings.email_configured
+    notify_configured = settings.enable_legacy_notifications and (
+        settings.telegram_configured or settings.email_configured
+    )
     send_notify = False
     if any_run is None:
         # İlk kurulumda veritabanını hemen gerçek ilanlarla doldur

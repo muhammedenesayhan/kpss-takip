@@ -15,7 +15,11 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import get_settings
+from .config import (
+    LEGACY_NOTIFICATIONS_DISABLED_CODE,
+    LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+    get_settings,
+)
 from .models import (
     ATTENTION,
     ELIGIBLE,
@@ -25,6 +29,7 @@ from .models import (
     ST_UPCOMING,
     EmailLog,
     Listing,
+    utcnow_naive,
 )
 from .utils import BELIRTILMEMIS, format_dt_tr
 
@@ -263,6 +268,10 @@ def _render_plain_text(subject: str, sections: dict[str, list[dict]], has_any_ne
 def send_smtp_email(subject: str, html_body: str, text_body: str, recipients: list[str] | None = None) -> tuple[bool, str]:
     """SMTP üzerinden HTML + Plain-Text çok parçalı e-posta gönderir."""
     settings = get_settings()
+    if not settings.enable_legacy_notifications:
+        logger.info("SMTP gönderimi engellendi: %s", LEGACY_NOTIFICATIONS_DISABLED_CODE)
+        return False, f"{LEGACY_NOTIFICATIONS_DISABLED_CODE}: {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"
+
     to_list = recipients or settings.recipients
 
     if not settings.email_configured or not to_list:
@@ -305,10 +314,21 @@ def send_and_record_daily_report(
 ) -> dict:
     """Günlük raporu oluşturur, SMTP ile gönderir ve başarılıysa bildirim işaretlerini günceller."""
     settings = get_settings()
+    if not settings.enable_legacy_notifications:
+        logger.info("Eski SMTP günlük rapor gönderimi engellendi (%s).", LEGACY_NOTIFICATIONS_DISABLED_CODE)
+        return {
+            "sent": False,
+            "disabled": True,
+            "reason": LEGACY_NOTIFICATIONS_DISABLED_CODE,
+            "error": LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
+            "subject": "",
+            "counts": {},
+        }
+
     payload = build_daily_report_payload(session)
     ok, err = send_smtp_email(payload["subject"], payload["html_body"], payload["text_body"])
 
-    now_utc = datetime.utcnow()
+    now_utc = utcnow_naive()
     log_row = EmailLog(
         sent_at=now_utc,
         kind=kind,
