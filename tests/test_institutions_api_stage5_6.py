@@ -509,7 +509,9 @@ def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregat
         ("SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ", "selcuk.edu.tr", "university", True),
         ("ALANYA ALAADDİN KEYKUBAT ÜNİVERSİTESİ REKTÖRLÜĞÜ", "alanya.edu.tr", "university", True),
         ("İSTANBUL ÜNİVERSİTESİ-CERRAHPAŞA REKTÖRLÜĞÜ", "iuc.edu.tr", "university", True),
-        ("SİVAS BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ REKTÖRLÜĞÜ", "sivas.edu.tr", "university", False),
+        ("SİVAS BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ REKTÖRLÜĞÜ", "sivas.edu.tr", "university", True),
+        ("Mardin Artuklu Üniversitesi Rektörlüğünden", "artuklu.edu.tr", "university", True),
+        ("Cumhurbaşkanlığı Siber Güvenlik Başkanlığından", "tccb.gov.tr", "ministry", True),
         ("Türkiye İş Kurumu (İŞKUR)", "iskur.gov.tr", "economy", True),
         ("Helal Akreditasyon Kurumu", "hak.gov.tr", "economy", False),
     ):

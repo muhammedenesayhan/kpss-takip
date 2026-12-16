@@ -166,6 +166,7 @@ class Settings:
     firebase_credentials_file: str = ""
     fcm_max_retries: int = 3
     fcm_batch_size: int = 500
+    fcm_consolidated_digest: bool = True
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_security: str = "starttls"
@@ -304,6 +305,7 @@ def get_settings() -> Settings:
         firebase_credentials_file=os.getenv("FIREBASE_CREDENTIALS_FILE", "").strip(),
         fcm_max_retries=_int(os.getenv("FCM_MAX_RETRIES"), 3, minimum=1, maximum=5),
         fcm_batch_size=_int(os.getenv("FCM_BATCH_SIZE"), 500, minimum=1, maximum=500),
+        fcm_consolidated_digest=_bool(os.getenv("FCM_CONSOLIDATED_DIGEST"), True),
         smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_security=os.getenv("SMTP_SECURITY", "starttls").lower(),

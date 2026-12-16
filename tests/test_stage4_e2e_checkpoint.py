@@ -128,6 +128,7 @@ def _configure_test_env(monkeypatch: pytest.MonkeyPatch, db_url: str, **extra: s
     monkeypatch.setenv("FIREBASE_CREDENTIALS_FILE", "")
     monkeypatch.setenv("FCM_MAX_RETRIES", "3")
     monkeypatch.setenv("FCM_BATCH_SIZE", "500")
+    monkeypatch.setenv("FCM_CONSOLIDATED_DIGEST", "false")
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET)
     monkeypatch.setenv("JWT_ALGORITHM", "HS256")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")

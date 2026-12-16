@@ -138,6 +138,9 @@ class InstitutionGrouperTest {
             "Adalet Bakanlığı",
             "Hakimler ve Savcılar Kurulu",
             "Bandırma Onyedi Eylül Üniversitesi",
+            "Sivas Bilim ve Teknoloji Üniversitesi",
+            "Mardin Artuklu Üniversitesi Rektörlüğünden",
+            "Cumhurbaşkanlığı Siber Güvenlik Başkanlığından",
         )
         verifiedNames.forEach { name ->
             val logo = InstitutionGrouper.resolveLogoUrl(name)
@@ -148,7 +151,7 @@ class InstitutionGrouperTest {
         // Doğrulanmış yüksek çözünürlüklü logosu olmayan kurumlar boş logoUrl döndürmeli (keskin vektörel kategori rozeti için)
         assertEquals(
             "",
-            InstitutionGrouper.resolveLogoUrl("Sivas Bilim ve Teknoloji Üniversitesi"),
+            InstitutionGrouper.resolveLogoUrl("Örnek Yerel Kamu Kurumu"),
         )
 
         // Doğrudan üniversite (.edu.tr) bağlantısından domain çıkarımı
@@ -202,5 +205,23 @@ class InstitutionGrouperTest {
         assertEquals("health", saglikSummary.institutionCategory)
         assertTrue(saglikSummary.logoUrl.startsWith("https://"))
         assertTrue(!saglikSummary.logoUrl.contains("s2/favicons", ignoreCase = true))
+    }
+
+    @Test
+    fun `normalizeName cleans Turkish ablative suffixes and NetworkFactory supports cold starts`() {
+        assertEquals(
+            "Mardin Artuklu Üniversitesi Rektörlüğü",
+            InstitutionGrouper.normalizeName("Mardin Artuklu Üniversitesi Rektörlüğünden"),
+        )
+        assertEquals(
+            "Cumhurbaşkanlığı Siber Güvenlik Başkanlığı",
+            InstitutionGrouper.normalizeName("Cumhurbaşkanlığı Siber Güvenlik Başkanlığından:"),
+        )
+        assertEquals(
+            "ORMAN GENEL MÜDÜRLÜĞÜ",
+            InstitutionGrouper.normalizeName("ORMAN GENEL MÜDÜRLÜĞÜNDEN"),
+        )
+        assertTrue(com.kamufirsat.app.core.network.NetworkFactory.DEFAULT_READ_TIMEOUT_SECONDS >= 60L)
+        assertTrue(com.kamufirsat.app.core.network.NetworkFactory.DEFAULT_CONNECT_TIMEOUT_SECONDS >= 30L)
     }
 }

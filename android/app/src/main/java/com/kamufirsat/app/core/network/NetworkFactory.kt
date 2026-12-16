@@ -40,6 +40,10 @@ data class ApiServiceBundle(
  */
 object NetworkFactory {
 
+    const val DEFAULT_CONNECT_TIMEOUT_SECONDS = 30L
+    const val DEFAULT_READ_TIMEOUT_SECONDS = 60L
+    const val DEFAULT_WRITE_TIMEOUT_SECONDS = 30L
+
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     fun createJson(): Json = Json {
@@ -53,9 +57,9 @@ object NetworkFactory {
         tokenStore: TokenStore,
         sessionEventBus: SessionEventBus,
         isDebug: Boolean,
-        connectTimeoutSeconds: Long = 15L,
-        readTimeoutSeconds: Long = 20L,
-        writeTimeoutSeconds: Long = 20L,
+        connectTimeoutSeconds: Long = DEFAULT_CONNECT_TIMEOUT_SECONDS,
+        readTimeoutSeconds: Long = DEFAULT_READ_TIMEOUT_SECONDS,
+        writeTimeoutSeconds: Long = DEFAULT_WRITE_TIMEOUT_SECONDS,
     ): ApiServiceBundle {
         val normalizedBaseUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         val json = createJson()
@@ -66,6 +70,7 @@ object NetworkFactory {
             .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
 
         if (isDebug) {
             refreshClientBuilder.addInterceptor(createSafeDebugLogger())
@@ -89,6 +94,7 @@ object NetworkFactory {
             .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .addInterceptor(AuthInterceptor(tokenStore))
             .authenticator(authenticator)
 

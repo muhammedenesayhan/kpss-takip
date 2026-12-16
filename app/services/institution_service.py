@@ -85,6 +85,9 @@ _VERIFIED_HIGH_RES_LOGOS: dict[str, str] = {
     "alanya.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
     "iuc.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
     "atk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
+    "sivas.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/4/4c/Sivas_Bilim_ve_Teknoloji_%C3%9Cniversitesi_logosu.png",
+    "artuklu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/2/20/Mardin_Artuklu_University_logo.svg",
+    "tccb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Emblem_of_the_President_of_Turkey.png",
     # Başlıca bakanlıklar ve kamu kurumları
     "saglik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
     "adalet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/db/Logo_of_Ministry_of_Justice_%28Turkey%29.svg",
@@ -124,6 +127,7 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("alanya alaaddin keykubat",), "alanya.edu.tr"),
     (("cerrahpaşa",), "iuc.edu.tr"),
     (("sivas bilim ve teknoloji",), "sivas.edu.tr"),
+    (("mardin artuklu",), "artuklu.edu.tr"),
     # Gelir, Hazine, Maliye ve Denetim Kurumları
     (("gelir idaresi",), "gib.gov.tr"),
     (("tüik", "türkiye istatistik"), "tuik.gov.tr"),
@@ -436,9 +440,33 @@ def resolve_institution_domain_and_logo(
     return domain, logo_url
 
 
+_ABLATIVE_SUFFIX_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
+    ("rektörlüğünden", "Rektörlüğü", "REKTÖRLÜĞÜ"),
+    ("müdürlüğünden", "Müdürlüğü", "MÜDÜRLÜĞÜ"),
+    ("başkanlığından", "Başkanlığı", "BAŞKANLIĞI"),
+    ("bakanlığından", "Bakanlığı", "BAKANLIĞI"),
+    ("komutanlığından", "Komutanlığı", "KOMUTANLIĞI"),
+    ("dekanlığından", "Dekanlığı", "DEKANLIĞI"),
+    ("valiliğinden", "Valiliği", "VALİLİĞİ"),
+    ("kaymakamlığından", "Kaymakamlığı", "KAYMAKAMLIĞI"),
+    ("belediyesinden", "Belediyesi", "BELEDİYESİ"),
+    ("kurumundan", "Kurumu", "KURUMU"),
+    ("enstitüsünden", "Enstitüsü", "ENSTİTÜSÜ"),
+)
+
+
 def normalize_institution_name(raw: str | None) -> str:
-    cleaned = " ".join((raw or "").split()).strip()
-    return cleaned if cleaned else _FALLBACK_INSTITUTION_NAME
+    cleaned = " ".join((raw or "").split()).strip().rstrip(":-–—").strip()
+    if not cleaned:
+        return _FALLBACK_INSTITUTION_NAME
+    low = tr_lower(cleaned)
+    for ablative_low, title_repl, upper_repl in _ABLATIVE_SUFFIX_REPLACEMENTS:
+        if low.endswith(ablative_low) and len(cleaned) > len(ablative_low):
+            tail = cleaned[-len(ablative_low) :]
+            prefix = cleaned[: -len(ablative_low)]
+            repl = upper_repl if tail.isupper() else title_repl
+            return f"{prefix}{repl}"
+    return cleaned
 
 
 def _parse_quota_number(text: str | None) -> int | None:
