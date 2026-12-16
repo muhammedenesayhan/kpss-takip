@@ -32,3 +32,9 @@
 # FCM & WorkManager
 -keep class com.kamufirsat.app.core.push.KamuFirsatMessagingService { *; }
 -keep class com.kamufirsat.app.core.sync.ListingsSyncWorker { *; }
+
+# Google AdMob & UMP (User Messaging Platform)
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.android.ump.**

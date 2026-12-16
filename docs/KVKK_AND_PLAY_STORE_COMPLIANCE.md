@@ -80,6 +80,20 @@ Kamu Fırsat **resmî bir devlet uygulaması değildir**; kamuya açık resmî k
 | 2 | **Hesap Silmeden Cihaz/Push Verisi Silme** | **HAZIR** (`DELETE /api/v1/devices/me`) | Ayarlar > Cihaz ve Bildirim Verilerini Sil seçeneği bağlanacak |
 | 3 | **Harici Web Hesap Silme Sayfası (Play Console URL)** | **PLANLANDI (Aşama 5)** | Play Store *Account Deletion* politikası gereği web üzerinden de hesap silme talebi bağlantısı yayınlanacak |
 | 4 | **Aktarım Sırasında Şifreleme (Encryption in Transit)** | **HAZIR** (Üretimde HTTPS + HSTS + TLS `rediss://`) | Android `network_security_config.xml` (`cleartextTrafficPermitted="false"`) |
-| 5 | **Toplanan Veri Türleri Beyanı (*Data Safety*)** | **BELGELENDİ** (E-posta, ad, opsiyonel KPSS puanı/şehir, cihaz kurulum ID, FCM token; reklam/üçüncü taraf satışı YOK) | Play Console *Data Safety* formuna birebir girilecek |
+| 5 | **Toplanan Veri Türleri Beyanı (*Data Safety*)** | **BELGELENDİ** (E-posta, ad, opsiyonel KPSS puanı/şehir, cihaz kurulum ID, FCM token, Google AdMob `AD_ID` + UMP rızası) | Play Console *Data Safety* formuna birebir girilecek |
 | 6 | **Gizlilik Politikası ve KVKK Aydınlatma URL'si** | **TASLAK HAZIR** (Bu belge temel alınır) | Canlı alan adında HTTPS Gizlilik Politikası & KVKK Aydınlatma sayfası yayımlanacak |
 | 7 | **Güncel Politika Son Kontrolü** | **MANUEL KONTROL ZORUNLU** | Mağaza yayını gününde Google Play *Government Apps* ve *User Data* politikaları son kez doğrulanacak |
+
+---
+
+## 5. Google AdMob, `AD_ID` ve Google Play *Data Safety* (Veri Güvenliği) Uyumu
+
+Kamu Fırsat Android uygulaması, **Google AdMob** ve **Google User Messaging Platform (UMP)** altyapısını veri minimizasyonu ve kullanıcı kontrolü ilkeleriyle uygular:
+
+- **Reklam Kimliği (`AD_ID`) ve İzin:** `AndroidManifest.xml` içinde `com.google.android.gms.permission.AD_ID` tanımlıdır. Reklam kimliği yalnızca Google AdMob SDK tarafından reklam sunumu, sıklık sınırlama ve dolandırıcılık önleme amacıyla işlenir; Kamu Fırsat backend veritabanında **saklanmaz**.
+- **Google UMP Rıza Akışı:** İlk açılışta `UserMessagingPlatform` üzerinden rıza durumu sorgulanır. Kullanıcı kişiselleştirilmiş veya kişiselleştirilmemiş reklam seçebilir ve dilediği zaman **Ayarlar** ekranından rıza tercihini güncelleyebilir (`showPrivacyOptionsForm`).
+- **Yetkilendirilmiş Satıcı Doğrulaması (`app-ads.txt`):** Backend kökünde `GET /app-ads.txt` (`include_in_schema=False`, `Cache-Control: public, max-age=3600`) yayınlanır; `ADMOB_PUBLISHER_ID` (`^pub-\d{10,20}$`) doğrulandığında `google.com, <pub_id>, DIRECT, f08c47fec0942fa0` satırını döndürür.
+- **Google Play *Data Safety* Form Özeti:**
+  - *Device or other IDs (Advertising ID / `AD_ID`):* **Collected / Shared with Google AdMob**, Purpose: **Advertising or marketing**, **Analytics**, **Fraud prevention, security, and compliance**; **Encrypted in transit (HTTPS)**; kullanıcı cihaz ayarları ve UMP üzerinden tercih yönetebilir.
+  - *App activity / Diagnostics (SDK düzeyinde):* Google Mobile Ads SDK tarafından reklam etkileşimi ve çökme/performans ölçümü için şifreli (TLS) iletilir.
+  - Kurulum ve canlıya geçiş adımları için bkz. [docs/ADMOB_SETUP.md](ADMOB_SETUP.md).

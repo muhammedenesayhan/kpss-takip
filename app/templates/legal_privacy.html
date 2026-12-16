@@ -17,7 +17,7 @@
 <p>
   <strong>Toplanmayan Veriler:</strong> T.C. kimlik numarası, telefon numarası, hassas GPS konumu, kişi rehberi,
   kamera/mikrofon verisi veya ödeme/kart bilgisi <strong>toplanmaz</strong>. Kullanıcı verileri üçüncü taraflara
-  satılmaz ve reklam hedeflemesi amacıyla kullanılmaz.
+  satılmaz; uygulama içi reklam gösterimi yalnızca kullanıcının Google UMP rıza tercihine bağlı olarak yürütülür.
 </p>
 
 <h2>2. Teknik Güvenlik Önlemleri</h2>
@@ -27,12 +27,22 @@
   <li><strong>Aktarım Güvenliği (TLS/HTTPS):</strong> Üretim Android derlemesinde düz metin HTTP trafiği kapalıdır (<code>cleartextTrafficPermitted="false"</code>); tüm API iletişimi şifreli HTTPS üzerinden yürütülür.</li>
 </ul>
 
-<h2>3. Üçüncü Taraf Hizmetler</h2>
+<h2>3. Üçüncü Taraf Hizmetler, Google AdMob ve Google UMP Rıza Yönetimi</h2>
 <p>
   Yalnızca Android cihazlara anlık kamu ilanı ve son başvuru tarihi bildirimlerini ulaştırmak amacıyla
   <strong>Google Firebase Cloud Messaging (FCM)</strong> kullanılır. FCM üzerinden gönderilen bildirimler yalnızca
   ilgili cihaz anahtarına ve bildirim metnine/ilan yönlendirme kimliğine dayanır.
 </p>
+<p>
+  Uygulamanın sürdürülebilirliğini sağlamak amacıyla <strong>Google AdMob</strong> üzerinden sınırlı ve kullanıcı
+  deneyimini koruyan reklamlar gösterilebilir. Reklam izinleri ve tercihleri <strong>Google User Messaging Platform
+  (Google UMP)</strong> rıza çerçevesi ile yönetilir:
+</p>
+<ul>
+  <li><strong>Reklam Kimliği (<code>AD_ID</code>):</strong> Android reklam kimliği yalnızca reklam sunumu, sıklık sınırlama ve dolandırıcılık önleme amacıyla Google AdMob SDK tarafından işlenebilir; Kamu Fırsat arka uç sunucularında saklanmaz.</li>
+  <li><strong>Kişiselleştirilmiş veya Kişiselleştirilmemiş Reklam Seçimi:</strong> İlk açılışta gösterilen Google UMP rıza formu üzerinden kişiselleştirilmiş ya da kişiselleştirilmemiş reklam tercihinde bulunabilirsiniz.</li>
+  <li><strong>Rıza Güncelleme Hakkı:</strong> Reklam ve gizlilik tercihlerinizi dilediğiniz zaman uygulama içindeki <strong>Ayarlar &gt; Reklam Gizlilik Tercihleri</strong> seçeneğinden veya Android cihaz ayarlarından güncelleyebilir ya da geri çekebilirsiniz.</li>
+</ul>
 
 <h2>4. Verilerin Silinmesi ve Kullanıcı Kontrolü</h2>
 <p>

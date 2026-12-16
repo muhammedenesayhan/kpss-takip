@@ -1,13 +1,14 @@
-"""Google Play Store ve KVKK uyumu için kamuya açık yasal HTML sayfaları (/legal/*).
+"""Google Play Store, KVKK ve Google AdMob (app-ads.txt) için kamuya açık yasal rotalar.
 
-OpenAPI şemasına (28 REST API yolu) dahil edilmez (include_in_schema=False).
+OpenAPI şemasına dahil edilmez (include_in_schema=False).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 
 from app.core.config import get_api_settings
@@ -16,8 +17,12 @@ from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-legal_router = APIRouter(prefix="/legal", include_in_schema=False)
-LEGAL_UPDATED_DATE = "10.12.2026"
+legal_router = APIRouter(include_in_schema=False)
+LEGAL_UPDATED_DATE = "16.12.2026"
+
+_ADMOB_PUB_ID_RE = re.compile(r"^pub-\d{10,20}$")
+_APP_ADS_PLACEHOLDER = "# Kamu Firsat app-ads.txt - set ADMOB_PUBLISHER_ID to publish\n"
+_GOOGLE_AD_SYSTEM_CERT_ID = "f08c47fec0942fa0"
 
 
 def _base_context(*, page_title: str, active_page: str) -> dict[str, str]:
@@ -31,6 +36,7 @@ def _base_context(*, page_title: str, active_page: str) -> dict[str, str]:
     }
 
 
+@legal_router.get("/legal/privacy", response_class=HTMLResponse)
 @legal_router.get("/privacy", response_class=HTMLResponse)
 def legal_privacy(request: Request) -> HTMLResponse:
     """Google Play Gizlilik Politikası sayfası."""
@@ -41,6 +47,7 @@ def legal_privacy(request: Request) -> HTMLResponse:
     )
 
 
+@legal_router.get("/legal/kvkk", response_class=HTMLResponse)
 @legal_router.get("/kvkk", response_class=HTMLResponse)
 def legal_kvkk(request: Request) -> HTMLResponse:
     """6698 Sayılı KVKK Aydınlatma Metni sayfası."""
@@ -51,6 +58,7 @@ def legal_kvkk(request: Request) -> HTMLResponse:
     )
 
 
+@legal_router.get("/legal/delete-account", response_class=HTMLResponse)
 @legal_router.get("/delete-account", response_class=HTMLResponse)
 def legal_delete_account(request: Request) -> HTMLResponse:
     """Google Play Account Deletion ve KVKK Veri Silme Rehberi sayfası."""
@@ -58,4 +66,19 @@ def legal_delete_account(request: Request) -> HTMLResponse:
         request,
         "legal_delete_account.html",
         _base_context(page_title="Hesap ve Veri Silme", active_page="delete"),
+    )
+
+
+@legal_router.get("/app-ads.txt", response_class=PlainTextResponse)
+def app_ads_txt() -> PlainTextResponse:
+    """Google AdMob yetkilendirilmiş dijital satıcı doğrulama dosyası (IAB app-ads.txt)."""
+    pub_id = (get_api_settings().admob_publisher_id or "").strip()
+    if _ADMOB_PUB_ID_RE.match(pub_id):
+        content = f"google.com, {pub_id}, DIRECT, {_GOOGLE_AD_SYSTEM_CERT_ID}\n"
+    else:
+        content = _APP_ADS_PLACEHOLDER
+    return PlainTextResponse(
+        content=content,
+        status_code=200,
+        headers={"Cache-Control": "public, max-age=3600"},
     )

@@ -3,6 +3,9 @@ package com.kamufirsat.app.core.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import com.kamufirsat.app.BuildConfig
+import com.kamufirsat.app.core.ads.AdConsentManager
+import com.kamufirsat.app.core.ads.AdFrequencyCap
+import com.kamufirsat.app.core.ads.InterstitialAdController
 import com.kamufirsat.app.core.diagnostics.AppCrashReporter
 import com.kamufirsat.app.core.diagnostics.NoOpCrashReporter
 import com.kamufirsat.app.core.network.ApiServiceBundle
@@ -89,6 +92,22 @@ class AppContainer(context: Context) {
         DevicePushRegistrar(
             userDataRepository = userDataRepository,
             tokenStore = tokenStore,
+        )
+    }
+
+    val adConsentManager: AdConsentManager by lazy {
+        AdConsentManager(appContext)
+    }
+
+    val adFrequencyCap: AdFrequencyCap by lazy {
+        AdFrequencyCap()
+    }
+
+    val interstitialAdController: InterstitialAdController by lazy {
+        InterstitialAdController(
+            context = appContext,
+            adConsentManager = adConsentManager,
+            frequencyCap = adFrequencyCap,
         )
     }
 

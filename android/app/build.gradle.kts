@@ -39,6 +39,42 @@ val keystoreProperties = Properties().apply {
         keystorePropertiesFile.inputStream().use { load(it) }
     }
 }
+
+// Opsiyonel yerel yapılandırma (android/local.properties .gitignore içindedir; asla Git'e eklenmez).
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun resolveOptionalString(propName: String, defaultValue: String): String {
+    val candidate = (project.findProperty(propName) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localProperties.getProperty(propName)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(propName)?.trim()?.takeIf { it.isNotEmpty() }
+    return candidate ?: defaultValue
+}
+
+fun resolveOptionalBoolean(propName: String, defaultValue: Boolean): Boolean {
+    val raw = (project.findProperty(propName) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: localProperties.getProperty(propName)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(propName)?.trim()?.takeIf { it.isNotEmpty() }
+    return when (raw?.lowercase()) {
+        "true", "1", "yes" -> true
+        "false", "0", "no" -> false
+        else -> defaultValue
+    }
+}
+
+// Resmi Google AdMob test kimlikleri (debug derlemelerinde politika ihlalini önlemek için daima kullanılır).
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobTestBannerId = "ca-app-pub-3940256099942544/9214589741"
+val admobTestInterstitialId = "ca-app-pub-3940256099942544/1033173712"
+
+val admobEnabled = resolveOptionalBoolean("KAMU_FIRSAT_ADMOB_ENABLED", true)
+val releaseAdmobAppId = resolveOptionalString("KAMU_FIRSAT_ADMOB_APP_ID", admobTestAppId)
+val releaseAdmobBannerId = resolveOptionalString("KAMU_FIRSAT_ADMOB_BANNER_ID", admobTestBannerId)
+val releaseAdmobInterstitialId = resolveOptionalString("KAMU_FIRSAT_ADMOB_INTERSTITIAL_ID", admobTestInterstitialId)
 val hasReleaseSigning = keystorePropertiesFile.exists() &&
     !keystoreProperties.getProperty("storeFile").isNullOrBlank() &&
     !keystoreProperties.getProperty("storePassword").isNullOrBlank() &&
@@ -76,10 +112,18 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            buildConfigField("boolean", "ADMOB_ENABLED", admobEnabled.toString())
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobTestBannerId\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"$admobTestInterstitialId\"")
+            manifestPlaceholders["admobAppId"] = admobTestAppId
             isMinifyEnabled = false
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            buildConfigField("boolean", "ADMOB_ENABLED", admobEnabled.toString())
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$releaseAdmobBannerId\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"$releaseAdmobInterstitialId\"")
+            manifestPlaceholders["admobAppId"] = releaseAdmobAppId
             isMinifyEnabled = true
             isShrinkResources = true
             if (hasReleaseSigning) {
@@ -161,6 +205,9 @@ dependencies {
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+
+    implementation(libs.play.services.ads)
+    implementation(libs.user.messaging.platform)
 
     implementation(libs.androidx.work.runtime.ktx)
 

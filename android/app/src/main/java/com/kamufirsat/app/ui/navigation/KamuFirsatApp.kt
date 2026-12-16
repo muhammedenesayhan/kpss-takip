@@ -1,5 +1,8 @@
 package com.kamufirsat.app.ui.navigation
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,6 +35,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.kamufirsat.app.core.ads.AdaptiveBannerAd
 import com.kamufirsat.app.core.di.AppContainer
 import com.kamufirsat.app.core.navigation.DeepLinkTarget
 import com.kamufirsat.app.core.security.SessionEvent
@@ -65,7 +70,11 @@ fun KamuFirsatApp(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val hostActivity = remember(context) { context.findActivity() }
     val deepLinkTarget by pendingDeepLink.collectAsStateWithLifecycle()
+    val canRequestAds by container.adConsentManager.canRequestAds.collectAsStateWithLifecycle()
+    val isAdPrivacyOptionsRequired by container.adConsentManager.isPrivacyOptionsRequired.collectAsStateWithLifecycle()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -85,6 +94,32 @@ fun KamuFirsatApp(
                 message = message,
                 duration = SnackbarDuration.Short,
             )
+        }
+    }
+
+    fun openListingDetail(listingId: Int) {
+        navController.navigate(AppRoutes.listingDetail(listingId))
+        hostActivity?.let { activity ->
+            container.interstitialAdController.onListingDetailOpened(activity)
+        }
+    }
+
+    fun openAdPrivacyOptions() {
+        val activity = hostActivity
+        if (activity == null) {
+            showMessage("Reklam ve gizlilik tercihleri şu anda açılamadı.")
+            return
+        }
+        if (!isAdPrivacyOptionsRequired) {
+            showMessage("Bölgeniz için ek reklam rıza formu gerekmemektedir. Reklam kimliğini cihaz ayarlarından yönetebilirsiniz.")
+            return
+        }
+        container.adConsentManager.showPrivacyOptionsForm(activity) { errorMessage ->
+            if (errorMessage.isNullOrBlank()) {
+                showMessage("Reklam ve gizlilik tercihleriniz güncellendi.")
+            } else {
+                showMessage(errorMessage)
+            }
         }
     }
 
@@ -164,6 +199,7 @@ fun KamuFirsatApp(
                     MaterialTheme.colorScheme.surface
                 }
                 Column {
+                    AdaptiveBannerAd(canRequestAds = canRequestAds)
                     HorizontalDivider(
                         thickness = KamuFirsatTokens.BorderHairline,
                         color = MaterialTheme.kamuColors.hairline,
@@ -238,7 +274,7 @@ fun KamuFirsatApp(
                     onInstitutionClick = { institutionName, tab ->
                         navController.navigate(AppRoutes.institutionDetail(institutionName, tab))
                     },
-                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onListingClick = ::openListingDetail,
                     onRequireAuth = { msg -> openAuthWithNotice(msg) },
                     onShowSnackbar = ::showMessage,
                     onOpenOnboarding = ::openOnboarding,
@@ -262,7 +298,7 @@ fun KamuFirsatApp(
                 InstitutionDetailScreen(
                     viewModel = vm,
                     onBack = { navController.popBackStack() },
-                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onListingClick = ::openListingDetail,
                 )
             }
 
@@ -270,7 +306,7 @@ fun KamuFirsatApp(
                 val vm: BookmarksViewModel = viewModel(factory = container.bookmarksViewModelFactory())
                 BookmarksScreen(
                     viewModel = vm,
-                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onListingClick = ::openListingDetail,
                     onNavigateToAuth = { openAuthWithNotice() },
                     onShowSnackbar = ::showMessage,
                 )
@@ -280,7 +316,7 @@ fun KamuFirsatApp(
                 val vm: NotificationsViewModel = viewModel(factory = container.notificationsViewModelFactory())
                 NotificationsScreen(
                     viewModel = vm,
-                    onListingClick = { id -> navController.navigate(AppRoutes.listingDetail(id)) },
+                    onListingClick = ::openListingDetail,
                     onNavigateToAuth = { openAuthWithNotice() },
                 )
             }
@@ -292,6 +328,8 @@ fun KamuFirsatApp(
                     onNavigateToAuth = { openAuthWithNotice() },
                     onShowSnackbar = ::showMessage,
                     onOpenOnboarding = ::openOnboarding,
+                    isAdPrivacyOptionsRequired = isAdPrivacyOptionsRequired,
+                    onOpenAdPrivacyOptions = ::openAdPrivacyOptions,
                 )
             }
 
@@ -329,4 +367,10 @@ fun KamuFirsatApp(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
