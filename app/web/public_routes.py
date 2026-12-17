@@ -555,6 +555,8 @@ def robots_txt() -> PlainTextResponse:
     body = (
         "User-agent: Mediapartners-Google\n"
         "Allow: /\n\n"
+        "User-agent: AdsBot-Google\n"
+        "Allow: /\n\n"
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /dashboard\n"

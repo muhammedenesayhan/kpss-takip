@@ -1,4 +1,4 @@
-{% macro render_ad_slot(slot_id, placement_label="Sponsorlu Bağlantı") %}
+{%- macro render_ad_slot(slot_id, placement_label="Sponsorlu Bağlantı") -%}
   {% if adsense_client_id and adsense_client_id.startswith("ca-pub-") and slot_id %}
     <aside class="ad-slot" aria-label="{{ placement_label }}">
       <span class="ad-slot-label">Reklam</span>
@@ -10,9 +10,9 @@
            data-full-width-responsive="true"></ins>
     </aside>
   {% endif %}
-{% endmacro %}
+{%- endmacro -%}
 
-{% macro render_inst_logo(name, logo_url, small=False) %}
+{%- macro render_inst_logo(name, logo_url, small=False) -%}
   <div class="inst-logo-box{% if small %} sm{% endif %}" aria-hidden="true">
     {% if logo_url %}
       <img src="{{ logo_url }}" alt="{{ name }} logosu" loading="lazy" />
@@ -20,7 +20,7 @@
       <span class="inst-logo-fallback">{{ (name or 'KF')[:2] | upper }}</span>
     {% endif %}
   </div>
-{% endmacro %}
+{%- endmacro -%}
 
 <!DOCTYPE html>
 <html lang="tr" data-theme="light" data-palette="cobalt">

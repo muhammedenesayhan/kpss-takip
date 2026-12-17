@@ -264,26 +264,41 @@ def test_ads_txt_and_conditional_adsense_rendering(
             r_detail = client.get(f"/ilan/{listing_id2}")
             assert 'data-ad-slot="3333333333"' in r_detail.text
 
-            # Google AdSense / Search tarayıcıları (Mediapartners-Google, Googlebot, karma Accept) HTML + AdSense almalı
+            # Google AdSense / Search tarayıcıları (Mediapartners-Google, Googlebot, Google, boş UA, karma Accept) HTML + AdSense almalı
             for crawler_hdrs in (
                 {"User-Agent": "Mediapartners-Google", "Accept": "*/*"},
                 {"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"},
+                {"User-Agent": "Google", "Accept": "*/*"},
+                {"User-Agent": "", "Accept": "*/*"},
+                {"User-Agent": "AppEngine-Google"},
                 {"Accept": "text/html,application/json,*/*"},
             ):
                 r_crawl = client.get("/", headers=crawler_hdrs)
                 assert r_crawl.status_code == 200
                 assert "text/html" in r_crawl.headers["content-type"]
+                assert r_crawl.text.startswith("<!DOCTYPE html>")
                 assert expected_meta in r_crawl.text
                 assert expected_script in r_crawl.text
+
+            # robots.txt hem Mediapartners-Google hem AdsBot-Google izni içermeli
+            r_robots = client.get("/robots.txt")
+            assert r_robots.status_code == 200
+            assert "User-agent: Mediapartners-Google" in r_robots.text
+            assert "User-agent: AdsBot-Google" in r_robots.text
 
             # HEAD / ve HEAD /ads.txt -> 200 OK
             assert client.head("/", headers={"User-Agent": "Mediapartners-Google"}).status_code == 200
             assert client.head("/ads.txt").status_code == 200
 
-            # Varsayılan API/TestClient isteği hâlâ JSON dönmeli ve OpenAPI 41 yol kalmalı
-            r_json = client.get("/")
-            assert r_json.status_code == 200
-            assert r_json.json()["status"] == "running"
+            # Varsayılan API/TestClient/OkHttp/Accept:application/json istekleri hâlâ JSON dönmeli ve OpenAPI 41 yol kalmalı
+            for api_hdrs in (
+                None,
+                {"User-Agent": "okhttp/4.12.0", "Accept": "*/*"},
+                {"Accept": "application/json"},
+            ):
+                r_json = client.get("/", headers=api_hdrs)
+                assert r_json.status_code == 200
+                assert r_json.json()["status"] == "running"
             assert len(client.get("/openapi.json").json()["paths"]) == 41
     finally:
         eng2.dispose()
