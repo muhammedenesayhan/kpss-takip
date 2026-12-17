@@ -1,0 +1,194 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
+  <h1 class="hero-title">ÖSYM KPSS-2026/2 Merkezi Atama Kadroları ve Nitelik Kodları</h1>
+  <p class="hero-desc">
+    Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, <code>genel-bilgiler</code> kılavuzundaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
+  </p>
+  <div class="cta-row">
+    <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler &amp; Başvuru Rehberi</a>
+    <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'te Tercih Yap</a>
+  </div>
+</section>
+
+<!-- Eğitim Düzeyi Seçimi -->
+<div class="tab-strip" role="tablist" aria-label="Eğitim düzeyi seçimi">
+  {% for lv in overview.levels %}
+    <a href="/merkezi-atama?level={{ lv.code }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+       class="tab-chip {% if level == lv.code %}active{% endif %}">
+      <span>{{ lv.label }} ({{ lv.kpss_score_type }})</span>
+      <span class="pill pill-neutral" style="padding:1px 6px;font-size:0.72rem;">{{ lv.position_count }}</span>
+    </a>
+  {% endfor %}
+  <a href="/merkezi-atama?level=all&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+     class="tab-chip {% if level == 'all' %}active{% endif %}">
+    <span>Tümü</span>
+    <span class="pill pill-neutral" style="padding:1px 6px;font-size:0.72rem;">{{ overview.total_positions }}</span>
+  </a>
+</div>
+
+<!-- Görünüm Modu (Kurumlar | Kadrolar | Kod Sözlüğü) -->
+<div class="tab-strip">
+  <a href="/merkezi-atama?level={{ level }}&view=positions{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+     class="tab-chip {% if view_mode == 'positions' %}active{% endif %}">Kadrolar ({{ positions_page.total }})</a>
+  <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+     class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
+  <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
+</div>
+
+<!-- Filtre Çubuğu -->
+<form action="/merkezi-atama" method="get" class="card filter-bar" style="padding:12px;">
+  <input type="hidden" name="level" value="{{ level }}" />
+  <input type="hidden" name="view" value="{{ view_mode }}" />
+  {% if code %}<input type="hidden" name="code" value="{{ code }}" />{% endif %}
+  {% if institution %}<input type="hidden" name="institution" value="{{ institution }}" />{% endif %}
+
+  <input type="text" name="q" value="{{ q }}" class="input input-search"
+         placeholder="Kurum, unvan, il, ÖSYM kodu (102010101) veya nitelik kodu/anlamı ara..." aria-label="Kadro ara" />
+
+  <select name="province" class="select" aria-label="İl filtresi" onchange="this.form.submit()">
+    <option value="">Tüm İller (81 İl)</option>
+    {% for prov in overview.provinces %}
+      <option value="{{ prov }}" {% if province == prov %}selected{% endif %}>{{ prov }}</option>
+    {% endfor %}
+  </select>
+
+  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;">
+    <input type="checkbox" name="general_only" value="1" {% if general_only %}checked{% endif %} onchange="this.form.submit()" />
+    <span>Sadece {{ general_code_label }}</span>
+  </label>
+
+  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;">
+    <input type="checkbox" name="no_special" value="1" {% if no_special %}checked{% endif %} onchange="this.form.submit()" />
+    <span>Özel Şartsız</span>
+  </label>
+
+  <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+  {% if province or institution or code or general_only or no_special or q %}
+    <a href="/merkezi-atama?level={{ level }}&view={{ view_mode }}" class="btn btn-outline btn-sm">Sıfırla</a>
+  {% endif %}
+</form>
+
+{% if institution or code %}
+  <div class="pills-row" style="margin-bottom:12px;">
+    {% if institution %}
+      <span class="pill pill-accent">Kurum: {{ institution }}</span>
+    {% endif %}
+    {% if code %}
+      <span class="pill pill-accent">Nitelik Kodu: {{ code }}</span>
+    {% endif %}
+  </div>
+{% endif %}
+
+{{ render_ad_slot(adsense_slot_central, "Merkezi Atama Sponsorlu Alanı") }}
+
+{% if view_mode == 'institutions' %}
+  {% if institutions_page["items"] %}
+    <div class="grid-3">
+      {% for inst in institutions_page["items"] %}
+        <a href="/merkezi-atama?level={{ level }}&view=positions&institution={{ inst.institution | urlencode }}"
+           class="card card-interactive" style="text-decoration:none;color:inherit;">
+          <div class="inst-head">
+            {{ render_inst_logo(inst.institution, inst.logo_url) }}
+            <div style="min-width:0;flex:1;">
+              <h2 class="inst-title">{{ inst.institution }}</h2>
+              <p class="inst-meta">
+                {{ inst.position_count }} kadro · <strong>{{ inst.total_quota }} kontenjan</strong>
+              </p>
+            </div>
+          </div>
+          <div class="pills-row" style="margin-top:10px;">
+            {% if inst.has_general_education %}
+              <span class="pill pill-pos">Düz Mezuniyet Uygun</span>
+            {% endif %}
+            <span class="pill pill-neutral">
+              {{ inst.provinces[:3] | join(', ') }}{% if inst.provinces | length > 3 %} +{{ (inst.provinces | length) - 3 }} il{% endif %}
+            </span>
+          </div>
+          {% if inst.sample_titles %}
+            <div class="inst-meta" style="margin-top:8px;">{{ inst.sample_titles | join(' · ') }}</div>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">Seçili filtrelere uygun kurum bulunamadı.</div>
+  {% endif %}
+{% else %}
+  {% if positions_page["items"] %}
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      {% for pos in positions_page["items"] %}
+        <article class="card card-interactive" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
+          <div class="inst-head" style="justify-content:space-between;">
+            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1;">
+              {{ render_inst_logo(pos.institution, pos.logo_url) }}
+              <div style="min-width:0;flex:1;">
+                <div class="pills-row" style="margin-bottom:5px;">
+                  <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
+                  <span class="pill pill-pos">{{ pos.quota }} Kontenjan</span>
+                  {% if pos.is_general_education %}
+                    <span class="pill pill-pos">Düz Mezun (2001/3001/4001)</span>
+                  {% endif %}
+                  <span class="pill pill-neutral">{{ pos.employment_type }}</span>
+                </div>
+                <h2 class="inst-title" style="font-size:1.02rem;">{{ pos.title }}</h2>
+                <p class="inst-meta">
+                  <strong>{{ pos.institution }}</strong> · {{ pos.province }} / {{ pos.district or 'Merkez' }}
+                  {% if pos.unit_name and pos.unit_name != '-' %} · {{ pos.unit_name }}{% endif %}
+                </p>
+              </div>
+            </div>
+
+            <div class="cta-row" style="flex-shrink:0;">
+              <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">
+                Kod: {{ pos.osym_code }} (Kopyala)
+              </button>
+              <button type="button" class="btn btn-outline btn-sm"
+                      data-fav-toggle data-fav-kind="central" data-fav-id="{{ pos.osym_code }}"
+                      data-fav-inst="{{ pos.institution }}" data-fav-title="{{ pos.title }}" data-fav-prov="{{ pos.province }}">
+                ☆ Kaydet
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" data-central-open-btn>
+                Belgeler &amp; Detay
+              </button>
+            </div>
+          </div>
+
+          <!-- Tek Tek Nitelik Kodları ve Anlamları -->
+          <div class="qual-mini-list">
+            {% for q_item in pos.qualifications %}
+              <div class="qual-mini-row">
+                <a href="/nitelik-kodu/{{ q_item.code }}" class="qual-code-tag" title="{{ q_item.code }} nitelik kodu detayı">{{ q_item.code }}</a>
+                <span>{{ q_item.summary }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+
+    {% set cur_page = positions_page.page %}
+    {% set total_pages = positions_page.pages %}
+    {% if total_pages > 1 %}
+      <nav class="pagination" aria-label="Sayfalama">
+        {% if cur_page > 1 %}
+          <a class="btn btn-outline btn-sm"
+             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page - 1 }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+            ← Önceki
+          </a>
+        {% endif %}
+        <span class="inst-meta">Sayfa {{ cur_page }} / {{ total_pages }} ({{ positions_page.total }} kadro)</span>
+        {% if positions_page.has_next %}
+          <a class="btn btn-outline btn-sm"
+             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page + 1 }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+            Sonraki →
+          </a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card">Seçili filtrelere uygun merkezi yerleştirme kadrosu bulunamadı.</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

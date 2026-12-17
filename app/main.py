@@ -15,14 +15,14 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Query, Request, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_v1_router
 from app.core.config import ApiSettings, get_api_settings
-from app.core.database import init_db
+from app.core.database import get_db, init_db
 from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.core.rate_limit import RateLimiter, RateLimitStore, build_rate_limit_store
@@ -30,13 +30,9 @@ from app.scheduler import start_scheduler, stop_scheduler
 from app.schemas.common import ApiRootResponse
 from app.schemas.health import HealthResponse
 from app.services.health_service import HealthService
-from app.web.legacy_routes import (
-    legacy_router,
-    render_dashboard_html,
-    security as legacy_basic_security,
-    verify_admin,
-)
+from app.web.legacy_routes import legacy_router
 from app.web.legal_routes import legal_router
+from app.web.public_routes import STATIC_DIR, public_router, render_public_home_html
 
 logger = logging.getLogger(__name__)
 _SAFE_REQ_ID = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
@@ -177,30 +173,21 @@ def create_app(
         summary="API Kök Durumu",
         description=(
             "API istemcileri için servisin ayakta olduğunu gösteren JSON yanıtı döndürür. "
-            "Tarayıcıdan (Accept: text/html) erişildiğinde mevcut yönetim panelini açar."
+            "Tarayıcıdan (Accept: text/html) erişildiğinde halka açık Kamu Fırsat web sitesini açar."
         ),
     )
-    def root(
-        request: Request,
-        view: str = Query("active", include_in_schema=False),
-        q: str = Query("", include_in_schema=False),
-        institution: str = Query("", include_in_schema=False),
-        city: str = Query("", include_in_schema=False),
-        kpss: str = Query("", include_in_schema=False),
-        msg: str = Query("", include_in_schema=False),
-        credentials: HTTPBasicCredentials | None = Depends(legacy_basic_security),
-    ):
+    def root(request: Request):
         if _prefers_html(request):
-            verify_admin(credentials)
-            return render_dashboard_html(
-                request,
-                view=view,
-                q=q,
-                institution=institution,
-                city=city,
-                kpss=kpss,
-                msg=msg,
-            )
+            db_dep = request.app.dependency_overrides.get(get_db, get_db)
+            db_gen = db_dep()
+            db_session = next(db_gen)
+            try:
+                return render_public_home_html(request, db_session)
+            finally:
+                try:
+                    db_gen.close()
+                except Exception:
+                    pass
         return HealthService(cfg).get_root_info()
 
     @application.get(
@@ -215,6 +202,13 @@ def create_app(
 
     # ---- Sürümlendirilmiş REST API (/api/v1/*) ----
     application.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
+
+    # ---- Statik Web & PWA Dosyaları (/static/*) ----
+    if STATIC_DIR.exists():
+        application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    # ---- Halka Açık Kamu Fırsat Web Sitesi & PWA/SEO Rotaları (OpenAPI Dışı) ----
+    application.include_router(public_router)
 
     # ---- Kamuya Açık Yasal / KVKK / Play Store Sayfaları (/legal/*, OpenAPI Dışı) ----
     application.include_router(legal_router)

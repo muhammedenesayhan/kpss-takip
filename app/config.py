@@ -169,6 +169,12 @@ class Settings:
     fcm_consolidated_digest: bool = True
     # Google AdMob app-ads.txt yayıncı kimliği (opsiyonel, ör. pub-1234567890123456)
     admob_publisher_id: str = ""
+    # Halka açık web sitesi ve Google AdSense yapılandırması (opsiyonel)
+    site_base_url: str = "https://kamu-firsat-api.onrender.com"
+    adsense_client_id: str = ""
+    adsense_slot_home: str = ""
+    adsense_slot_central: str = ""
+    adsense_slot_detail: str = ""
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_security: str = "starttls"
@@ -309,6 +315,14 @@ def get_settings() -> Settings:
         fcm_batch_size=_int(os.getenv("FCM_BATCH_SIZE"), 500, minimum=1, maximum=500),
         fcm_consolidated_digest=_bool(os.getenv("FCM_CONSOLIDATED_DIGEST"), True),
         admob_publisher_id=os.getenv("ADMOB_PUBLISHER_ID", "").strip(),
+        site_base_url=(
+            os.getenv("SITE_BASE_URL", "https://kamu-firsat-api.onrender.com").strip().rstrip("/")
+            or "https://kamu-firsat-api.onrender.com"
+        ),
+        adsense_client_id=os.getenv("ADSENSE_CLIENT_ID", "").strip(),
+        adsense_slot_home=os.getenv("ADSENSE_SLOT_HOME", "").strip(),
+        adsense_slot_central=os.getenv("ADSENSE_SLOT_CENTRAL", "").strip(),
+        adsense_slot_detail=os.getenv("ADSENSE_SLOT_DETAIL", "").strip(),
         smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
         smtp_port=int(os.getenv("SMTP_PORT", "587")),
         smtp_security=os.getenv("SMTP_SECURITY", "starttls").lower(),

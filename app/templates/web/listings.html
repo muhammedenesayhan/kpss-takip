@@ -1,0 +1,151 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">Türkiye Geneli 81 İl · Resmî Kamu Kaynaklarından Günlük Doğrulanmış İlanlar</div>
+  <h1 class="hero-title">Güncel Kamu Personeli Alım İlanları ve Kurumlar</h1>
+  <p class="hero-desc">
+    Kariyer Kapısı, İŞKUR, Resmî Gazete ve üniversite/bakanlık duyurularından derlenen KPSS Ortaöğretim (P94), P93, P3 ve KPSS şartsız alımlar.
+  </p>
+  <div class="tab-strip">
+    {% for tab_id, tab_label, tab_count in tab_items %}
+      <a href="/ilanlar?tab={{ tab_id }}&view={{ view_mode }}{% if city %}&city={{ city | urlencode }}{% endif %}{% if kpss_type %}&kpss_type={{ kpss_type | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+         class="tab-chip {% if tab == tab_id %}active{% endif %}">
+        <span>{{ tab_label }}</span>
+        <span class="pill pill-neutral" style="padding:1px 6px;font-size:0.72rem;">{{ tab_count }}</span>
+      </a>
+    {% endfor %}
+  </div>
+
+  <div class="tab-strip" style="margin-bottom:0;">
+    <a href="/ilanlar?tab={{ tab }}&view=institutions{% if city %}&city={{ city | urlencode }}{% endif %}{% if kpss_type %}&kpss_type={{ kpss_type | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+       class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
+    <a href="/ilanlar?tab={{ tab }}&view=listings{% if city %}&city={{ city | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if kpss_type %}&kpss_type={{ kpss_type | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+       class="tab-chip {% if view_mode == 'listings' %}active{% endif %}">Tüm İlanlar ({{ listings_page.total }})</a>
+  </div>
+</section>
+
+<form action="/ilanlar" method="get" class="card filter-bar" style="padding:12px;">
+  <input type="hidden" name="tab" value="{{ tab }}" />
+  <input type="hidden" name="view" value="{{ view_mode }}" />
+  {% if institution %}<input type="hidden" name="institution" value="{{ institution }}" />{% endif %}
+
+  <input type="text" name="q" value="{{ q }}" class="input input-search" placeholder="Kurum, pozisyon, şehir veya unvan ara..." aria-label="İlan ara" />
+
+  <select name="city" class="select" aria-label="Şehir seçimi" onchange="this.form.submit()">
+    <option value="">Tüm İller (81 İl)</option>
+    {% for p in provinces %}
+      <option value="{{ p }}" {% if city == p %}selected{% endif %}>{{ p }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="kpss_type" class="select" aria-label="KPSS Puan Türü" onchange="this.form.submit()">
+    <option value="">Tüm Puan Türleri</option>
+    <option value="P94" {% if kpss_type == 'P94' %}selected{% endif %}>KPSS P94 (Lise)</option>
+    <option value="NONE" {% if kpss_type == 'NONE' %}selected{% endif %}>KPSS Şartsız</option>
+    <option value="P93" {% if kpss_type == 'P93' %}selected{% endif %}>KPSS P93 (Ön Lisans)</option>
+    <option value="P3" {% if kpss_type == 'P3' %}selected{% endif %}>KPSS P3 (Lisans)</option>
+  </select>
+
+  <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+  {% if city or kpss_type or institution or q %}
+    <a href="/ilanlar?tab={{ tab }}&view={{ view_mode }}" class="btn btn-outline btn-sm">Sıfırla</a>
+  {% endif %}
+</form>
+
+{{ render_ad_slot(adsense_slot_home, "İlanlar Sponsorlu Alanı") }}
+
+{% if view_mode == 'institutions' %}
+  {% if institutions_page["items"] %}
+    <div class="grid-3">
+      {% for inst in institutions_page["items"] %}
+        <a href="/ilanlar?tab={{ tab }}&view=listings&institution={{ inst.institution | urlencode }}"
+           class="card card-interactive" style="text-decoration:none;color:inherit;">
+          <div class="inst-head">
+            {{ render_inst_logo(inst.institution, inst.logo_url) }}
+            <div style="min-width:0;flex:1;">
+              <h2 class="inst-title">{{ inst.institution }}</h2>
+              <p class="inst-meta">
+                {{ inst.listing_count }} ilan · {{ inst.position_count }} pozisyon
+                {% if inst.total_quota_summary %} · {{ inst.total_quota_summary }}{% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="pills-row" style="margin-top:10px;">
+            {% for code in inst.kpss_codes %}
+              <span class="pill pill-accent">{{ 'KPSS Şartsız' if code == 'NONE' else code }}</span>
+            {% endfor %}
+            {% if inst.days_remaining is not none %}
+              <span class="pill {% if inst.days_remaining <= 1 %}pill-urgent{% elif inst.days_remaining <= 3 %}pill-warn{% else %}pill-pos{% endif %}">
+                {{ 'Bugün Son' if inst.days_remaining == 0 else 'Son ' ~ inst.days_remaining ~ ' gün' }}
+              </span>
+            {% endif %}
+            <span class="pill pill-neutral">
+              {{ inst.provinces[:2] | join(', ') }}{% if inst.province_count > 2 %} +{{ inst.province_count - 2 }} il{% endif %}
+            </span>
+          </div>
+          {% if inst.sample_positions %}
+            <div class="inst-meta" style="margin-top:8px;">{{ inst.sample_positions | join(' · ') }}</div>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">Bu filtreye uygun kurum ilanı bulunamadı.</div>
+  {% endif %}
+{% else %}
+  {% if listings_page["items"] %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for item in listings_page["items"] %}
+        <article class="card">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start;">
+            <div style="min-width:0;flex:1;">
+              <div class="pills-row" style="margin-bottom:6px;">
+                {% for code in item.kpss_codes %}
+                  <span class="pill pill-accent">{{ 'KPSS Şartsız' if code == 'NONE' else code }}</span>
+                {% endfor %}
+                {% if item.days_remaining is not none %}
+                  <span class="pill {% if item.days_remaining <= 1 %}pill-urgent{% elif item.days_remaining <= 3 %}pill-warn{% else %}pill-pos{% endif %}">
+                    {{ 'Bugün Son' if item.days_remaining == 0 else 'Son ' ~ item.days_remaining ~ ' gün' }}
+                  </span>
+                {% endif %}
+                {% if item.total_count %}<span class="pill pill-neutral">{{ item.total_count }}</span>{% endif %}
+                {% if item.verified %}<span class="pill pill-pos">Resmî Doğrulandı</span>{% endif %}
+              </div>
+              <h2 style="margin:0 0 4px;font-size:1.02rem;">
+                <a href="/ilan/{{ item.id }}">{{ item.title }}</a>
+              </h2>
+              <div class="inst-meta">
+                <strong>{{ item.institution }}</strong> · {{ item.locations or (item.provinces | join(', ')) }}
+              </div>
+              {% if item.position_summary %}
+                <div class="inst-meta" style="margin-top:4px;">{{ item.position_summary }}</div>
+              {% endif %}
+            </div>
+            <div class="cta-row">
+              <button type="button" class="btn btn-outline btn-sm"
+                      data-fav-toggle data-fav-kind="listing" data-fav-id="{{ item.id }}"
+                      data-fav-inst="{{ item.institution }}" data-fav-title="{{ item.title }}"
+                      data-fav-loc="{{ item.locations or (item.provinces | join(', ')) }}">☆ Kaydet</button>
+              <a href="/ilan/{{ item.id }}" class="btn btn-primary btn-sm">İlan Detayı →</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+
+    {% if listings_page.pages > 1 %}
+      <nav class="pagination" aria-label="Sayfalama">
+        {% if listings_page.page > 1 %}
+          <a class="btn btn-outline btn-sm" href="/ilanlar?tab={{ tab }}&view=listings&page={{ listings_page.page - 1 }}{% if city %}&city={{ city | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if kpss_type %}&kpss_type={{ kpss_type | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">← Önceki</a>
+        {% endif %}
+        <span class="inst-meta">Sayfa {{ listings_page.page }} / {{ listings_page.pages }}</span>
+        {% if listings_page.has_next %}
+          <a class="btn btn-outline btn-sm" href="/ilanlar?tab={{ tab }}&view=listings&page={{ listings_page.page + 1 }}{% if city %}&city={{ city | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if kpss_type %}&kpss_type={{ kpss_type | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">Sonraki →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card">Bu filtreye uygun kamu ilanı bulunamadı.</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

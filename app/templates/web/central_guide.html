@@ -1,0 +1,46 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">{{ overview.period_code }} Başvuru ve Tercih Kılavuzu</div>
+  <h1 class="hero-title">Merkezi Atama İçin Gerekli Belgeler ve Başvuru Rehberi</h1>
+  <p class="hero-desc">
+    {{ overview.exam_dates_summary or '2026 KPSS Ortaöğretim (P94), Ön Lisans (P93) ve Lisans (P3) puanlarıyla yapılan merkezi yerleştirmede adayların bilmesi gereken tüm belgeler ve kurallar.' }}
+  </p>
+  <div class="cta-row">
+    <a href="/merkezi-atama" class="btn btn-outline">← Kadrolara Dön</a>
+    <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'e Git</a>
+  </div>
+</section>
+
+<section class="section-block card">
+  <h2 class="section-title" style="margin-bottom:10px;">Gerekli Belgeler ve Şartlar Kontrol Listesi</h2>
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    {% for doc in overview.required_documents %}
+      <div class="info-box">
+        <div class="pills-row" style="margin-bottom:5px;">
+          {% if doc.mandatory %}
+            <span class="pill pill-urgent">Zorunlu</span>
+          {% else %}
+            <span class="pill pill-warn">Kadroya Bağlı</span>
+          {% endif %}
+          <strong>{{ doc.title }}</strong>
+        </div>
+        <div style="font-size:0.89rem;color:var(--text-secondary);">{{ doc.description }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+{{ render_ad_slot(adsense_slot_detail, "Rehber Sponsorlu Alanı") }}
+
+{% for sec in overview.guide_sections %}
+  <section class="section-block card">
+    <h2 class="section-title" style="margin-bottom:10px;">{{ sec.title }}</h2>
+    <ul style="margin:0;padding-left:20px;">
+      {% for item in sec["items"] %}
+        <li style="margin-bottom:6px;font-size:0.9rem;color:var(--text-secondary);">{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+{% endblock %}
