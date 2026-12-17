@@ -4,6 +4,7 @@ OpenAPI (/openapi.json) şemasına dahil edilmez (include_in_schema=False).
 """
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlparse
@@ -63,6 +64,14 @@ def _safe_http_url(raw: str | None) -> str:
     return ""
 
 
+_ADSENSE_CLIENT_ID_RE = re.compile(r"^ca-pub-\d{10,20}$")
+
+
+def _validated_adsense_client_id(raw: str | None) -> str:
+    val = (raw or "").strip()
+    return val if _ADSENSE_CLIENT_ID_RE.match(val) else ""
+
+
 def _common_web_context(
     request: Request,
     *,
@@ -75,6 +84,7 @@ def _common_web_context(
     cfg = get_api_settings()
     base_url = (cfg.site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
     path = canonical_path if canonical_path is not None else request.url.path
+    valid_adsense = _validated_adsense_client_id(cfg.adsense_client_id)
     return {
         "page_title": page_title,
         "meta_description": meta_description,
@@ -83,7 +93,7 @@ def _common_web_context(
         "og_type": og_type,
         "app_version": cfg.app_version,
         "disclaimer": INDEPENDENT_APP_DISCLAIMER,
-        "adsense_client_id": cfg.adsense_client_id,
+        "adsense_client_id": valid_adsense,
         "adsense_slot_home": cfg.adsense_slot_home,
         "adsense_slot_central": cfg.adsense_slot_central,
         "adsense_slot_detail": cfg.adsense_slot_detail,

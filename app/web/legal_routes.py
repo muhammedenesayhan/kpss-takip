@@ -29,12 +29,15 @@ _GOOGLE_AD_SYSTEM_CERT_ID = "f08c47fec0942fa0"
 
 def _base_context(*, page_title: str, active_page: str) -> dict[str, str]:
     cfg = get_api_settings()
+    raw_adsense = (cfg.adsense_client_id or "").strip()
+    valid_adsense = raw_adsense if _ADSENSE_PUB_ID_RE.match(raw_adsense) else ""
     return {
         "page_title": page_title,
         "active_page": active_page,
         "app_version": cfg.app_version,
         "disclaimer": INDEPENDENT_APP_DISCLAIMER,
         "updated_date": LEGAL_UPDATED_DATE,
+        "adsense_client_id": valid_adsense,
     }
 
 

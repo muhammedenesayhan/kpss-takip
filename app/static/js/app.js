@@ -235,11 +235,14 @@
 
     if (!adsenseScriptLoaded) {
       adsenseScriptLoaded = true;
-      var s = document.createElement("script");
-      s.async = true;
-      s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(clientId);
-      s.crossOrigin = "anonymous";
-      document.head.appendChild(s);
+      var existingScript = document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]');
+      if (!existingScript) {
+        var s = document.createElement("script");
+        s.async = true;
+        s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(clientId);
+        s.crossOrigin = "anonymous";
+        document.head.appendChild(s);
+      }
     }
 
     for (var i = 0; i < slots.length; i++) {
