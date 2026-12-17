@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhonelinkErase
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -106,6 +107,8 @@ fun SettingsScreen(
     onNavigateToAuth: () -> Unit,
     onShowSnackbar: (String) -> Unit,
     onOpenOnboarding: () -> Unit = {},
+    isAdPrivacyOptionsRequired: Boolean = false,
+    onOpenAdPrivacyOptions: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPasswordDialog by remember { mutableStateOf(false) }
@@ -206,6 +209,14 @@ fun SettingsScreen(
                         onDeleteAccountClick = { showDeleteAccountDialog = true },
                     )
                 }
+            }
+
+            // 4b. Reklam ve Gizlilik Tercihleri (Google UMP — tüm kullanıcılar için erişilebilir)
+            item(key = "ad_privacy_preferences") {
+                AdPrivacyPreferencesCard(
+                    isPrivacyOptionsRequired = isAdPrivacyOptionsRequired,
+                    onOpenPrivacyOptions = onOpenAdPrivacyOptions,
+                )
             }
 
             // 5. Cihaz Bildirim İzni (Android 13+ POST_NOTIFICATIONS)
@@ -1110,6 +1121,67 @@ private fun KvkkDataManagementCard(
                 Icon(Icons.Outlined.DeleteForever, contentDescription = null)
                 Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                 Text("Hesabımı Kalıcı Olarak Sil")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdPrivacyPreferencesCard(
+    isPrivacyOptionsRequired: Boolean,
+    onOpenPrivacyOptions: () -> Unit,
+) {
+    val extendedColors = MaterialTheme.kamuColors
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KamuFirsatTokens.RadiusCard),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Reklam ve Gizlilik Tercihleri",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isPrivacyOptionsRequired) {
+                    StatusPill(
+                        text = "Rıza Formu",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Text(
+                text = "Uygulamanın ücretsiz kalması için gösterilen Google AdMob reklamlarında kişiselleştirme ve gizlilik rıza tercihlerinizi dilediğiniz zaman güncelleyebilirsiniz.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onOpenPrivacyOptions,
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                border = BorderStroke(KamuFirsatTokens.BorderHairline, extendedColors.hairline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = KamuFirsatTokens.TouchTargetMin),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PrivacyTip,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                Text("Reklam ve Gizlilik Tercihleri")
             }
         }
     }

@@ -208,6 +208,155 @@ def _listing_event_key(event_type: str, listing: Listing, local_date_str: str) -
     return local_date_str
 
 
+def _summarize_institutions(listings: Sequence[Listing], max_items: int = 3) -> str:
+    """İlan listesini kurum bazında gruplayıp kısa Türkçe özet üretir (ör. TCDD (15), HSK (1))."""
+    counts: dict[str, int] = {}
+    display: dict[str, str] = {}
+    for lst in listings:
+        raw = " ".join((lst.institution or "Kamu Kurumu").split()).strip() or "Kamu Kurumu"
+        key = tr_lower(raw)
+        counts[key] = counts.get(key, 0) + 1
+        if key not in display:
+            display[key] = raw
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    top = ordered[:max_items]
+    parts = [f"{display[k]} ({c})" if c > 1 else display[k] for k, c in top]
+    remaining = len(ordered) - len(top)
+    if remaining > 0:
+        parts.append(f"+{remaining} kurum")
+    return ", ".join(parts)
+
+
+def _build_consolidated_candidate_for_user(
+    *,
+    uid: uuid.UUID,
+    user_devices: Sequence[Device],
+    pref: EffectivePreference,
+    local_date_str: str,
+    new_listings: Sequence[Listing],
+    deadline_3d_listings: Sequence[Listing],
+    deadline_1d_listings: Sequence[Listing],
+    cancelled_listings: Sequence[Listing],
+    digest_listings: Sequence[Listing] | None,
+    include_daily_digest: bool,
+    seen_dedup_keys: set[str],
+) -> list[PushCandidate]:
+    """Tek taramada kullanıcı/cihaz başına EN FAZLA 1 akıllı birleştirilmiş bildirim üretir."""
+    m_new = [lst for lst in new_listings if pref.notify_new_listings and listing_matches_preference(lst, pref)]
+    m_1d = [lst for lst in deadline_1d_listings if pref.notify_deadline_1d and listing_matches_preference(lst, pref)]
+    m_3d = [lst for lst in deadline_3d_listings if pref.notify_deadline_3d and listing_matches_preference(lst, pref)]
+    m_cancel = [lst for lst in cancelled_listings if pref.notify_cancellations and listing_matches_preference(lst, pref)]
+    pool = digest_listings if digest_listings is not None else new_listings
+    m_digest = [lst for lst in pool if include_daily_digest and listing_matches_preference(lst, pref)]
+
+    # Bildirilecek hiçbir eşleşme yoksa sessiz kal
+    if not (m_new or m_1d or m_3d or m_cancel or m_digest):
+        return []
+
+    # Yalnızca 1 tekil olay (ve günlük özet kapalı veya toplam 1 ilan) varsa doğrudan o ilana yönlendir
+    unique_event_lists = [
+        (PUSH_EVENT_CANCELLED, m_cancel),
+        (PUSH_EVENT_DEADLINE_1D, m_1d),
+        (PUSH_EVENT_NEW_LISTING, m_new),
+        (PUSH_EVENT_DEADLINE_3D, m_3d),
+    ]
+    non_empty_events = [(et, items) for et, items in unique_event_lists if items]
+    if (
+        len(non_empty_events) == 1
+        and len(non_empty_events[0][1]) == 1
+        and (not include_daily_digest or len(m_digest) <= 1)
+    ):
+        ev_type, items = non_empty_events[0]
+        only_listing = items[0]
+        title, body = _format_listing_notification(ev_type, only_listing)
+        channel_id = resolve_android_channel_id(ev_type)
+        data = build_fcm_data_payload(ev_type, listing_id=only_listing.id)
+        event_key = _listing_event_key(ev_type, only_listing, local_date_str)
+        out: list[PushCandidate] = []
+        for dev in user_devices:
+            dk = build_push_dedup_key(dev.id, only_listing.id, ev_type, event_key)
+            if dk in seen_dedup_keys:
+                continue
+            seen_dedup_keys.add(dk)
+            out.append(
+                PushCandidate(
+                    device_id=dev.id,
+                    user_id=uid,
+                    fcm_token=dev.fcm_token or "",
+                    listing_id=only_listing.id,
+                    event_type=ev_type,
+                    event_key=event_key,
+                    dedup_key=dk,
+                    title=title,
+                    body=body,
+                    channel_id=channel_id,
+                    data=data,
+                )
+            )
+        return out
+
+    # Birden fazla ilan / olay: tek, temiz ve bilgi yoğun özet bildirim
+    urgent_count = len(m_1d) + len(m_3d)
+    title_parts: list[str] = []
+    if m_new:
+        title_parts.append(f"{len(m_new)} Yeni İlan")
+    if urgent_count:
+        title_parts.append(f"{urgent_count} Yaklaşan")
+    if m_cancel:
+        title_parts.append(f"{len(m_cancel)} Durum Güncellemesi")
+
+    if title_parts:
+        title = ("Kamu Fırsat: " + " • ".join(title_parts))[:200]
+    else:
+        title = "Günlük Kamu İlanları Özeti"
+
+    body_segments: list[str] = []
+    if m_new:
+        body_segments.append(f"Yeni: {_summarize_institutions(m_new)}")
+    if m_1d:
+        body_segments.append(f"Son gün: {len(m_1d)} ilan")
+    elif m_3d:
+        body_segments.append(f"Son 3 gün: {len(m_3d)} ilan")
+    if m_cancel:
+        body_segments.append(f"İptal/değişiklik: {len(m_cancel)} ilan")
+    if m_digest:
+        body_segments.append(f"Toplam {len(m_digest)} aktif kamu ilanı")
+    body = " • ".join(body_segments)[:500] or "Tercihlerinize uygun güncel kamu ilanları sizi bekliyor."
+
+    if m_1d or m_cancel:
+        channel_id = resolve_android_channel_id(PUSH_EVENT_DEADLINE_1D)
+    elif m_new:
+        channel_id = resolve_android_channel_id(PUSH_EVENT_NEW_LISTING)
+    else:
+        channel_id = resolve_android_channel_id(PUSH_EVENT_DAILY_DIGEST)
+
+    data = build_fcm_data_payload(PUSH_EVENT_DAILY_DIGEST, listing_id=None)
+    data["channel_id"] = channel_id
+
+    out = []
+    for dev in user_devices:
+        dk = build_push_dedup_key(dev.id, None, PUSH_EVENT_DAILY_DIGEST, local_date_str)
+        if dk in seen_dedup_keys:
+            continue
+        seen_dedup_keys.add(dk)
+        out.append(
+            PushCandidate(
+                device_id=dev.id,
+                user_id=uid,
+                fcm_token=dev.fcm_token or "",
+                listing_id=None,
+                event_type=PUSH_EVENT_DAILY_DIGEST,
+                event_key=local_date_str,
+                dedup_key=dk,
+                title=title,
+                body=body,
+                channel_id=channel_id,
+                data=data,
+            )
+        )
+    return out
+
+
 def build_push_candidates(
     db: Session,
     *,
@@ -217,6 +366,7 @@ def build_push_candidates(
     cancelled_listings: Sequence[Listing] = (),
     digest_listings: Sequence[Listing] | None = None,
     include_daily_digest: bool = False,
+    consolidate_per_device: bool = False,
     now_utc: datetime | None = None,
 ) -> list[PushCandidate]:
     """Aktif kullanıcı/cihaz çiftleri için tercih filtreli push bildirim adaylarını üretir."""
@@ -271,6 +421,24 @@ def build_push_candidates(
         pref = pref_map.get(uid, EffectivePreference())
         user_tz = _safe_zoneinfo(pref.timezone)
         local_date_str = ref_utc.astimezone(user_tz).date().isoformat()
+
+        if consolidate_per_device:
+            candidates.extend(
+                _build_consolidated_candidate_for_user(
+                    uid=uid,
+                    user_devices=user_devices,
+                    pref=pref,
+                    local_date_str=local_date_str,
+                    new_listings=new_listings,
+                    deadline_3d_listings=deadline_3d_listings,
+                    deadline_1d_listings=deadline_1d_listings,
+                    cancelled_listings=cancelled_listings,
+                    digest_listings=digest_listings,
+                    include_daily_digest=include_daily_digest,
+                    seen_dedup_keys=seen_dedup_keys,
+                )
+            )
+            continue
 
         # 1) İlan bazlı olaylar (new_listing, deadline_3d, deadline_1d, cancelled)
         for event_type, listings_seq, flag_attr in event_groups:

@@ -4,6 +4,7 @@ import com.kamufirsat.app.core.security.SessionEventBus
 import com.kamufirsat.app.core.security.TokenStore
 import com.kamufirsat.app.data.remote.api.AuthApi
 import com.kamufirsat.app.data.remote.api.BookmarksApi
+import com.kamufirsat.app.data.remote.api.CentralPlacementApi
 import com.kamufirsat.app.data.remote.api.DevicesApi
 import com.kamufirsat.app.data.remote.api.ListingsApi
 import com.kamufirsat.app.data.remote.api.NotificationsApi
@@ -28,6 +29,7 @@ data class ApiServiceBundle(
     val preferencesApi: PreferencesApi,
     val devicesApi: DevicesApi,
     val notificationsApi: NotificationsApi,
+    val centralPlacementApi: CentralPlacementApi,
 )
 
 /**
@@ -39,6 +41,10 @@ data class ApiServiceBundle(
  *   başlık/satır düzeyinde ve Authorization başlığı redakte edilerek loglanır (BODY ASLA yok).
  */
 object NetworkFactory {
+
+    const val DEFAULT_CONNECT_TIMEOUT_SECONDS = 30L
+    const val DEFAULT_READ_TIMEOUT_SECONDS = 60L
+    const val DEFAULT_WRITE_TIMEOUT_SECONDS = 30L
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
@@ -53,9 +59,9 @@ object NetworkFactory {
         tokenStore: TokenStore,
         sessionEventBus: SessionEventBus,
         isDebug: Boolean,
-        connectTimeoutSeconds: Long = 15L,
-        readTimeoutSeconds: Long = 20L,
-        writeTimeoutSeconds: Long = 20L,
+        connectTimeoutSeconds: Long = DEFAULT_CONNECT_TIMEOUT_SECONDS,
+        readTimeoutSeconds: Long = DEFAULT_READ_TIMEOUT_SECONDS,
+        writeTimeoutSeconds: Long = DEFAULT_WRITE_TIMEOUT_SECONDS,
     ): ApiServiceBundle {
         val normalizedBaseUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         val json = createJson()
@@ -66,6 +72,7 @@ object NetworkFactory {
             .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
 
         if (isDebug) {
             refreshClientBuilder.addInterceptor(createSafeDebugLogger())
@@ -89,6 +96,7 @@ object NetworkFactory {
             .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(writeTimeoutSeconds, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .addInterceptor(AuthInterceptor(tokenStore))
             .authenticator(authenticator)
 
@@ -114,6 +122,7 @@ object NetworkFactory {
             preferencesApi = mainRetrofit.create(PreferencesApi::class.java),
             devicesApi = mainRetrofit.create(DevicesApi::class.java),
             notificationsApi = mainRetrofit.create(NotificationsApi::class.java),
+            centralPlacementApi = mainRetrofit.create(CentralPlacementApi::class.java),
         )
     }
 

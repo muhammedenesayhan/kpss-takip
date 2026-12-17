@@ -128,6 +128,7 @@ def _configure_test_env(monkeypatch: pytest.MonkeyPatch, db_url: str, **extra: s
     monkeypatch.setenv("FIREBASE_CREDENTIALS_FILE", "")
     monkeypatch.setenv("FCM_MAX_RETRIES", "3")
     monkeypatch.setenv("FCM_BATCH_SIZE", "500")
+    monkeypatch.setenv("FCM_CONSOLIDATED_DIGEST", "false")
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET)
     monkeypatch.setenv("JWT_ALGORITHM", "HS256")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
@@ -559,7 +560,7 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
 
             assert spec["info"]["version"] == get_api_settings().app_version
             paths = spec["paths"]
-            assert len(paths) == 37
+            assert len(paths) == 41
 
             expected_paths = {
                 "/",
@@ -590,6 +591,10 @@ def test_stage4_openapi_schema_full_audit(tmp_path: Path, monkeypatch: pytest.Mo
                 "/api/v1/listings/{listing_id}/report",
                 "/api/v1/institutions",
                 "/api/v1/institutions/detail",
+                "/api/v1/central-placement/overview",
+                "/api/v1/central-placement/institutions",
+                "/api/v1/central-placement/positions",
+                "/api/v1/central-placement/qualifications",
                 "/api/v1/meta",
                 "/api/v1/bookmarks",
                 "/api/v1/bookmarks/{listing_id}",

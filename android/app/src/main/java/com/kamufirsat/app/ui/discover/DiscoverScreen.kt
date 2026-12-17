@@ -289,6 +289,40 @@ fun DiscoverScreen(
             }
         }
 
+        if (state.isSlowLoading && !state.isOfflineFallback) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = KamuFirsatTokens.SpaceLg,
+                        vertical = KamuFirsatTokens.SpaceXs,
+                    ),
+                shape = RoundedCornerShape(KamuFirsatTokens.RadiusButton),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(
+                    width = KamuFirsatTokens.BorderHairline,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Sunucu uyanıyor, güncel ilanlar getiriliyor...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+
         if (state.isOfflineFallback && !state.offlineBannerMessage.isNullOrBlank()) {
             OfflineCacheBanner(
                 message = state.offlineBannerMessage.orEmpty(),

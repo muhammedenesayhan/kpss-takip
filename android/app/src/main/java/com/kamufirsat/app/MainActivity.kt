@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         handleDeepLinkIntent(intent)
 
         val container = (application as KamuFirsatApplication).container
+        container.adConsentManager.requestConsentAndInitializeAds(this)
         setContent {
             val themeMode by container.appPreferencesStore.themeMode.collectAsStateWithLifecycle()
             val accentPalette by container.appPreferencesStore.accentPalette.collectAsStateWithLifecycle()

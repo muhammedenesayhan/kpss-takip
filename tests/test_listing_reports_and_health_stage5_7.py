@@ -811,7 +811,7 @@ def test_stage5_7_openapi_37_paths_and_zero_secret_pii_leak(
         with TestClient(app) as client:
             spec = client.get("/openapi.json").json()
             paths = spec["paths"]
-            assert len(paths) == 37
+            assert len(paths) == 41
             assert "/api/v1/listings/{listing_id}/report" in paths
             assert "post" in paths["/api/v1/listings/{listing_id}/report"]
             assert "/api/v1/admin/reports" in paths

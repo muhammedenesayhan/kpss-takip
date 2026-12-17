@@ -10,6 +10,8 @@ composeBom = "2024.10.01"
 navigationCompose = "2.8.5"
 browser = "1.8.0"
 coil = "2.7.0"
+playServicesAds = "23.6.0"
+ump = "3.1.0"
 firebaseBom = "33.7.0"
 googleServices = "4.4.2"
 work = "2.10.0"
@@ -61,6 +63,9 @@ androidx-security-crypto = { group = "androidx.security", name = "security-crypt
 
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+
+play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
+user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "ump" }
 
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }

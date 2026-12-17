@@ -8,6 +8,7 @@ import com.kamufirsat.app.data.remote.dto.BookmarkDeleteResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkItemDto
 import com.kamufirsat.app.data.remote.dto.BookmarkListResponseDto
 import com.kamufirsat.app.data.remote.dto.BookmarkUpdateRequestDto
+import com.kamufirsat.app.data.remote.dto.CentralPlacementOverviewDto
 import com.kamufirsat.app.data.remote.dto.DeviceDeleteResponseDto
 import com.kamufirsat.app.data.remote.dto.DeviceFcmTokenUpdateRequestDto
 import com.kamufirsat.app.data.remote.dto.DeviceListResponseDto
@@ -217,4 +218,9 @@ interface NotificationsApi {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20,
     ): Response<NotificationListResponseDto>
+}
+
+interface CentralPlacementApi {
+    @GET("api/v1/central-placement/overview")
+    suspend fun getOverview(): Response<CentralPlacementOverviewDto>
 }
