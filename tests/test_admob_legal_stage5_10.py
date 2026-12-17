@@ -122,7 +122,7 @@ def test_privacy_and_kvkk_disclose_admob_ump_and_openapi_excludes_app_ads_txt(
             # OpenAPI şemasına /app-ads.txt veya yasal HTML yolları ASLA sızmamalı
             spec = client.get("/openapi.json").json()
             paths = set(spec["paths"].keys())
-            assert len(paths) == 37
+            assert len(paths) == 41
             for hidden_path in (
                 "/app-ads.txt",
                 "/privacy",

@@ -18,6 +18,7 @@ import com.kamufirsat.app.core.security.SessionEventBus
 import com.kamufirsat.app.core.security.TokenStore
 import com.kamufirsat.app.data.local.KamuFirsatDatabase
 import com.kamufirsat.app.data.repository.AuthRepository
+import com.kamufirsat.app.data.repository.CentralPlacementRepository
 import com.kamufirsat.app.data.repository.ListingsRepository
 import com.kamufirsat.app.data.repository.UserDataRepository
 import com.kamufirsat.app.ui.auth.AuthViewModel
@@ -55,6 +56,13 @@ class AppContainer(context: Context) {
             listingsApi = apiBundle.listingsApi,
             listingDao = database.listingDao(),
             syncMetadataDao = database.syncMetadataDao(),
+            json = apiBundle.json,
+        )
+    }
+
+    val centralPlacementRepository: CentralPlacementRepository by lazy {
+        CentralPlacementRepository(
+            context = appContext,
             json = apiBundle.json,
         )
     }

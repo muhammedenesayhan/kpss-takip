@@ -4,6 +4,7 @@ import com.kamufirsat.app.core.security.SessionEventBus
 import com.kamufirsat.app.core.security.TokenStore
 import com.kamufirsat.app.data.remote.api.AuthApi
 import com.kamufirsat.app.data.remote.api.BookmarksApi
+import com.kamufirsat.app.data.remote.api.CentralPlacementApi
 import com.kamufirsat.app.data.remote.api.DevicesApi
 import com.kamufirsat.app.data.remote.api.ListingsApi
 import com.kamufirsat.app.data.remote.api.NotificationsApi
@@ -28,6 +29,7 @@ data class ApiServiceBundle(
     val preferencesApi: PreferencesApi,
     val devicesApi: DevicesApi,
     val notificationsApi: NotificationsApi,
+    val centralPlacementApi: CentralPlacementApi,
 )
 
 /**
@@ -120,6 +122,7 @@ object NetworkFactory {
             preferencesApi = mainRetrofit.create(PreferencesApi::class.java),
             devicesApi = mainRetrofit.create(DevicesApi::class.java),
             notificationsApi = mainRetrofit.create(NotificationsApi::class.java),
+            centralPlacementApi = mainRetrofit.create(CentralPlacementApi::class.java),
         )
     }
 

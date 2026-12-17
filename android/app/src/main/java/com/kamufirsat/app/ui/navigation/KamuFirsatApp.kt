@@ -45,6 +45,8 @@ import com.kamufirsat.app.ui.auth.AuthScreen
 import com.kamufirsat.app.ui.auth.AuthViewModel
 import com.kamufirsat.app.ui.bookmarks.BookmarksScreen
 import com.kamufirsat.app.ui.bookmarks.BookmarksViewModel
+import com.kamufirsat.app.ui.central.CentralPlacementScreen
+import com.kamufirsat.app.ui.central.CentralPlacementViewModel
 import com.kamufirsat.app.ui.detail.ListingDetailScreen
 import com.kamufirsat.app.ui.detail.ListingDetailViewModel
 import com.kamufirsat.app.ui.discover.DiscoverScreen
@@ -278,6 +280,19 @@ fun KamuFirsatApp(
                     onRequireAuth = { msg -> openAuthWithNotice(msg) },
                     onShowSnackbar = ::showMessage,
                     onOpenOnboarding = ::openOnboarding,
+                )
+            }
+
+            composable(AppRoutes.CENTRAL_PLACEMENT) {
+                val vm: CentralPlacementViewModel = viewModel(
+                    factory = CentralPlacementViewModel.factory(
+                        repository = container.centralPlacementRepository,
+                        appPreferencesStore = container.appPreferencesStore,
+                    ),
+                )
+                CentralPlacementScreen(
+                    viewModel = vm,
+                    onShowSnackbar = ::showMessage,
                 )
             }
 

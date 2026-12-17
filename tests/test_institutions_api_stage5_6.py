@@ -471,7 +471,7 @@ def test_stage5_6_openapi_includes_institutions_and_alembic_0007_unchanged(
             paths = set(spec["paths"].keys())
             assert "/api/v1/institutions" in paths
             assert "/api/v1/institutions/detail" in paths
-            assert len(paths) == 37
+            assert len(paths) == 41
 
             schemas = spec.get("components", {}).get("schemas", {})
             for schema_def in schemas.values():
