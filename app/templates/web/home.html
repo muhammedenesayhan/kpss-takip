@@ -1,0 +1,128 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">KPSS-2026/2 Merkezi Atama &amp; Günlük Resmî Kamu İlanları · Ücretsiz &amp; Girişsiz</div>
+  <h1 class="hero-title">Kamu Fırsat — KPSS Ortaöğretim, Ön Lisans, Lisans İlanları ve Merkezi Atama</h1>
+  <p class="hero-desc">
+    Türkiye'nin 81 ilindeki doğrulanmış resmî kamu kurum ilanlarını, <strong>{{ central_overview.period_code }}</strong> merkezi yerleştirme kadrolarını, bütün nitelik kodlarının Türkçe açıklamalarını ve başvuru için gerekli belgeleri giriş yapmadan anında inceleyin.
+  </p>
+
+  <div class="cta-row" style="margin-bottom:14px;">
+    <a href="/merkezi-atama" class="btn btn-primary">Merkezi Atama ({{ central_overview.total_positions }} Kadro)</a>
+    <a href="/ilanlar" class="btn btn-outline">Güncel Kamu İlanları ({{ active_listings_count }})</a>
+    <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler Rehberi</a>
+    <a href="/nitelik-kodlari" class="btn btn-outline">Nitelik Kodları ({{ central_overview.total_qualifications }})</a>
+  </div>
+
+  <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
+    <input type="text" name="q" class="input input-search" placeholder="ÖSYM nitelik kodu (ör. 2001, 6225, 7348) veya kurum/unvan ara..." aria-label="Nitelik kodu veya kelime ara" />
+    <button type="submit" class="btn btn-primary">Kod Ara</button>
+  </form>
+</section>
+
+<!-- KPSS-2026/2 Merkezi Atama Vitrini -->
+<section class="section-block card">
+  <div class="section-header">
+    <div>
+      <h2 class="section-title">{{ central_overview.period_code }} ÖSYM Merkezi Yerleştirme Kılavuzu</h2>
+      <p class="section-sub">
+        Tercih Tarihleri: <strong>{{ central_overview.start_date }} – {{ central_overview.end_date }} ({{ central_overview.end_time }})</strong> · En fazla {{ central_overview.max_preferences }} tercih · Toplam <strong>{{ central_overview.total_quota }} kontenjan</strong>
+      </p>
+    </div>
+    <div class="cta-row">
+      <a href="/merkezi-atama/rehber" class="btn btn-soft btn-sm">Gerekli Belgeler</a>
+      <a href="{{ central_overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">ÖSYM AİS</a>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    {% for lv in central_overview.levels %}
+    <a href="/merkezi-atama?level={{ lv.code }}" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:8px;">
+        <span class="pill pill-accent">{{ lv.kpss_score_type }}</span>
+        <span class="pill pill-pos">{{ lv.total_quota }} Kontenjan</span>
+        <span class="pill pill-neutral">Genel Kod: {{ lv.general_code }}</span>
+      </div>
+      <div style="font-size:1.05rem;font-weight:700;">{{ lv.label }} ({{ lv.table_name }})</div>
+      <div class="inst-meta">{{ lv.position_count }} farklı kadro · {{ lv.institution_count }} kamu kurumu</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{{ render_ad_slot(adsense_slot_home, "Ana Sayfa Sponsorlu Alanı") }}
+
+<!-- Hızlı Erişim -->
+<section class="section-block">
+  <div class="grid-4">
+    <a href="/ilanlar?tab=nokpss" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-pos">KPSS Şartsız</span></div>
+      <strong>KPSS'siz Kamu Alımları</strong>
+      <div class="inst-meta">Puan şartı aranmayan resmî ilanlar</div>
+    </a>
+    <a href="/ilanlar?tab=approaching" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-warn">Son 3 Gün</span></div>
+      <strong>Başvurusu Bitmek Üzere</strong>
+      <div class="inst-meta">Kapanış tarihi yaklaşan alımlar</div>
+    </a>
+    <a href="/merkezi-atama?level=ortaogretim&general_only=1" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-accent">Kod 2001</span></div>
+      <strong>Düz Lise Merkezi Kadrolar</strong>
+      <div class="inst-meta">Herhangi bir liseden mezun olanlar</div>
+    </a>
+    <a href="/nitelik-kodu/7348" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-neutral">7xxx Özel Şart</span></div>
+      <strong>7348, 7303, 6225 Anlamları</strong>
+      <div class="inst-meta">Sertifika, sürücü belgesi &amp; özel şartlar</div>
+    </a>
+  </div>
+</section>
+
+<!-- Güncel Kamu Kurumları -->
+<section class="section-block">
+  <div class="section-header">
+    <div>
+      <h2 class="section-title">Güncel Kamu Personeli Alımı Yapan Kurumlar</h2>
+      <p class="section-sub">Kariyer Kapısı, İŞKUR ve Resmî Gazete üzerinden doğrulanan aktif ilanlar ({{ active_institutions_total }} kurum)</p>
+    </div>
+    <a href="/kurumlar" class="btn btn-outline btn-sm">Tüm Kurumları Gör →</a>
+  </div>
+
+  {% if institutions %}
+  <div class="grid-3">
+    {% for inst in institutions %}
+    <a href="/ilanlar?view=listings&institution={{ inst.institution | urlencode }}" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="inst-head">
+        {{ render_inst_logo(inst.institution, inst.logo_url) }}
+        <div style="min-width:0;flex:1;">
+          <h3 class="inst-title">{{ inst.institution }}</h3>
+          <p class="inst-meta">
+            {{ inst.listing_count }} ilan
+            {% if inst.total_quota_summary %} · {{ inst.total_quota_summary }}{% endif %}
+            · {{ inst.provinces[:2] | join(', ') }}{% if inst.province_count > 2 %} +{{ inst.province_count - 2 }} il{% endif %}
+          </p>
+        </div>
+      </div>
+      <div class="pills-row" style="margin-top:10px;">
+        {% for code in inst.kpss_codes %}
+          <span class="pill pill-accent">{{ 'KPSS Şartsız' if code == 'NONE' else code }}</span>
+        {% endfor %}
+        {% if inst.days_remaining is not none %}
+          <span class="pill {% if inst.days_remaining <= 1 %}pill-urgent{% elif inst.days_remaining <= 3 %}pill-warn{% else %}pill-pos{% endif %}">
+            {{ 'Bugün Son' if inst.days_remaining == 0 else 'Son ' ~ inst.days_remaining ~ ' gün' }}
+          </span>
+        {% endif %}
+      </div>
+      {% if inst.sample_positions %}
+        <div class="inst-meta" style="margin-top:8px;">{{ inst.sample_positions[:2] | join(' · ') }}</div>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card">
+    <p style="margin:0;">Şu anda listelenen aktif ilan bulunmamaktadır. KPSS-2026/2 merkezi yerleştirme kadrolarını incelemek için <a href="/merkezi-atama">Merkezi Atama</a> sayfasına geçebilirsiniz.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

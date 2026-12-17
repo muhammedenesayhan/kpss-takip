@@ -1,0 +1,243 @@
+"""Aşama 6 — Halka Açık Kamu Fırsat Web Sitesi, PWA, SEO ve Google AdSense Testleri."""
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config as AlembicConfig
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import clear_settings_cache, get_api_settings
+from app.db import configure_database, create_db_engine
+from app.main import create_app
+from app.models import ELIGIBLE, Listing
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ALEMBIC_INI = PROJECT_ROOT / "alembic.ini"
+
+
+def _make_alembic_config(db_url: str) -> AlembicConfig:
+    cfg = AlembicConfig(str(ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", db_url)
+    return cfg
+
+
+def _setup_app_with_listing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    admin_password: str = "Str0ng!AdminPass#2026",
+    adsense_client: str = "",
+    adsense_slot_home: str = "",
+    adsense_slot_central: str = "",
+    adsense_slot_detail: str = "",
+):
+    db_url = f"sqlite:///{(tmp_path / 'public_web_stage6.db').as_posix()}"
+    command.upgrade(_make_alembic_config(db_url), "head")
+
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("ADMIN_PASSWORD", admin_password)
+    monkeypatch.setenv("API_DOCS_ENABLED", "true")
+    monkeypatch.setenv("RUN_SCHEDULER", "false")
+    monkeypatch.setenv("CATCH_UP_MISSED_RUN", "false")
+    monkeypatch.setenv("ENABLE_LEGACY_NOTIFICATIONS", "false")
+    monkeypatch.setenv("SITE_BASE_URL", "https://kamu-firsat-api.onrender.com")
+    monkeypatch.setenv("ADSENSE_CLIENT_ID", adsense_client)
+    monkeypatch.setenv("ADSENSE_SLOT_HOME", adsense_slot_home)
+    monkeypatch.setenv("ADSENSE_SLOT_CENTRAL", adsense_slot_central)
+    monkeypatch.setenv("ADSENSE_SLOT_DETAIL", adsense_slot_detail)
+    clear_settings_cache()
+    configure_database(db_url)
+
+    eng = create_db_engine(db_url)
+    SessionLocal = sessionmaker(bind=eng, autoflush=False, autocommit=False)
+    now_utc = datetime.now(timezone.utc)
+    with SessionLocal() as s:
+        lst = Listing(
+            uid="web-stage6-saglik-1",
+            source="kariyerkapisi",
+            external_id="ext-web-1",
+            title="Sağlık Bakanlığı Destek Personeli Alımı",
+            institution="SAĞLIK BAKANLIĞI",
+            position_summary="Destek Personeli (50)",
+            total_count="50",
+            locations="Ankara",
+            provinces_json='["Ankara"]',
+            kpss_type="KPSS P94",
+            kpss_codes_json='["P94"]',
+            education_levels_json='["lise"]',
+            kpss_required="yes",
+            official_url="https://www.saglik.gov.tr/duyuru/123",
+            apply_url="https://kariyerkapisi.cbiko.gov.tr/",
+            verified=True,
+            status="aktif",
+            eligibility=ELIGIBLE,
+            first_seen_at=now_utc - timedelta(hours=2),
+            end_date=now_utc + timedelta(days=5),
+        )
+        s.add(lst)
+        s.commit()
+        listing_id = lst.id
+
+    app = create_app(get_api_settings())
+    return app, eng, listing_id
+
+
+def test_public_website_routes_no_login_required_while_admin_dashboard_remains_protected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    app, eng, listing_id = _setup_app_with_listing(tmp_path, monkeypatch)
+    try:
+        with TestClient(app) as client:
+            # 1) Tarayıcıdan GET / -> şifre istemeden (200 OK) halka açık ana sayfa açılmalı
+            r_home = client.get("/", headers={"Accept": "text/html,application/xhtml+xml"})
+            assert r_home.status_code == 200
+            assert "text/html" in r_home.headers["content-type"]
+            assert "Kamu Fırsat" in r_home.text
+            assert "KPSS Ortaöğretim" in r_home.text
+            assert "KPSS-2026/2" in r_home.text
+            assert "SAĞLIK BAKANLIĞI" in r_home.text
+            # Güvenlik başlıkları HTML yanıtlarda da olmalı
+            assert r_home.headers["x-content-type-options"] == "nosniff"
+            assert r_home.headers["x-frame-options"] == "DENY"
+            assert r_home.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+            # 2) API istemcisi (JSON/default) GET / -> mevcut JSON yanıtı korunmalı
+            r_api_root = client.get("/")
+            assert r_api_root.status_code == 200
+            assert r_api_root.json()["status"] == "running"
+
+            # 3) Yönetim paneli (/dashboard) şifre olmadan hâlâ 401 dönmeli!
+            r_dash = client.get("/dashboard")
+            assert r_dash.status_code == 401
+
+            # 4) Merkezi Atama, Rehber, Nitelik Kodları ve Kurum/İlan sayfaları -> 200 OK
+            r_central = client.get("/merkezi-atama?level=ortaogretim&view=positions")
+            assert r_central.status_code == 200
+            assert "102010101" in r_central.text
+            assert "DESTEK PERSONELİ" in r_central.text
+
+            r_guide = client.get("/merkezi-atama/rehber")
+            assert r_guide.status_code == 200
+            assert "Gerekli Belgeler" in r_guide.text
+            assert "https://ais.osym.gov.tr" in r_guide.text
+
+            r_quals = client.get("/nitelik-kodlari?q=7348")
+            assert r_quals.status_code == 200
+            assert "7348" in r_quals.text
+
+            r_qual_detail = client.get("/nitelik-kodu/7348")
+            assert r_qual_detail.status_code == 200
+            assert "7348 Nitelik Kodu Nedir?" in r_qual_detail.text
+            assert "DESTEK PERSONELİ" in r_qual_detail.text
+
+            r_listings = client.get("/ilanlar?view=listings")
+            assert r_listings.status_code == 200
+            assert "Sağlık Bakanlığı Destek Personeli Alımı" in r_listings.text
+
+            r_kurumlar = client.get("/kurumlar")
+            assert r_kurumlar.status_code == 200
+            assert "SAĞLIK BAKANLIĞI" in r_kurumlar.text
+
+            r_detail = client.get(f"/ilan/{listing_id}")
+            assert r_detail.status_code == 200
+            assert "https://www.saglik.gov.tr/duyuru/123" in r_detail.text
+            assert '"@type":"JobPosting"' in r_detail.text.replace(" ", "")
+
+            # 5) Olmayan kayıtlar temiz 404 dönmeli
+            assert client.get("/ilan/999999").status_code == 404
+            assert client.get("/nitelik-kodu/9999").status_code == 404
+
+            # 6) PWA, Statik Varlıklar ve SEO dosyaları
+            assert client.get("/static/css/kamufirsat.css").status_code == 200
+            assert client.get("/static/js/app.js").status_code == 200
+            r_png = client.get("/static/icons/icon-192.png")
+            assert r_png.status_code == 200
+            assert r_png.content.startswith(b"\x89PNG\r\n\x1a\n")
+            assert client.get("/manifest.webmanifest").status_code == 200
+            r_sw = client.get("/sw.js")
+            assert r_sw.status_code == 200
+            assert r_sw.headers.get("service-worker-allowed") == "/"
+
+            r_robots = client.get("/robots.txt")
+            assert r_robots.status_code == 200
+            assert "Disallow: /dashboard" in r_robots.text
+            assert "Sitemap: https://kamu-firsat-api.onrender.com/sitemap.xml" in r_robots.text
+
+            r_sitemap = client.get("/sitemap.xml")
+            assert r_sitemap.status_code == 200
+            root_xml = ET.fromstring(r_sitemap.content)
+            locs = [el.text for el in root_xml.iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+            assert "https://kamu-firsat-api.onrender.com/merkezi-atama" in locs
+            assert "https://kamu-firsat-api.onrender.com/nitelik-kodu/2001" in locs
+            assert f"https://kamu-firsat-api.onrender.com/ilan/{listing_id}" in locs
+
+            # 7) OpenAPI şeması tam 41 yol kalmalı, web sayfaları sızmamalı
+            spec = client.get("/openapi.json").json()
+            paths = set(spec["paths"].keys())
+            assert len(paths) == 41
+            for web_path in ("/merkezi-atama", "/ilanlar", "/kurumlar", "/sitemap.xml", "/ads.txt"):
+                assert web_path not in paths
+    finally:
+        eng.dispose()
+        clear_settings_cache()
+        configure_database()
+
+
+def test_ads_txt_and_conditional_adsense_rendering(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # 1) AdSense yapılandırılmamışken boş <ins class="adsbygoogle"> oluşmamalı ve ads.txt yer tutucu dönmeli
+    app_no_ads, eng1, _ = _setup_app_with_listing(tmp_path, monkeypatch)
+    try:
+        with TestClient(app_no_ads) as client:
+            r_txt = client.get("/ads.txt")
+            assert r_txt.status_code == 200
+            assert "set ADSENSE_CLIENT_ID" in r_txt.text
+
+            r_home = client.get("/", headers={"Accept": "text/html"})
+            assert r_home.status_code == 200
+            assert "adsbygoogle" not in r_home.text
+    finally:
+        eng1.dispose()
+        clear_settings_cache()
+
+    # 2) Geçerli ADSENSE_CLIENT_ID & slotlar girildiğinde ads.txt ve reklam alanı temiz basılmalı
+    sub_dir = tmp_path / "with_ads"
+    sub_dir.mkdir(parents=True, exist_ok=True)
+    app_with_ads, eng2, listing_id2 = _setup_app_with_listing(
+        sub_dir,
+        monkeypatch,
+        adsense_client="ca-pub-1234567890123456",
+        adsense_slot_home="1111111111",
+        adsense_slot_central="2222222222",
+        adsense_slot_detail="3333333333",
+    )
+    try:
+        with TestClient(app_with_ads) as client:
+            r_txt = client.get("/ads.txt")
+            assert r_txt.status_code == 200
+            assert r_txt.text == "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n"
+
+            r_home = client.get("/", headers={"Accept": "text/html"})
+            assert 'data-ad-client="ca-pub-1234567890123456"' in r_home.text
+            assert 'data-ad-slot="1111111111"' in r_home.text
+            assert ">Reklam<" in r_home.text
+
+            r_central = client.get("/merkezi-atama")
+            assert 'data-ad-slot="2222222222"' in r_central.text
+
+            r_detail = client.get(f"/ilan/{listing_id2}")
+            assert 'data-ad-slot="3333333333"' in r_detail.text
+    finally:
+        eng2.dispose()
+        clear_settings_cache()
+        configure_database()

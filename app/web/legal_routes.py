@@ -21,7 +21,9 @@ legal_router = APIRouter(include_in_schema=False)
 LEGAL_UPDATED_DATE = "16.12.2026"
 
 _ADMOB_PUB_ID_RE = re.compile(r"^pub-\d{10,20}$")
+_ADSENSE_PUB_ID_RE = re.compile(r"^ca-(pub-\d{10,20})$")
 _APP_ADS_PLACEHOLDER = "# Kamu Firsat app-ads.txt - set ADMOB_PUBLISHER_ID to publish\n"
+_ADS_TXT_PLACEHOLDER = "# Kamu Firsat ads.txt - set ADSENSE_CLIENT_ID or ADMOB_PUBLISHER_ID to publish\n"
 _GOOGLE_AD_SYSTEM_CERT_ID = "f08c47fec0942fa0"
 
 
@@ -77,6 +79,31 @@ def app_ads_txt() -> PlainTextResponse:
         content = f"google.com, {pub_id}, DIRECT, {_GOOGLE_AD_SYSTEM_CERT_ID}\n"
     else:
         content = _APP_ADS_PLACEHOLDER
+    return PlainTextResponse(
+        content=content,
+        status_code=200,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@legal_router.get("/ads.txt", response_class=PlainTextResponse)
+def ads_txt() -> PlainTextResponse:
+    """Google AdSense / AdMob yetkilendirilmiş dijital satıcı doğrulama dosyası (IAB ads.txt)."""
+    cfg = get_api_settings()
+    adsense_client = (cfg.adsense_client_id or "").strip()
+    admob_pub = (cfg.admob_publisher_id or "").strip()
+
+    pub_id = ""
+    match_adsense = _ADSENSE_PUB_ID_RE.match(adsense_client)
+    if match_adsense:
+        pub_id = match_adsense.group(1)
+    elif _ADMOB_PUB_ID_RE.match(admob_pub):
+        pub_id = admob_pub
+
+    if pub_id:
+        content = f"google.com, {pub_id}, DIRECT, {_GOOGLE_AD_SYSTEM_CERT_ID}\n"
+    else:
+        content = _ADS_TXT_PLACEHOLDER
     return PlainTextResponse(
         content=content,
         status_code=200,

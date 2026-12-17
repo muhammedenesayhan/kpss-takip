@@ -1,0 +1,195 @@
+{% macro render_ad_slot(slot_id, placement_label="Sponsorlu Bağlantı") %}
+  {% if adsense_client_id and adsense_client_id.startswith("ca-pub-") and slot_id %}
+    <aside class="ad-slot" aria-label="{{ placement_label }}">
+      <span class="ad-slot-label">Reklam</span>
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="{{ adsense_client_id }}"
+           data-ad-slot="{{ slot_id }}"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+    </aside>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_inst_logo(name, logo_url, small=False) %}
+  <div class="inst-logo-box{% if small %} sm{% endif %}" aria-hidden="true">
+    {% if logo_url %}
+      <img src="{{ logo_url }}" alt="{{ name }} logosu" loading="lazy" />
+    {% else %}
+      <span class="inst-logo-fallback">{{ (name or 'KF')[:2] | upper }}</span>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<!DOCTYPE html>
+<html lang="tr" data-theme="light" data-palette="cobalt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ meta_description }}" />
+  <link rel="canonical" href="{{ canonical_url }}" />
+  <meta property="og:title" content="{{ page_title }}" />
+  <meta property="og:description" content="{{ meta_description }}" />
+  <meta property="og:type" content="{{ og_type | default('website') }}" />
+  <meta property="og:url" content="{{ canonical_url }}" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta name="theme-color" content="#1D4ED8" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("kf_theme");
+        var p = localStorage.getItem("kf_palette");
+        if (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          t = "dark";
+        }
+        if (t === "light" || t === "dark" || t === "amoled") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+        if (p === "cobalt" || p === "emerald" || p === "crimson" || p === "amber") {
+          document.documentElement.setAttribute("data-palette", p);
+        }
+      } catch (_e) {}
+    })();
+    window.__KF_ADSENSE__ = {{ {"clientId": adsense_client_id} | tojson }};
+  </script>
+  <link rel="stylesheet" href="/static/css/kamufirsat.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <img src="/static/icons/icon-192.png" alt="Kamu Fırsat" class="brand-badge" />
+        <span>
+          <span class="brand-name">Kamu Fırsat</span>
+          <span class="brand-sub">KPSS İlanları &amp; Merkezi Atama</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Ana menü">
+        <a href="/" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Ana Sayfa</a>
+        <a href="/merkezi-atama" class="nav-link {% if active_nav == 'central' %}active{% endif %}">Merkezi Atama</a>
+        <a href="/ilanlar" class="nav-link {% if active_nav == 'listings' %}active{% endif %}">Güncel İlanlar</a>
+        <a href="/nitelik-kodlari" class="nav-link {% if active_nav == 'quals' %}active{% endif %}">Nitelik Kodları</a>
+        <a href="/merkezi-atama/rehber" class="nav-link {% if active_nav == 'guide' %}active{% endif %}">Belgeler &amp; Rehber</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" data-kf-open-favs aria-label="Kayıtlı favorilerim">
+          <span>★ Favoriler</span>
+          <span class="count-badge" data-kf-fav-count>0</span>
+        </button>
+        <select id="kf-theme-select" class="select" aria-label="Tema seçimi" style="padding:6px 8px;font-size:0.8rem;">
+          <option value="light">Açık</option>
+          <option value="dark">Koyu</option>
+          <option value="amoled">AMOLED</option>
+        </select>
+        <select id="kf-palette-select" class="select" aria-label="Renk paleti" style="padding:6px 8px;font-size:0.8rem;">
+          <option value="cobalt">Kobalt</option>
+          <option value="emerald">Zümrüt</option>
+          <option value="crimson">Bordo</option>
+          <option value="amber">Kehribar</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <div class="disclaimer-strip">
+    <div class="container">
+      <strong>Bağımsız Bilgilendirme:</strong> {{ disclaimer }}
+    </div>
+  </div>
+
+  <main class="container page-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong>Kamu Fırsat Web &amp; PWA · v{{ app_version }}</strong>
+        <p style="margin:4px 0 0;">
+          Resmî doğrulama kaynakları:
+          <a href="https://ais.osym.gov.tr" target="_blank" rel="noopener noreferrer">ÖSYM AİS</a> ·
+          <a href="https://kariyerkapisi.cbiko.gov.tr" target="_blank" rel="noopener noreferrer">Kariyer Kapısı</a> ·
+          <a href="https://www.resmigazete.gov.tr" target="_blank" rel="noopener noreferrer">Resmî Gazete</a> ·
+          <a href="https://esube.iskur.gov.tr" target="_blank" rel="noopener noreferrer">İŞKUR</a>
+        </p>
+      </div>
+      <div class="footer-links">
+        <a href="/merkezi-atama">KPSS-2026/2 Merkezi Atama</a>
+        <a href="/nitelik-kodlari">Nitelik Kodları</a>
+        <a href="/legal/privacy">Gizlilik Politikası</a>
+        <a href="/legal/kvkk">KVKK Aydınlatma</a>
+        <a href="/legal/delete-account">Veri Silme</a>
+        <a href="#" data-kf-open-consent>Çerez ve Reklam Tercihleri</a>
+        <a href="https://github.com/muhammedenesayhan/kpss-takip/releases" target="_blank" rel="noopener noreferrer">Android APK</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Mobil alt menü">
+    <a href="/" class="mobile-nav-item {% if active_nav == 'home' %}active{% endif %}">
+      <span>⌂</span><span>Ana Sayfa</span>
+    </a>
+    <a href="/merkezi-atama" class="mobile-nav-item {% if active_nav == 'central' %}active{% endif %}">
+      <span>🏛</span><span>Merkezi</span>
+    </a>
+    <a href="/ilanlar" class="mobile-nav-item {% if active_nav == 'listings' %}active{% endif %}">
+      <span>📋</span><span>İlanlar</span>
+    </a>
+    <a href="/nitelik-kodlari" class="mobile-nav-item {% if active_nav == 'quals' %}active{% endif %}">
+      <span>#</span><span>Kodlar</span>
+    </a>
+    <button type="button" class="mobile-nav-item" data-kf-open-favs>
+      <span>★</span><span>Favoriler (<span data-kf-fav-count>0</span>)</span>
+    </button>
+  </nav>
+
+  <!-- Central Position Detail Modal -->
+  <div id="kf-central-modal" class="backdrop" hidden role="dialog" aria-modal="true" aria-label="Kadro Ayrıntıları">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <strong>ÖSYM Kadro &amp; Nitelik Kodları Detayı</strong>
+        <button type="button" class="btn btn-outline btn-sm" data-kf-close-modal>Kapat ✕</button>
+      </div>
+      <div id="kf-central-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Local Favorites Modal -->
+  <div id="kf-fav-modal" class="backdrop" hidden role="dialog" aria-modal="true" aria-label="Tarayıcı Favorilerim">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <strong>Kayıtlı İlanlarım ve Kadrolarım</strong>
+          <div class="inst-meta">Giriş yapmadan tarayıcınızda yerel olarak saklanır.</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-kf-close-modal>Kapat ✕</button>
+      </div>
+      <div id="kf-fav-drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- KVKK Cookie & AdSense Consent Bar -->
+  <div id="kf-consent-bar" class="consent-bar" hidden role="region" aria-label="Çerez ve Reklam Tercihleri">
+    <div style="flex:1 1 320px;font-size:0.84rem;color:var(--text-secondary);">
+      <strong>Çerez ve Reklam Tercihleri:</strong> Kamu Fırsat temel site işlevselliği (tema ve tarayıcı favorileri) ile isteğe bağlı Google AdSense reklamları için çerez kullanabilir.
+      <a href="/legal/kvkk">KVKK Aydınlatma Metni</a>
+    </div>
+    <div class="cta-row">
+      <button type="button" id="kf-consent-essential" class="btn btn-outline btn-sm">Yalnızca Zorunlu</button>
+      <button type="button" id="kf-consent-accept" class="btn btn-primary btn-sm">Tümünü Kabul Et</button>
+    </div>
+  </div>
+
+  <div id="kf-toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>
