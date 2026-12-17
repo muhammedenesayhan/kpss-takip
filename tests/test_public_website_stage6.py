@@ -263,6 +263,28 @@ def test_ads_txt_and_conditional_adsense_rendering(
 
             r_detail = client.get(f"/ilan/{listing_id2}")
             assert 'data-ad-slot="3333333333"' in r_detail.text
+
+            # Google AdSense / Search tarayıcıları (Mediapartners-Google, Googlebot, karma Accept) HTML + AdSense almalı
+            for crawler_hdrs in (
+                {"User-Agent": "Mediapartners-Google", "Accept": "*/*"},
+                {"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"},
+                {"Accept": "text/html,application/json,*/*"},
+            ):
+                r_crawl = client.get("/", headers=crawler_hdrs)
+                assert r_crawl.status_code == 200
+                assert "text/html" in r_crawl.headers["content-type"]
+                assert expected_meta in r_crawl.text
+                assert expected_script in r_crawl.text
+
+            # HEAD / ve HEAD /ads.txt -> 200 OK
+            assert client.head("/", headers={"User-Agent": "Mediapartners-Google"}).status_code == 200
+            assert client.head("/ads.txt").status_code == 200
+
+            # Varsayılan API/TestClient isteği hâlâ JSON dönmeli ve OpenAPI 41 yol kalmalı
+            r_json = client.get("/")
+            assert r_json.status_code == 200
+            assert r_json.json()["status"] == "running"
+            assert len(client.get("/openapi.json").json()["paths"]) == 41
     finally:
         eng2.dispose()
         clear_settings_cache()
