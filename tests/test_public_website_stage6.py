@@ -206,11 +206,26 @@ def test_ads_txt_and_conditional_adsense_rendering(
             r_home = client.get("/", headers={"Accept": "text/html"})
             assert r_home.status_code == 200
             assert "adsbygoogle" not in r_home.text
+            assert "google-adsense-account" not in r_home.text
+
+            r_priv = client.get("/legal/privacy")
+            assert r_priv.status_code == 200
+            assert "google-adsense-account" not in r_priv.text
+            assert "adsbygoogle.js" not in r_priv.text
+
+            # Geçersiz/enjeksiyon denemeli ADSENSE_CLIENT_ID asla HTML'e yansımamalı
+            monkeypatch.setenv("ADSENSE_CLIENT_ID", 'ca-pub-evil"><script>alert(1)</script>')
+            clear_settings_cache()
+            r_bad = client.get("/", headers={"Accept": "text/html"})
+            assert r_bad.status_code == 200
+            assert "ca-pub-evil" not in r_bad.text
+            assert "google-adsense-account" not in r_bad.text
+            assert "adsbygoogle.js" not in r_bad.text
     finally:
         eng1.dispose()
         clear_settings_cache()
 
-    # 2) Geçerli ADSENSE_CLIENT_ID & slotlar girildiğinde ads.txt ve reklam alanı temiz basılmalı
+    # 2) Geçerli ADSENSE_CLIENT_ID & slotlar girildiğinde ads.txt, <head> doğrulama ve reklam alanı temiz basılmalı
     sub_dir = tmp_path / "with_ads"
     sub_dir.mkdir(parents=True, exist_ok=True)
     app_with_ads, eng2, listing_id2 = _setup_app_with_listing(
@@ -227,13 +242,24 @@ def test_ads_txt_and_conditional_adsense_rendering(
             assert r_txt.status_code == 200
             assert r_txt.text == "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n"
 
+            expected_meta = '<meta name="google-adsense-account" content="ca-pub-1234567890123456" />'
+            expected_script = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1234567890123456" crossorigin="anonymous"></script>'
+
             r_home = client.get("/", headers={"Accept": "text/html"})
+            assert expected_meta in r_home.text
+            assert expected_script in r_home.text
             assert 'data-ad-client="ca-pub-1234567890123456"' in r_home.text
             assert 'data-ad-slot="1111111111"' in r_home.text
             assert ">Reklam<" in r_home.text
 
             r_central = client.get("/merkezi-atama")
+            assert expected_meta in r_central.text
+            assert expected_script in r_central.text
             assert 'data-ad-slot="2222222222"' in r_central.text
+
+            r_priv = client.get("/legal/privacy")
+            assert expected_meta in r_priv.text
+            assert expected_script in r_priv.text
 
             r_detail = client.get(f"/ilan/{listing_id2}")
             assert 'data-ad-slot="3333333333"' in r_detail.text
