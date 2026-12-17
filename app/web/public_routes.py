@@ -553,6 +553,8 @@ def sitemap_xml(db: Session = Depends(get_db)) -> Response:
 def robots_txt() -> PlainTextResponse:
     base = (get_api_settings().site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
     body = (
+        "User-agent: Mediapartners-Google\n"
+        "Allow: /\n\n"
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /dashboard\n"

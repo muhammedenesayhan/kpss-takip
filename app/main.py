@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_v1_router
@@ -38,12 +38,35 @@ logger = logging.getLogger(__name__)
 _SAFE_REQ_ID = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
 
 
+_WEB_CRAWLER_OR_BROWSER_UA_TOKENS = (
+    "mediapartners-google",
+    "adsbot-google",
+    "googlebot",
+    "google-site-verification",
+    "google-inspectiontool",
+    "google-adwords",
+    "googleother",
+    "google-read-aloud",
+    "bingbot",
+    "yandex",
+    "duckduckbot",
+    "facebookexternalhit",
+    "twitterbot",
+    "whatsapp",
+    "telegrambot",
+    "linkedinbot",
+    "mozilla/",
+)
+
+
 def _prefers_html(request: Request) -> bool:
-    """Tarayıcı HTML isteği ile JSON/API istemcisini güvenle ayırır."""
-    accept = (request.headers.get("accept") or "").lower()
-    if not accept or "*/*" == accept.strip():
-        return False
-    if "text/html" in accept and "application/json" not in accept:
+    """Tarayıcı / Google tarayıcı HTML isteği ile JSON/API istemcisini güvenle ayırır."""
+    accept = (request.headers.get("accept") or "").lower().strip()
+    ua = (request.headers.get("user-agent") or "").lower()
+
+    if "text/html" in accept and not accept.startswith("application/json"):
+        return True
+    if "application/json" not in accept and any(tok in ua for tok in _WEB_CRAWLER_OR_BROWSER_UA_TOKENS):
         return True
     return False
 
@@ -189,6 +212,11 @@ def create_app(
                 except Exception:
                     pass
         return HealthService(cfg).get_root_info()
+
+    @application.head("/", include_in_schema=False)
+    def root_head(request: Request) -> Response:
+        media_type = "text/html; charset=utf-8" if _prefers_html(request) else "application/json"
+        return Response(status_code=status.HTTP_200_OK, media_type=media_type)
 
     @application.get(
         "/health",
