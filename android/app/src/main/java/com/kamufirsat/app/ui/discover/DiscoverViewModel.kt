@@ -59,6 +59,7 @@ data class DiscoverUiState(
     val hasNext: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
+    val isSlowLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val loadMoreErrorMessage: String? = null,
     val isOfflineFallback: Boolean = false,
@@ -97,6 +98,7 @@ class DiscoverViewModel(
     autoLoad: Boolean = true,
     initialViewMode: DiscoverViewMode = DiscoverViewMode.INSTITUTIONS,
     private val appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
+    private val slowLoadingHintDelayMs: Long = 3000L,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -115,6 +117,28 @@ class DiscoverViewModel(
     private var fetchJob: Job? = null
     private var loadMoreJob: Job? = null
     private var searchJob: Job? = null
+    private var slowLoadingJob: Job? = null
+
+    private fun startSlowLoadingTimer() {
+        slowLoadingJob?.cancel()
+        _uiState.update { it.copy(isSlowLoading = false) }
+        if (slowLoadingHintDelayMs <= 0L) return
+        slowLoadingJob = viewModelScope.launch {
+            delay(slowLoadingHintDelayMs)
+            _uiState.update { state ->
+                if (state.isLoading || state.isRefreshing || !state.isOfflineFallback) {
+                    state.copy(isSlowLoading = true)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
+    private fun cancelSlowLoadingTimer() {
+        slowLoadingJob?.cancel()
+        slowLoadingJob = null
+    }
 
     init {
         viewModelScope.launch {
@@ -351,77 +375,86 @@ class DiscoverViewModel(
         }
 
         fetchJob = viewModelScope.launch {
-            when (val result = listingsRepository.fetchInstitutions(activeFilter, institutionSort = instSort)) {
-                is ApiResult.Success -> {
-                    val page = result.data
-                    _uiState.update { state ->
-                        state.copy(
-                            institutions = page.items.distinctBy { ListingFormatters.turkishLower(it.institution) },
-                            institutionTotalCount = page.total,
-                            institutionCurrentPage = 1,
-                            institutionHasNext = page.hasNext,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMoreInstitutions = false,
-                            loadMoreInstitutionsErrorMessage = null,
-                            isOfflineFallback = false,
-                            offlineBannerMessage = null,
-                            errorMessage = null,
-                            disclaimer = page.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
+            startSlowLoadingTimer()
+            try {
+                when (val result = listingsRepository.fetchInstitutions(activeFilter, institutionSort = instSort)) {
+                    is ApiResult.Success -> {
+                        val page = result.data
+                        _uiState.update { state ->
+                            state.copy(
+                                institutions = page.items.distinctBy { ListingFormatters.turkishLower(it.institution) },
+                                institutionTotalCount = page.total,
+                                institutionCurrentPage = 1,
+                                institutionHasNext = page.hasNext,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMoreInstitutions = false,
+                                loadMoreInstitutionsErrorMessage = null,
+                                isOfflineFallback = false,
+                                offlineBannerMessage = null,
+                                errorMessage = null,
+                                disclaimer = page.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
+                            )
+                        }
+                    }
+                    is ApiResult.NetworkError -> {
+                        val fallback = InstitutionGrouper.groupInstitutions(
+                            ListingLocalFilter.apply(cachedListings, rawFilter),
+                            sort = instSort,
                         )
+                        _uiState.update { state ->
+                            state.copy(
+                                institutions = fallback,
+                                institutionTotalCount = fallback.size,
+                                institutionCurrentPage = 1,
+                                institutionHasNext = false,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMoreInstitutions = false,
+                                loadMoreInstitutionsErrorMessage = null,
+                                isOfflineFallback = true,
+                                offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                    "Çevrimdışı mod — yerel önbellekteki ${fallback.size} kurum gösteriliyor."
+                                } else {
+                                    "İnternet bağlantısı yok ve önbellekte eşleşen kurum bulunamadı."
+                                },
+                                errorMessage = if (fallback.isEmpty()) result.message else null,
+                            )
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        val fallback = InstitutionGrouper.groupInstitutions(
+                            ListingLocalFilter.apply(cachedListings, rawFilter),
+                            sort = instSort,
+                        )
+                        val formatted = ListingFormatters.formatApiError(result.error)
+                        _uiState.update { state ->
+                            state.copy(
+                                institutions = fallback,
+                                institutionTotalCount = fallback.size,
+                                institutionCurrentPage = 1,
+                                institutionHasNext = false,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMoreInstitutions = false,
+                                loadMoreInstitutionsErrorMessage = null,
+                                isOfflineFallback = fallback.isNotEmpty(),
+                                offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                    "Sunucu yanıt veremedi; önbellekteki kurumlar gösteriliyor."
+                                } else {
+                                    null
+                                },
+                                errorMessage = formatted,
+                            )
+                        }
                     }
                 }
-                is ApiResult.NetworkError -> {
-                    val fallback = InstitutionGrouper.groupInstitutions(
-                        ListingLocalFilter.apply(cachedListings, rawFilter),
-                        sort = instSort,
-                    )
-                    _uiState.update { state ->
-                        state.copy(
-                            institutions = fallback,
-                            institutionTotalCount = fallback.size,
-                            institutionCurrentPage = 1,
-                            institutionHasNext = false,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMoreInstitutions = false,
-                            loadMoreInstitutionsErrorMessage = null,
-                            isOfflineFallback = true,
-                            offlineBannerMessage = if (fallback.isNotEmpty()) {
-                                "Çevrimdışı mod — yerel önbellekteki ${fallback.size} kurum gösteriliyor."
-                            } else {
-                                "İnternet bağlantısı yok ve önbellekte eşleşen kurum bulunamadı."
-                            },
-                            errorMessage = if (fallback.isEmpty()) result.message else null,
-                        )
-                    }
-                }
-                is ApiResult.Error -> {
-                    val fallback = InstitutionGrouper.groupInstitutions(
-                        ListingLocalFilter.apply(cachedListings, rawFilter),
-                        sort = instSort,
-                    )
-                    val formatted = ListingFormatters.formatApiError(result.error)
-                    _uiState.update { state ->
-                        state.copy(
-                            institutions = fallback,
-                            institutionTotalCount = fallback.size,
-                            institutionCurrentPage = 1,
-                            institutionHasNext = false,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMoreInstitutions = false,
-                            loadMoreInstitutionsErrorMessage = null,
-                            isOfflineFallback = fallback.isNotEmpty(),
-                            offlineBannerMessage = if (fallback.isNotEmpty()) {
-                                "Sunucu yanıt veremedi; önbellekteki kurumlar gösteriliyor."
-                            } else {
-                                null
-                            },
-                            errorMessage = formatted,
-                        )
-                    }
-                }
+            } finally {
+                cancelSlowLoadingTimer()
+                _uiState.update { if (it.isSlowLoading) it.copy(isSlowLoading = false) else it }
             }
         }
     }
@@ -446,71 +479,80 @@ class DiscoverViewModel(
         }
 
         fetchJob = viewModelScope.launch {
-            when (val result = listingsRepository.fetchFilteredListings(activeFilter)) {
-                is ApiResult.Success -> {
-                    val page = result.data
-                    _uiState.update { state ->
-                        state.copy(
-                            listings = page.items.distinctBy { it.id },
-                            totalCount = page.total,
-                            currentPage = 1,
-                            hasNext = page.hasNext,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMore = false,
-                            loadMoreErrorMessage = null,
-                            isOfflineFallback = false,
-                            offlineBannerMessage = null,
-                            errorMessage = null,
-                            disclaimer = page.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
-                        )
+            startSlowLoadingTimer()
+            try {
+                when (val result = listingsRepository.fetchFilteredListings(activeFilter)) {
+                    is ApiResult.Success -> {
+                        val page = result.data
+                        _uiState.update { state ->
+                            state.copy(
+                                listings = page.items.distinctBy { it.id },
+                                totalCount = page.total,
+                                currentPage = 1,
+                                hasNext = page.hasNext,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMore = false,
+                                loadMoreErrorMessage = null,
+                                isOfflineFallback = false,
+                                offlineBannerMessage = null,
+                                errorMessage = null,
+                                disclaimer = page.disclaimer.ifBlank { OFFICIAL_DISCLAIMER_TEXT },
+                            )
+                        }
+                    }
+                    is ApiResult.NetworkError -> {
+                        val fallback = ListingLocalFilter.apply(cachedListings, activeFilter)
+                        _uiState.update { state ->
+                            state.copy(
+                                listings = fallback,
+                                totalCount = fallback.size,
+                                currentPage = 1,
+                                hasNext = false,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMore = false,
+                                loadMoreErrorMessage = null,
+                                isOfflineFallback = true,
+                                offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                    "Çevrimdışı mod — yerel önbellekteki ${fallback.size} ilan gösteriliyor."
+                                } else {
+                                    "İnternet bağlantısı yok ve önbellekte eşleşen ilan bulunamadı."
+                                },
+                                errorMessage = if (fallback.isEmpty()) result.message else null,
+                            )
+                        }
+                    }
+                    is ApiResult.Error -> {
+                        val fallback = ListingLocalFilter.apply(cachedListings, activeFilter)
+                        val formatted = ListingFormatters.formatApiError(result.error)
+                        _uiState.update { state ->
+                            state.copy(
+                                listings = fallback,
+                                totalCount = fallback.size,
+                                currentPage = 1,
+                                hasNext = false,
+                                isLoading = false,
+                                isRefreshing = false,
+                                isSlowLoading = false,
+                                isLoadingMore = false,
+                                loadMoreErrorMessage = null,
+                                isOfflineFallback = fallback.isNotEmpty(),
+                                offlineBannerMessage = if (fallback.isNotEmpty()) {
+                                    "Sunucu yanıt veremedi; önbellekteki ilanlar gösteriliyor."
+                                } else {
+                                    null
+                                },
+                                errorMessage = formatted,
+                            )
+                        }
                     }
                 }
-                is ApiResult.NetworkError -> {
-                    val fallback = ListingLocalFilter.apply(cachedListings, activeFilter)
-                    _uiState.update { state ->
-                        state.copy(
-                            listings = fallback,
-                            totalCount = fallback.size,
-                            currentPage = 1,
-                            hasNext = false,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMore = false,
-                            loadMoreErrorMessage = null,
-                            isOfflineFallback = true,
-                            offlineBannerMessage = if (fallback.isNotEmpty()) {
-                                "Çevrimdışı mod — yerel önbellekteki ${fallback.size} ilan gösteriliyor."
-                            } else {
-                                "İnternet bağlantısı yok ve önbellekte eşleşen ilan bulunamadı."
-                            },
-                            errorMessage = if (fallback.isEmpty()) result.message else null,
-                        )
-                    }
-                }
-                is ApiResult.Error -> {
-                    val fallback = ListingLocalFilter.apply(cachedListings, activeFilter)
-                    val formatted = ListingFormatters.formatApiError(result.error)
-                    _uiState.update { state ->
-                        state.copy(
-                            listings = fallback,
-                            totalCount = fallback.size,
-                            currentPage = 1,
-                            hasNext = false,
-                            isLoading = false,
-                            isRefreshing = false,
-                            isLoadingMore = false,
-                            loadMoreErrorMessage = null,
-                            isOfflineFallback = fallback.isNotEmpty(),
-                            offlineBannerMessage = if (fallback.isNotEmpty()) {
-                                "Sunucu yanıt veremedi; önbellekteki ilanlar gösteriliyor."
-                            } else {
-                                null
-                            },
-                            errorMessage = formatted,
-                        )
-                    }
-                }
+            } finally {
+                cancelSlowLoadingTimer()
+                _uiState.update { if (it.isSlowLoading) it.copy(isSlowLoading = false) else it }
             }
         }
     }

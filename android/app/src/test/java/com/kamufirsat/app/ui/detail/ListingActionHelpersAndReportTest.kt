@@ -196,7 +196,7 @@ class ListingActionHelpersAndReportTest {
         assertTrue(reqBody.contains("\"reason\":\"broken_link\""))
         assertTrue(reqBody.contains("Bağlantı 404 veriyor"))
 
-        awaitUntil { vm.uiState.value.reportSubmitted && !vm.uiState.value.isReporting }
+        awaitUntil { vm.uiState.value.reportSubmitted && !vm.uiState.value.isReporting && events.isNotEmpty() }
         assertTrue(vm.uiState.value.reportSubmitted)
         assertFalse(vm.uiState.value.isReporting)
         assertTrue(

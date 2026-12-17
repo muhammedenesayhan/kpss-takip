@@ -3,6 +3,9 @@ package com.kamufirsat.app.core.di
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import com.kamufirsat.app.BuildConfig
+import com.kamufirsat.app.core.ads.AdConsentManager
+import com.kamufirsat.app.core.ads.AdFrequencyCap
+import com.kamufirsat.app.core.ads.InterstitialAdController
 import com.kamufirsat.app.core.diagnostics.AppCrashReporter
 import com.kamufirsat.app.core.diagnostics.NoOpCrashReporter
 import com.kamufirsat.app.core.network.ApiServiceBundle
@@ -15,6 +18,7 @@ import com.kamufirsat.app.core.security.SessionEventBus
 import com.kamufirsat.app.core.security.TokenStore
 import com.kamufirsat.app.data.local.KamuFirsatDatabase
 import com.kamufirsat.app.data.repository.AuthRepository
+import com.kamufirsat.app.data.repository.CentralPlacementRepository
 import com.kamufirsat.app.data.repository.ListingsRepository
 import com.kamufirsat.app.data.repository.UserDataRepository
 import com.kamufirsat.app.ui.auth.AuthViewModel
@@ -56,6 +60,13 @@ class AppContainer(context: Context) {
         )
     }
 
+    val centralPlacementRepository: CentralPlacementRepository by lazy {
+        CentralPlacementRepository(
+            context = appContext,
+            json = apiBundle.json,
+        )
+    }
+
     val authRepository: AuthRepository by lazy {
         AuthRepository(
             authApi = apiBundle.authApi,
@@ -89,6 +100,22 @@ class AppContainer(context: Context) {
         DevicePushRegistrar(
             userDataRepository = userDataRepository,
             tokenStore = tokenStore,
+        )
+    }
+
+    val adConsentManager: AdConsentManager by lazy {
+        AdConsentManager(appContext)
+    }
+
+    val adFrequencyCap: AdFrequencyCap by lazy {
+        AdFrequencyCap()
+    }
+
+    val interstitialAdController: InterstitialAdController by lazy {
+        InterstitialAdController(
+            context = appContext,
+            adConsentManager = adConsentManager,
+            frequencyCap = adFrequencyCap,
         )
     }
 

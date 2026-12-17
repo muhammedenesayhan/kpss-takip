@@ -127,6 +127,9 @@ object InstitutionGrouper {
         "alanya.edu.tr" to "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
         "iuc.edu.tr" to "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
         "atk.gov.tr" to "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
+        "sivas.edu.tr" to "https://upload.wikimedia.org/wikipedia/tr/4/4c/Sivas_Bilim_ve_Teknoloji_%C3%9Cniversitesi_logosu.png",
+        "artuklu.edu.tr" to "https://upload.wikimedia.org/wikipedia/commons/2/20/Mardin_Artuklu_University_logo.svg",
+        "tccb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/d/d8/Emblem_of_the_President_of_Turkey.png",
         "saglik.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
         "adalet.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/d/db/Logo_of_Ministry_of_Justice_%28Turkey%29.svg",
         "meb.gov.tr" to "https://upload.wikimedia.org/wikipedia/commons/c/cc/Milli_E%C4%9Fitim_Bakanl%C4%B1%C4%9F%C4%B1_Logo.svg",
@@ -164,6 +167,7 @@ object InstitutionGrouper {
         "alanya alaaddin keykubat" to "alanya.edu.tr",
         "cerrahpaşa" to "iuc.edu.tr",
         "sivas bilim ve teknoloji" to "sivas.edu.tr",
+        "mardin artuklu" to "artuklu.edu.tr",
         // Gelir, Hazine, Maliye ve Denetim
         "gelir idaresi" to "gib.gov.tr",
         "tüik" to "tuik.gov.tr",
@@ -379,9 +383,37 @@ object InstitutionGrouper {
         return verifiedHighResLogos[domain].orEmpty()
     }
 
+    private val ablativeSuffixReplacements: List<Triple<String, String, String>> = listOf(
+        Triple("rektörlüğünden", "Rektörlüğü", "REKTÖRLÜĞÜ"),
+        Triple("müdürlüğünden", "Müdürlüğü", "MÜDÜRLÜĞÜ"),
+        Triple("başkanlığından", "Başkanlığı", "BAŞKANLIĞI"),
+        Triple("bakanlığından", "Bakanlığı", "BAKANLIĞI"),
+        Triple("komutanlığından", "Komutanlığı", "KOMUTANLIĞI"),
+        Triple("dekanlığından", "Dekanlığı", "DEKANLIĞI"),
+        Triple("valiliğinden", "Valiliği", "VALİLİĞİ"),
+        Triple("kaymakamlığından", "Kaymakamlığı", "KAYMAKAMLIĞI"),
+        Triple("belediyesinden", "Belediyesi", "BELEDİYESİ"),
+        Triple("kurumundan", "Kurumu", "KURUMU"),
+        Triple("enstitüsünden", "Enstitüsü", "ENSTİTÜSÜ"),
+    )
+
     fun normalizeName(raw: String?): String {
-        val cleaned = raw.orEmpty().trim().replace(Regex("\\s+"), " ")
-        return cleaned.ifBlank { FALLBACK_INSTITUTION }
+        val cleaned = raw.orEmpty()
+            .trim()
+            .replace(Regex("\\s+"), " ")
+            .trimEnd(':', '-', '–', '—')
+            .trim()
+        if (cleaned.isBlank()) return FALLBACK_INSTITUTION
+        val low = ListingFormatters.turkishLower(cleaned)
+        for ((ablativeLow, titleRepl, upperRepl) in ablativeSuffixReplacements) {
+            if (low.endsWith(ablativeLow) && cleaned.length > ablativeLow.length) {
+                val tail = cleaned.takeLast(ablativeLow.length)
+                val prefix = cleaned.dropLast(ablativeLow.length)
+                val isAllUpper = tail.any { it.isLetter() } && tail.none { it.isLowerCase() }
+                return prefix + if (isAllUpper) upperRepl else titleRepl
+            }
+        }
+        return cleaned
     }
 
     fun monogramFor(institutionName: String): String {

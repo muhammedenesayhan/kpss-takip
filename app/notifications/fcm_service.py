@@ -396,6 +396,7 @@ class FcmNotificationService:
         *,
         new_listing_ids: Sequence[int] | None = None,
         include_daily_digest: bool = True,
+        consolidate_per_device: bool | None = None,
         now_utc: datetime | None = None,
     ) -> dict[str, Any]:
         """Veritabanındaki güncel uygun ilanlardan yeni/yaklaşan/iptal/günlük özet push dağıtır."""
@@ -461,6 +462,12 @@ class FcmNotificationService:
                         elif days_left in rem3_days:
                             deadline_3d.append(lst)
 
+            use_consolidated = (
+                bool(consolidate_per_device)
+                if consolidate_per_device is not None
+                else bool(getattr(self._settings, "fcm_consolidated_digest", True))
+            )
+
             candidates = build_push_candidates(
                 session,
                 new_listings=new_listings,
@@ -469,6 +476,7 @@ class FcmNotificationService:
                 cancelled_listings=cancelled,
                 digest_listings=active_pool,
                 include_daily_digest=include_daily_digest,
+                consolidate_per_device=use_consolidated,
                 now_utc=ref_utc,
             )
 

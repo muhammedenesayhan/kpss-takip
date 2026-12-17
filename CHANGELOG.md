@@ -4,6 +4,27 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.1.0] — 2026-12-17 (ÖSYM KPSS-2026/2 Merkezi Atama, Google AdMob + UMP & Üretim İyileştirmeleri — `main` / GitHub Release `v2.1.0`)
+
+### Öne Çıkanlar (`v2.1.0`)
+- **ÖSYM KPSS-2026/2 Merkezi Atama Modülü (Backend API + Android 5. `Merkezi` Sekmesi):**
+  - `scripts/parse_osym_central_placement.py`: 11 resmî ÖSYM KPSS-2026/2 kılavuz PDF'ini deterministik derleyerek **1.822 kadro** (`184` Ortaöğretim/P94 + `656` Ön Lisans/P93 + `982` Lisans/P3), **3.778 kontenjan**, **101 kurum** (81/81 il) ve **1.223 nitelik kodunu** (`0` eksik kod, `genel-bilgiler` Bölüm `2.1–2.24` uzun özel şart metinleri dâhil) tek doğrulanmış JSON paketine (`app/data/` + Android `assets/`) dönüştürür.
+  - 4 yeni kamuya açık REST API ucu (`/api/v1/central-placement/{overview,institutions,positions,qualifications}`, toplam **41** OpenAPI yolu).
+  - Android 5 sekmeli alt gezinme (`Keşfet`, **`Merkezi`**, `Favoriler`, `Bildirimler`, `Ayarlar`), 0 ms çevrimdışı açılış, `Kurumlar | Kadrolar | Kod Sözlüğü` modları, dinamik `Sadece 2001/3001/4001` ve `Özel Şartsız` filtreleri, 1 dokunuşla **ÖSYM Kodu kopyalama**, **Gerekli Belgeler Kontrol Listesi** ve kadro altında tek tek çözümlenmiş nitelik kodları + uzun özel şart açıklamaları.
+- **Google AdMob + UMP (Gizlilik Rızası) + `app-ads.txt`:**
+  - `play-services-ads:23.6.0` ve Google UMP (`user-messaging-platform:3.1.0`), `debug` derlemelerde zorunlu Google test reklam kimlikleri, `release` için güvenli `local.properties`/env yapılandırması, alt çubuk üstü tek sabit `AdaptiveBannerAd`, frekans sınırlı `InterstitialAdController` (her 4 ilanda 1, en az 3 dk aralık, oturum başı en fazla 3), Ayarlar -> *"Reklam ve Gizlilik Tercihleri"*, `GET /app-ads.txt` (`ADMOB_PUBLISHER_ID`), güncellenmiş `/legal/privacy` & `/legal/kvkk` sayfaları ve `docs/ADMOB_SETUP.md`.
+- **Canlı Üretim Düzeltmeleri (Tek Özet Bildirim + Hız + Eksik Logolar):**
+  - `FCM_CONSOLIDATED_DIGEST=true`: Sabah taramalarında cihaz başına **en fazla 1 akıllı özet push** + Android bildirim gruplama (`setGroup` + `setGroupSummary`).
+  - Android `NetworkFactory` zaman aşımları `connect=30 sn / read=60 sn / write=30 sn`, 3 sn sonrası *"Sunucu uyanıyor..."* bilgi bandı ve `.github/workflows/keep_alive.yml` (`07:00–00:59 TR` her 12 dk Render canlı tutma).
+  - `sivas.edu.tr`, `artuklu.edu.tr`, `tccb.gov.tr` resmî logoları, Resmî Gazete kurum adlarındaki `-nden/-ndan` ek temizliği ve Coil `maxRequestsPerHost=2` + HTTP `429/503` koruyucu + `25 MB` kalıcı disk önbelleği.
+- **Sürüm & Doğrulama:** Backend `APP_VERSION = 2.1.0`, Android `versionCode = 4`, `versionName = "2.1.0"`, Python **`125 / 125 PASSED`**, Alembic **`0008`** (`0` fark), Android **`65 / 65 PASSED`** (`0` Kotlin uyarısı).
+
+### Geri Alma (Rollback) Adımları
+- Bir önceki kararlı üretim sürümüne (`v2.0.0`) dönmek için: `git checkout v2.0.0` (`a7620ea`, şema değişikliği yoktur — `0008` korunur).
+- İlk kararlı üretim tabanına (`v1.0.0`) dönmek için: `git checkout v1.0.0` (`b46ed72`).
+
+---
+
 ## [2.0.0] — 2026-12-13 (Final Üretim Sürümü — `main` / GitHub Release `v2.0.0`)
 
 ### Öne Çıkanlar (`v2.0.0`)

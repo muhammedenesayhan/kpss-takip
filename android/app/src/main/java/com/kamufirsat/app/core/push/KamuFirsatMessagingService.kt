@@ -122,11 +122,45 @@ class KamuFirsatMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(parsed.body))
             .setPriority(priority)
             .setAutoCancel(true)
+            .setGroup(GROUP_KEY_UPDATES)
             .setContentIntent(pendingIntent)
             .build()
 
+        val summaryIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("kamufirsat://home"),
+            this,
+            MainActivity::class.java,
+        ).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val summaryPendingIntent = PendingIntent.getActivity(
+            this,
+            SUMMARY_NOTIFICATION_ID,
+            summaryIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val summaryNotification = NotificationCompat.Builder(this, parsed.channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Kamu Fırsat")
+            .setContentText(parsed.title)
+            .setStyle(
+                NotificationCompat.InboxStyle()
+                    .setSummaryText("Kamu Fırsat bildirimleri")
+                    .addLine(parsed.title),
+            )
+            .setPriority(priority)
+            .setAutoCancel(true)
+            .setGroup(GROUP_KEY_UPDATES)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setContentIntent(summaryPendingIntent)
+            .build()
+
         try {
-            NotificationManagerCompat.from(this).notify(notificationId, notification)
+            val manager = NotificationManagerCompat.from(this)
+            manager.notify(notificationId, notification)
+            manager.notify(SUMMARY_NOTIFICATION_ID, summaryNotification)
         } catch (_: SecurityException) {
             // İzin çalışma zamanında kapatıldıysa sessizce çık
         }
@@ -135,5 +169,10 @@ class KamuFirsatMessagingService : FirebaseMessagingService() {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
+    }
+
+    companion object {
+        const val GROUP_KEY_UPDATES = "com.kamufirsat.app.UPDATES_GROUP"
+        private const val SUMMARY_NOTIFICATION_ID = 9001
     }
 }

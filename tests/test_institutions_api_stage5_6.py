@@ -471,7 +471,7 @@ def test_stage5_6_openapi_includes_institutions_and_alembic_0007_unchanged(
             paths = set(spec["paths"].keys())
             assert "/api/v1/institutions" in paths
             assert "/api/v1/institutions/detail" in paths
-            assert len(paths) == 37
+            assert len(paths) == 41
 
             schemas = spec.get("components", {}).get("schemas", {})
             for schema_def in schemas.values():
@@ -509,7 +509,9 @@ def test_stage5_9_institution_domain_and_logo_resolver_keywords_edu_and_aggregat
         ("SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ", "selcuk.edu.tr", "university", True),
         ("ALANYA ALAADDİN KEYKUBAT ÜNİVERSİTESİ REKTÖRLÜĞÜ", "alanya.edu.tr", "university", True),
         ("İSTANBUL ÜNİVERSİTESİ-CERRAHPAŞA REKTÖRLÜĞÜ", "iuc.edu.tr", "university", True),
-        ("SİVAS BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ REKTÖRLÜĞÜ", "sivas.edu.tr", "university", False),
+        ("SİVAS BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ REKTÖRLÜĞÜ", "sivas.edu.tr", "university", True),
+        ("Mardin Artuklu Üniversitesi Rektörlüğünden", "artuklu.edu.tr", "university", True),
+        ("Cumhurbaşkanlığı Siber Güvenlik Başkanlığından", "tccb.gov.tr", "ministry", True),
         ("Türkiye İş Kurumu (İŞKUR)", "iskur.gov.tr", "economy", True),
         ("Helal Akreditasyon Kurumu", "hak.gov.tr", "economy", False),
     ):

@@ -1,0 +1,28 @@
+name: Render API Keep-Alive
+
+on:
+  schedule:
+    # Her 12 dakikada bir 04:00–21:59 UTC (07:00–00:59 Europe/Istanbul)
+    # Render Free Tier 15 dakikalık uyku sınırını aşmadan sunucuyu sıcak tutar (~327 ms yanıt).
+    - cron: "*/12 4-21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-api-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping live /health endpoint
+        env:
+          HEALTH_URL: ${{ vars.API_HEALTH_URL || 'https://kamu-firsat-api.onrender.com/health' }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 60 --retry 1 --retry-delay 3 "$HEALTH_URL" > /dev/null
+          echo "Keep-alive ping succeeded."
