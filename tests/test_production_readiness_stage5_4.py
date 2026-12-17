@@ -106,9 +106,9 @@ def test_legal_pages_render_html_with_disclaimer_security_headers_and_not_in_ope
             assert "DELETE /api/v1/users/me" in delete_html
             assert "ON DELETE CASCADE" in delete_html
 
-            # OpenAPI şemasına /legal/* sızmamalı ve sürüm 2.0.0 olmalı
+            # OpenAPI şemasına /legal/* sızmamalı ve sürüm 2.1.0 olmalı
             spec = client.get("/openapi.json").json()
-            assert spec["info"]["version"] == "2.0.0"
+            assert spec["info"]["version"] == "2.1.0"
             paths = set(spec["paths"].keys())
             assert len(paths) == 41
             for legal_path in ("/legal/privacy", "/legal/kvkk", "/legal/delete-account"):
@@ -272,7 +272,7 @@ def test_deployment_manifests_and_daily_scan_hardening():
     android_gradle = (PROJECT_ROOT / "android" / "app" / "build.gradle.kts").read_text(
         encoding="utf-8"
     )
-    assert 'versionName = "2.0.0"' in android_gradle
+    assert 'versionName = "2.1.0"' in android_gradle
     assert 'rootProject.file("keystore.properties")' in android_gradle
     assert 'releaseApiBaseUrl.startsWith("https://")' in android_gradle
 

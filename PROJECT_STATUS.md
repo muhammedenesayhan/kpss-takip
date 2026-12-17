@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md — Kamu Fırsat (Güncel Proje Durumu)
 
-**Son Güncelleme:** 13.12.2026 (`Europe/Istanbul`)  
+**Son Güncelleme:** 17.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Final Üretim Sürümü **`v2.0.0`** (`main`) — Aşama 1–5.9 Tamamı Yayınlandı (Canlı Render API + PostgreSQL 16 `0008` + İmzalı Android Release `v2.0.0`)**
+**Aktif Aşama:** **Canlı Üretim Sürümü **`v2.1.0`** (`main`) — ÖSYM KPSS-2026/2 Merkezi Atama + Google AdMob/UMP + Tek Özet Bildirim + Keep-Alive + İmzalı Android `v2.1.0` (`versionCode=4`)**
 
 ---
 
@@ -10,10 +10,10 @@
 
 | Alan | Güncel Durum |
 | :--- | :--- |
-| **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`private`) |
-| **Kararlı Üretim Dalı (`main`)** | `main` — Git tag & GitHub Release: **`v2.0.0`** *(Aşama 1–5.9 final üretim sürümü; geri alma için eski kararlı etiket `v1.0.0` [`b46ed72`] ve `v2.0.0-rc.2` [`0f87353`] dokunulmadan korunur)* |
-| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.0.0`** ile hizalı *(önceki RC etiketi: `v2.0.0-rc.2` [`0f87353`])* |
-| **Son Özellik Dalı** | `feature/stage-5-institution-logos` *(`develop` üzerinden `main@v2.0.0` içine birleştirildi)* |
+| **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`public`) |
+| **Kararlı Üretim Dalı (`main`)** | `main` — Git tag & GitHub Release: **`v2.1.0`** *(geri alma için `v2.0.0` [`a7620ea`], `v2.0.0-rc.2` [`0f87353`] ve `v1.0.0` [`b46ed72`] dokunulmadan korunur)* |
+| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.1.0`** ile hizalı |
+| **Son Özellik Dalı** | `fix/v2.0.1-notifications-timeout-logos` *(`develop` üzerinden `main@v2.1.0` içine birleştirildi)* |
 
 ---
 
