@@ -4,6 +4,26 @@ Bu proje [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) ve [Semantic V
 
 ---
 
+## [2.2.0] — 2026-12-17 (Halka Açık Web Sitesi, PWA, SEO & Google AdSense — `main` / GitHub Release `v2.2.0`)
+
+### Öne Çıkanlar (`v2.2.0`)
+- **Halka Açık, Girişsiz Kamu Fırsat SSR Web Sitesi (`app/web/public_routes.py`, `app/templates/web/`, `app/main.py`):**
+  - `GET /` tarayıcı isteklerinde (`Accept: text/html`) HTTP Basic Auth sormadan doğrudan halka açık ana sayfayı açar; API JSON yanıtı ve `/dashboard` yönetim paneli şifre koruması (`verify_admin`) %100 korunur.
+  - `/merkezi-atama` ve `/merkezi-atama/rehber`: ÖSYM `KPSS-2026/2` kapsamındaki **1.822 kadro**, **3.778 kontenjan**, **101 kurum**, il / `2001/3001/4001` / özel şartsız filtreleri, 1 dokunuşla **ÖSYM Kodu kopyalama**, detaylı **Gerekli Belgeler Kontrol Listesi** ve her kadro altında tek tek nitelik kodu açıklamaları.
+  - `/nitelik-kodlari` & `/nitelik-kodu/{code}`: **1.223 nitelik kodunun** her biri için Google SEO uyumlu özel açıklama sayfası ve isteyen kadrolar listesi.
+  - `/ilanlar`, `/kurumlar` & `/ilan/{id}`: Canlı taranan tüm kamu ilanları, kurum logoları, 18 alanlı detay ve Schema.org `JobPosting` JSON-LD.
+- **DESIGN.md v3.0 Web Arayüzü, Girişsiz Favoriler & PWA (`app/static/`):**
+  - Açık, Koyu ve Saf Siyah (`#000000`) **AMOLED** tema modları + 4 renk paleti, mobilde alt menü çubuğu, `localStorage` tabanlı **Favorilerim** çekmecesi, `manifest.webmanifest`, `sw.js` ve PNG PWA ikonları (`192x192`, `512x512`).
+- **SEO & Google AdSense Uyumluluğu:**
+  - `GET /sitemap.xml`, `GET /robots.txt`, `GET /ads.txt`, KVKK **"Çerez ve Reklam Tercihleri"** çubuğu, güncellenmiş `/legal/privacy` & `/legal/kvkk` ve `docs/ADSENSE_SETUP.md`.
+- **Doğrulama:** Python **`127 / 127 PASSED`** (SQLite + PostgreSQL 16), Alembic **`0008`** (`0` fark), JS sözdizimi temiz, OpenAPI şeması **41** API yolu (`0` web sayfası sızıntısı).
+
+### Geri Alma (Rollback) Adımları
+- Bir önceki kararlı üretim sürümüne (`v2.1.0`) dönmek için: `git checkout v2.1.0` (`c2d6576`, şema değişikliği yoktur — `0008` korunur).
+- Eski sürümler: `git checkout v2.0.0` (`a7620ea`) ve `git checkout v1.0.0` (`b46ed72`).
+
+---
+
 ## [2.1.0] — 2026-12-17 (ÖSYM KPSS-2026/2 Merkezi Atama, Google AdMob + UMP & Üretim İyileştirmeleri — `main` / GitHub Release `v2.1.0`)
 
 ### Öne Çıkanlar (`v2.1.0`)

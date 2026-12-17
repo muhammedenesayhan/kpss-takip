@@ -216,7 +216,7 @@ class ApiSettings:
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
-    app_version: str = "2.1.0"
+    app_version: str = "2.2.0"
     api_v1_prefix: str = "/api/v1"
     app_env: str = "development"
     docs_enabled: bool = True
@@ -331,7 +331,7 @@ def get_api_settings() -> ApiSettings:
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
         or "Kamu Fırsat API (KPSS Ortaöğretim)",
         service_slug="kamu-firsat-api",
-        app_version=os.getenv("APP_VERSION", "2.1.0").strip() or "2.1.0",
+        app_version=os.getenv("APP_VERSION", "2.2.0").strip() or "2.2.0",
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
