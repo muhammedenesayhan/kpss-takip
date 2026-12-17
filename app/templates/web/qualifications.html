@@ -1,0 +1,73 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">KPSS-2026/2 ÖSYM Nitelik Kodları Sözlüğü</div>
+  <h1 class="hero-title">KPSS Nitelik Kodları ve Türkçe Anlamları ({{ quals_page.total }} Kod)</h1>
+  <p class="hero-desc">
+    Öğrenim kodları (<code>2xxx</code> Ortaöğretim, <code>3xxx</code> Ön Lisans, <code>4xxx</code> Lisans) ile özel koşulların (<code>1xxx</code>, <code>6xxx</code>, <code>7xxx</code>) tam anlamlarını ve isteyen kadroları arayın.
+  </p>
+  <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
+    <input type="text" name="q" value="{{ q }}" class="input input-search" placeholder="Kod numarası (ör. 2001, 6225, 7348) veya kelime (şoför, aşçılık) ara..." />
+    <select name="level" class="select" onchange="this.form.submit()">
+      <option value="all" {% if level == 'all' %}selected{% endif %}>Tüm Düzeyler</option>
+      <option value="ortaogretim" {% if level == 'ortaogretim' %}selected{% endif %}>Ortaöğretim (2xxx)</option>
+      <option value="onlisans" {% if level == 'onlisans' %}selected{% endif %}>Ön Lisans (3xxx)</option>
+      <option value="lisans" {% if level == 'lisans' %}selected{% endif %}>Lisans (4xxx)</option>
+    </select>
+    <select name="category" class="select" onchange="this.form.submit()">
+      <option value="" {% if not category %}selected{% endif %}>Tüm Kategoriler</option>
+      <option value="education" {% if category == 'education' %}selected{% endif %}>Eğitim</option>
+      <option value="certificate" {% if category == 'certificate' %}selected{% endif %}>Sertifika</option>
+      <option value="driver_license" {% if category == 'driver_license' %}selected{% endif %}>Sürücü Belgesi</option>
+      <option value="language" {% if category == 'language' %}selected{% endif %}>Yabancı Dil</option>
+      <option value="security" {% if category == 'security' %}selected{% endif %}>Güvenlik</option>
+      <option value="gender_age" {% if category == 'gender_age' %}selected{% endif %}>Cinsiyet / Yaş</option>
+      <option value="special_condition" {% if category == 'special_condition' %}selected{% endif %}>Özel Şart</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Ara</button>
+    {% if q or category or level != 'all' %}
+      <a href="/nitelik-kodlari" class="btn btn-outline btn-sm">Temizle</a>
+    {% endif %}
+  </form>
+</section>
+
+{{ render_ad_slot(adsense_slot_central, "Kod Sözlüğü Sponsorlu Alanı") }}
+
+<div style="display:flex;flex-direction:column;gap:10px;">
+  {% for item in quals_page["items"] %}
+    <article class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;">
+        <div class="pills-row">
+          <a href="/nitelik-kodu/{{ item.code }}" class="qual-code-tag">{{ item.code }}</a>
+          <span class="pill pill-neutral">{{ category_labels.get(item.category, 'Özel Şart') }}</span>
+          {% if item.position_count > 0 %}
+            <span class="pill pill-pos">{{ item.position_count }} kadroda geçiyor</span>
+          {% endif %}
+        </div>
+        <div class="cta-row">
+          {% if item.position_count > 0 %}
+            <a href="/merkezi-atama?level=all&view=positions&code={{ item.code }}" class="btn btn-soft btn-sm">Kadroları Gör</a>
+          {% endif %}
+          <a href="/nitelik-kodu/{{ item.code }}" class="btn btn-outline btn-sm">Ayrıntı →</a>
+        </div>
+      </div>
+      <div style="font-size:0.93rem;">{{ item.summary }}</div>
+      {% if item.required_document_hint %}
+        <div class="inst-meta" style="margin-top:5px;"><strong>Belge / Şart:</strong> {{ item.required_document_hint }}</div>
+      {% endif %}
+    </article>
+  {% endfor %}
+</div>
+
+{% if quals_page.pages > 1 %}
+  <nav class="pagination" aria-label="Sayfalama">
+    {% if quals_page.page > 1 %}
+      <a class="btn btn-outline btn-sm" href="/nitelik-kodlari?page={{ quals_page.page - 1 }}&level={{ level }}{% if category %}&category={{ category }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">← Önceki</a>
+    {% endif %}
+    <span class="inst-meta">Sayfa {{ quals_page.page }} / {{ quals_page.pages }}</span>
+    {% if quals_page.has_next %}
+      <a class="btn btn-outline btn-sm" href="/nitelik-kodlari?page={{ quals_page.page + 1 }}&level={{ level }}{% if category %}&category={{ category }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">Sonraki →</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,579 @@
+"""Halka açık, girişsiz, SEO uyumlu Kamu Fırsat SSR Web Sitesi ve PWA rotaları.
+
+OpenAPI (/openapi.json) şemasına dahil edilmez (include_in_schema=False).
+"""
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.core.config import get_api_settings
+from app.core.database import get_db
+from app.core.exceptions import NotFoundError
+from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
+from app.services.central_placement_service import CentralPlacementService
+from app.services.institution_service import (
+    InstitutionService,
+    resolve_institution_domain_and_logo,
+)
+from app.services.listing_service import ListingService
+from app.utils import PROVINCES_81
+
+WEB_ROOT_DIR = Path(__file__).resolve().parent.parent
+TEMPLATES_DIR = WEB_ROOT_DIR / "templates"
+STATIC_DIR = WEB_ROOT_DIR / "static"
+
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+public_router = APIRouter(include_in_schema=False)
+
+_CATEGORY_LABELS: dict[str, str] = {
+    "education": "Eğitim",
+    "certificate": "Sertifika",
+    "driver_license": "Sürücü Belgesi",
+    "language": "Yabancı Dil",
+    "security": "Güvenlik",
+    "gender_age": "Cinsiyet / Yaş",
+    "special_condition": "Özel Şart",
+}
+
+_GENERAL_CODE_LABELS: dict[str, str] = {
+    "ortaogretim": "2001 (Düz Lise)",
+    "onlisans": "3001 (Herhangi Ön Lisans)",
+    "lisans": "4001 (Herhangi Lisans)",
+    "all": "2001 / 3001 / 4001",
+}
+
+
+def _safe_http_url(raw: str | None) -> str:
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+        return value
+    return ""
+
+
+def _common_web_context(
+    request: Request,
+    *,
+    page_title: str,
+    meta_description: str,
+    active_nav: str,
+    canonical_path: str | None = None,
+    og_type: str = "website",
+) -> dict:
+    cfg = get_api_settings()
+    base_url = (cfg.site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
+    path = canonical_path if canonical_path is not None else request.url.path
+    return {
+        "page_title": page_title,
+        "meta_description": meta_description,
+        "active_nav": active_nav,
+        "canonical_url": f"{base_url}{path}",
+        "og_type": og_type,
+        "app_version": cfg.app_version,
+        "disclaimer": INDEPENDENT_APP_DISCLAIMER,
+        "adsense_client_id": cfg.adsense_client_id,
+        "adsense_slot_home": cfg.adsense_slot_home,
+        "adsense_slot_central": cfg.adsense_slot_central,
+        "adsense_slot_detail": cfg.adsense_slot_detail,
+        "category_labels": _CATEGORY_LABELS,
+    }
+
+
+def render_public_home_html(request: Request, db: Session) -> HTMLResponse:
+    """Kök '/' tarayıcı isteğinde halka açık Kamu Fırsat ana sayfasını döndürür."""
+    central_svc = CentralPlacementService()
+    overview = central_svc.get_overview()
+
+    try:
+        inst_page = InstitutionService(db).list_institutions(tab="active", page=1, limit=12)
+        institutions = inst_page.items
+        inst_total = inst_page.total
+        active_listings_count = ListingService(db).get_meta().counts.active
+    except Exception:
+        institutions = []
+        inst_total = 0
+        active_listings_count = 0
+
+    ctx = _common_web_context(
+        request,
+        page_title="Kamu Fırsat — KPSS Ortaöğretim, Ön Lisans, Lisans İlanları ve Merkezi Atama",
+        meta_description=(
+            "Türkiye geneli güncel KPSS kamu personeli alım ilanları ve ÖSYM KPSS-2026/2 Merkezi "
+            "Atama kadroları, tüm nitelik kodlarının açıklamaları ve gerekli belgeler rehberi."
+        ),
+        active_nav="home",
+        canonical_path="/",
+    )
+    ctx.update(
+        {
+            "central_overview": overview,
+            "institutions": institutions,
+            "active_institutions_total": inst_total,
+            "active_listings_count": active_listings_count,
+        }
+    )
+    return templates.TemplateResponse(request, "web/home.html", ctx)
+
+
+@public_router.get("/merkezi-atama", response_class=HTMLResponse)
+def public_central_placement(
+    request: Request,
+    level: str = Query("ortaogretim"),
+    view: str = Query("positions"),
+    province: str = Query(""),
+    institution: str = Query(""),
+    code: str = Query(""),
+    general_only: bool = Query(False),
+    no_special: bool = Query(False),
+    q: str = Query(""),
+    page: int = Query(1, ge=1, le=500),
+) -> HTMLResponse:
+    norm_level = (level or "ortaogretim").strip().lower()
+    if norm_level not in {"ortaogretim", "onlisans", "lisans", "all"}:
+        norm_level = "ortaogretim"
+    norm_view = "institutions" if (view or "").strip().lower() == "institutions" else "positions"
+
+    svc = CentralPlacementService()
+    overview = svc.get_overview()
+    positions_page = svc.list_positions(
+        level=norm_level,
+        institution=institution or None,
+        province=province or None,
+        code=code or None,
+        general_only=general_only,
+        no_special=no_special,
+        q=q or None,
+        page=page,
+        page_size=20,
+    )
+    institutions_page = svc.list_institutions(
+        level=norm_level,
+        province=province or None,
+        code=code or None,
+        general_only=general_only,
+        no_special=no_special,
+        q=q or None,
+        page=1,
+        page_size=100,
+    )
+
+    ctx = _common_web_context(
+        request,
+        page_title=f"ÖSYM {overview.period_code} Merkezi Atama Kadroları & Nitelik Kodları — Kamu Fırsat",
+        meta_description=(
+            f"ÖSYM {overview.period_code} Ortaöğretim (P94), Ön Lisans (P93) ve Lisans (P3) merkezi "
+            "yerleştirme kadroları, ÖSYM tercih kodları, nitelik kodu anlamları ve gerekli belgeler."
+        ),
+        active_nav="central",
+        canonical_path="/merkezi-atama",
+    )
+    ctx.update(
+        {
+            "overview": overview,
+            "level": norm_level,
+            "view_mode": norm_view,
+            "province": province,
+            "institution": institution,
+            "code": code,
+            "general_only": general_only,
+            "no_special": no_special,
+            "q": q,
+            "general_code_label": _GENERAL_CODE_LABELS.get(norm_level, "2001 / 3001 / 4001"),
+            "positions_page": positions_page,
+            "institutions_page": institutions_page,
+        }
+    )
+    return templates.TemplateResponse(request, "web/central_placement.html", ctx)
+
+
+@public_router.get("/merkezi-atama/rehber", response_class=HTMLResponse)
+def public_central_guide(request: Request) -> HTMLResponse:
+    overview = CentralPlacementService().get_overview()
+    ctx = _common_web_context(
+        request,
+        page_title=f"{overview.period_code} Merkezi Atama Gerekli Belgeler ve Başvuru Rehberi — Kamu Fırsat",
+        meta_description=(
+            f"{overview.period_code} KPSS merkezi yerleştirme için gerekli belgeler, genel/özel "
+            "başvurma şartları, bilgisayar sertifikası (6225) ve ÖSYM AİS tercih adımları."
+        ),
+        active_nav="guide",
+        canonical_path="/merkezi-atama/rehber",
+    )
+    ctx["overview"] = overview
+    return templates.TemplateResponse(request, "web/central_guide.html", ctx)
+
+
+@public_router.get("/nitelik-kodlari", response_class=HTMLResponse)
+def public_qualifications_list(
+    request: Request,
+    level: str = Query("all"),
+    category: str = Query(""),
+    q: str = Query(""),
+    page: int = Query(1, ge=1, le=500),
+) -> HTMLResponse:
+    norm_level = (level or "all").strip().lower()
+    if norm_level not in {"all", "ortaogretim", "onlisans", "lisans"}:
+        norm_level = "all"
+
+    quals_page = CentralPlacementService().list_qualifications(
+        level=norm_level,
+        category=category or None,
+        q=q or None,
+        only_used=False,
+        page=page,
+        page_size=30,
+    )
+    ctx = _common_web_context(
+        request,
+        page_title="KPSS-2026/2 Nitelik Kodları ve Anlamları Sözlüğü — Kamu Fırsat",
+        meta_description=(
+            "ÖSYM KPSS-2026/2 kılavuzundaki 1.223 öğrenim ve özel koşul nitelik kodunun tam Türkçe "
+            "açıklaması, sertifika şartları ve karşılık gelen kadrolar."
+        ),
+        active_nav="quals",
+        canonical_path="/nitelik-kodlari",
+    )
+    ctx.update(
+        {
+            "quals_page": quals_page,
+            "level": norm_level,
+            "category": category,
+            "q": q,
+        }
+    )
+    return templates.TemplateResponse(request, "web/qualifications.html", ctx)
+
+
+@public_router.get("/nitelik-kodu/{code}", response_class=HTMLResponse)
+def public_qualification_detail(request: Request, code: str) -> HTMLResponse:
+    clean_code = (code or "").strip()
+    svc = CentralPlacementService()
+    raw = svc._quals_raw.get(clean_code)
+    if raw is None:
+        ctx = _common_web_context(
+            request,
+            page_title=f"{clean_code} Nitelik Kodu Bulunamadı — Kamu Fırsat",
+            meta_description="Aradığınız ÖSYM nitelik kodu bulunamadı.",
+            active_nav="quals",
+        )
+        ctx.update(
+            {
+                "error_title": f"{clean_code} Nitelik Kodu Bulunamadı",
+                "error_message": "Bu koda ait KPSS-2026/2 kaydı bulunamadı. Tüm nitelik kodları sözlüğünde arama yapabilirsiniz.",
+            }
+        )
+        return templates.TemplateResponse(request, "web/public_not_found.html", ctx, status_code=404)
+
+    qual = svc._hydrate_qualification(clean_code)
+    pos_page = svc.list_positions(code=clean_code, page=1, page_size=50)
+    ctx = _common_web_context(
+        request,
+        page_title=f"{qual.code} Nitelik Kodu Nedir? — KPSS-2026/2 Anlamı ve Kadroları",
+        meta_description=f"{qual.code} nitelik kodu anlamı: {qual.summary}",
+        active_nav="quals",
+        canonical_path=f"/nitelik-kodu/{qual.code}",
+    )
+    ctx.update(
+        {
+            "qual": qual,
+            "positions": pos_page.items,
+            "positions_total": pos_page.total,
+        }
+    )
+    return templates.TemplateResponse(request, "web/qualification_detail.html", ctx)
+
+
+def _render_listings_page(
+    request: Request,
+    db: Session,
+    *,
+    tab: str,
+    view_mode: str,
+    city: str,
+    institution: str,
+    kpss_type: str,
+    q: str,
+    page: int,
+    canonical_path: str,
+) -> HTMLResponse:
+    valid_tabs = {"active", "approaching", "urgent", "nokpss", "new", "attention", "past"}
+    norm_tab = tab if tab in valid_tabs else "active"
+    norm_view = "listings" if view_mode == "listings" or bool(institution.strip()) else "institutions"
+
+    meta = ListingService(db).get_meta()
+    counts = meta.counts
+    tab_items = [
+        ("active", "Aktif", counts.active),
+        ("approaching", "Son 3 Gün", counts.approaching),
+        ("urgent", "Son 1 Gün", counts.urgent),
+        ("nokpss", "KPSS Şartsız", counts.nokpss),
+        ("new", "Yeni", counts.new),
+        ("attention", "Özel Şartlı", counts.attention),
+        ("past", "Geçmiş", counts.past),
+    ]
+
+    institutions_page = InstitutionService(db).list_institutions(
+        tab=norm_tab,
+        city=city or None,
+        kpss_type=kpss_type or None,
+        q=q or None,
+        page=1,
+        limit=60,
+    )
+    listings_page = ListingService(db).list_listings(
+        tab=norm_tab,
+        city=city or None,
+        institution=institution or None,
+        kpss_type=kpss_type or None,
+        q=q or None,
+        page=page,
+        limit=20,
+    )
+
+    ctx = _common_web_context(
+        request,
+        page_title="Güncel Kamu Personeli Alım İlanları ve Kurumlar (81 İl) — Kamu Fırsat",
+        meta_description=(
+            "Kariyer Kapısı, İŞKUR, Resmî Gazete ve üniversitelerden doğrulanan güncel KPSS P94, P93, P3 "
+            "ve KPSS şartsız kamu personeli alım ilanları."
+        ),
+        active_nav="listings",
+        canonical_path=canonical_path,
+    )
+    ctx.update(
+        {
+            "tab": norm_tab,
+            "tab_items": tab_items,
+            "view_mode": norm_view,
+            "city": city,
+            "institution": institution,
+            "kpss_type": kpss_type,
+            "q": q,
+            "provinces": list(PROVINCES_81),
+            "institutions_page": institutions_page,
+            "listings_page": listings_page,
+        }
+    )
+    return templates.TemplateResponse(request, "web/listings.html", ctx)
+
+
+@public_router.get("/ilanlar", response_class=HTMLResponse)
+def public_listings(
+    request: Request,
+    tab: str = Query("active"),
+    view: str = Query("institutions"),
+    city: str = Query(""),
+    institution: str = Query(""),
+    kpss_type: str = Query(""),
+    q: str = Query(""),
+    page: int = Query(1, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    return _render_listings_page(
+        request,
+        db,
+        tab=tab,
+        view_mode=view,
+        city=city,
+        institution=institution,
+        kpss_type=kpss_type,
+        q=q,
+        page=page,
+        canonical_path="/ilanlar",
+    )
+
+
+@public_router.get("/kurumlar", response_class=HTMLResponse)
+def public_institutions(
+    request: Request,
+    tab: str = Query("active"),
+    city: str = Query(""),
+    kpss_type: str = Query(""),
+    q: str = Query(""),
+    page: int = Query(1, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    return _render_listings_page(
+        request,
+        db,
+        tab=tab,
+        view_mode="institutions",
+        city=city,
+        institution="",
+        kpss_type=kpss_type,
+        q=q,
+        page=page,
+        canonical_path="/kurumlar",
+    )
+
+
+@public_router.get("/ilan/{listing_id}", response_class=HTMLResponse)
+def public_listing_detail(
+    request: Request,
+    listing_id: int,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    try:
+        listing = ListingService(db).get_listing_detail(listing_id, include_raw_text=False)
+    except NotFoundError:
+        ctx = _common_web_context(
+            request,
+            page_title="İlan Bulunamadı — Kamu Fırsat",
+            meta_description="İstediğiniz kamu ilanı yayından kaldırılmış veya bulunamamış olabilir.",
+            active_nav="listings",
+        )
+        ctx.update(
+            {
+                "error_title": "İlan Bulunamadı",
+                "error_message": "Bu ilan kaldırılmış veya arşivlenmiş olabilir. Güncel ilanlara göz atabilirsiniz.",
+            }
+        )
+        return templates.TemplateResponse(request, "web/public_not_found.html", ctx, status_code=404)
+
+    _, logo_url = resolve_institution_domain_and_logo(listing.institution, [])
+    safe_official_url = _safe_http_url(listing.official_url)
+    safe_apply_url = _safe_http_url(listing.apply_url)
+
+    job_posting_ld = {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": listing.title,
+        "description": listing.position_summary or listing.special_conditions or listing.title,
+        "hiringOrganization": {
+            "@type": "Organization",
+            "name": listing.institution,
+        },
+        "jobLocation": {
+            "@type": "Place",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": listing.locations or ", ".join(listing.provinces) or "Türkiye Geneli",
+                "addressCountry": "TR",
+            },
+        },
+    }
+    if listing.published_date:
+        job_posting_ld["datePosted"] = listing.published_date.isoformat()
+    if listing.end_date:
+        job_posting_ld["validThrough"] = listing.end_date.date().isoformat()
+    if safe_official_url:
+        job_posting_ld["url"] = safe_official_url
+
+    ctx = _common_web_context(
+        request,
+        page_title=f"{listing.title} — {listing.institution} | Kamu Fırsat",
+        meta_description=f"{listing.institution}: {listing.title} ({listing.locations or 'Türkiye Geneli'})",
+        active_nav="listings",
+        canonical_path=f"/ilan/{listing.id}",
+        og_type="article",
+    )
+    ctx.update(
+        {
+            "listing": listing,
+            "logo_url": logo_url,
+            "safe_official_url": safe_official_url,
+            "safe_apply_url": safe_apply_url,
+            "job_posting_ld": job_posting_ld,
+        }
+    )
+    return templates.TemplateResponse(request, "web/listing_public_detail.html", ctx)
+
+
+@public_router.get("/sitemap.xml")
+def sitemap_xml(db: Session = Depends(get_db)) -> Response:
+    cfg = get_api_settings()
+    base = (cfg.site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
+
+    urlset = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+
+    def _add_url(path: str, priority: str = "0.7") -> None:
+        url_el = ET.SubElement(urlset, "url")
+        loc_el = ET.SubElement(url_el, "loc")
+        loc_el.text = f"{base}{path}"
+        pri_el = ET.SubElement(url_el, "priority")
+        pri_el.text = priority
+
+    for static_path, prio in (
+        ("/", "1.0"),
+        ("/merkezi-atama", "0.95"),
+        ("/merkezi-atama/rehber", "0.85"),
+        ("/ilanlar", "0.9"),
+        ("/kurumlar", "0.85"),
+        ("/nitelik-kodlari", "0.85"),
+        ("/legal/privacy", "0.3"),
+        ("/legal/kvkk", "0.3"),
+    ):
+        _add_url(static_path, prio)
+
+    # Aktif KPSS-2026/2 nitelik kodları (arama motoru indekslemesi için)
+    central_svc = CentralPlacementService()
+    for code, raw in central_svc._quals_raw.items():
+        if int(raw.get("position_count") or 0) > 0:
+            _add_url(f"/nitelik-kodu/{code}", "0.7")
+
+    # Aktif kamu ilanları
+    try:
+        listings_page = ListingService(db).list_listings(tab="active", page=1, limit=200)
+        for item in listings_page.items:
+            _add_url(f"/ilan/{item.id}", "0.8")
+    except Exception:
+        pass
+
+    xml_bytes = ET.tostring(urlset, encoding="utf-8", xml_declaration=True)
+    return Response(
+        content=xml_bytes,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@public_router.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt() -> PlainTextResponse:
+    base = (get_api_settings().site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /sources\n"
+        "Disallow: /actions/\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {base}/sitemap.xml\n"
+    )
+    return PlainTextResponse(
+        content=body,
+        status_code=200,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@public_router.get("/manifest.webmanifest")
+def web_manifest() -> FileResponse:
+    return FileResponse(
+        path=str(STATIC_DIR / "manifest.webmanifest"),
+        media_type="application/manifest+json; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@public_router.get("/sw.js")
+def service_worker() -> FileResponse:
+    return FileResponse(
+        path=str(STATIC_DIR / "sw.js"),
+        media_type="application/javascript; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache",
+            "Service-Worker-Allowed": "/",
+        },
+    )

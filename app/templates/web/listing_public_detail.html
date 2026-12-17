@@ -1,0 +1,84 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<script type="application/ld+json">{{ job_posting_ld | tojson }}</script>
+
+<section class="hero-card">
+  <div class="inst-head" style="margin-bottom:10px;">
+    {{ render_inst_logo(listing.institution, logo_url) }}
+    <div style="min-width:0;flex:1;">
+      <div class="pills-row" style="margin-bottom:6px;">
+        <span class="pill pill-accent">{{ listing.kpss_type or 'KPSS' }}</span>
+        <span class="pill pill-neutral">{{ listing.eligibility_label }}</span>
+        {% if listing.days_remaining is not none %}
+          <span class="pill {% if listing.days_remaining <= 1 %}pill-urgent{% elif listing.days_remaining <= 3 %}pill-warn{% else %}pill-pos{% endif %}">
+            {{ 'Bugün Son' if listing.days_remaining == 0 else 'Son ' ~ listing.days_remaining ~ ' gün' }}
+          </span>
+        {% endif %}
+        {% if listing.verified %}
+          <span class="pill pill-pos">Resmî Kaynak Doğrulandı</span>
+        {% endif %}
+      </div>
+      <h1 class="hero-title" style="margin-bottom:4px;">{{ listing.title }}</h1>
+      <p class="inst-meta" style="font-size:0.95rem;"><strong>{{ listing.institution }}</strong> · {{ listing.locations or (listing.provinces | join(', ')) }}</p>
+    </div>
+  </div>
+
+  <div class="info-box" style="margin-bottom:14px;">
+    {{ listing.official_source_notice }}
+  </div>
+
+  <div class="cta-row">
+    {% if safe_official_url %}
+      <a href="{{ safe_official_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Resmî İlan Kaynağını Aç</a>
+    {% endif %}
+    {% if safe_apply_url and safe_apply_url != safe_official_url %}
+      <a href="{{ safe_apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft">Başvuru Sayfasına Git</a>
+    {% endif %}
+    <button type="button" class="btn btn-outline"
+            data-fav-toggle data-fav-kind="listing" data-fav-id="{{ listing.id }}"
+            data-fav-inst="{{ listing.institution }}" data-fav-title="{{ listing.title }}"
+            data-fav-loc="{{ listing.locations or (listing.provinces | join(', ')) }}">☆ Kaydet</button>
+    <a href="/ilanlar" class="btn btn-outline">← İlanlara Dön</a>
+  </div>
+</section>
+
+<section class="section-block card">
+  <h2 class="section-title" style="margin-bottom:10px;">İlan Künyesi ve Başvuru Bilgileri</h2>
+  <table class="meta-table">
+    <tr><th>Kurum</th><td>{{ listing.institution }}</td></tr>
+    <tr><th>Durum</th><td>{{ listing.status }}</td></tr>
+    <tr><th>Toplam Kontenjan</th><td>{{ listing.total_count or '-' }}</td></tr>
+    <tr><th>Şehir / Konum</th><td>{{ listing.locations or (listing.provinces | join(', ')) or 'Türkiye Geneli' }}</td></tr>
+    <tr><th>KPSS Türü &amp; Taban Puan</th><td>{{ listing.kpss_type or '-' }}{% if listing.min_score %} · Taban: {{ listing.min_score }}{% endif %}</td></tr>
+    <tr><th>Eğitim Şartı</th><td>{{ listing.education_req or '-' }}</td></tr>
+    <tr><th>Yaş Şartı</th><td>{{ listing.age_req or '-' }}</td></tr>
+    <tr><th>Son Başvuru Tarihi</th><td>{{ listing.end_date.strftime('%d.%m.%Y') if listing.end_date else '-' }}</td></tr>
+    <tr><th>Başvuru Yöntemi</th><td>{{ listing.application_method or '-' }}</td></tr>
+    <tr><th>Kaynak</th><td>{{ listing.source }}</td></tr>
+  </table>
+</section>
+
+{% if listing.special_conditions %}
+  <section class="section-block card">
+    <h2 class="section-title" style="margin-bottom:8px;">Özel Başvuru Şartları</h2>
+    <p style="margin:0;white-space:pre-line;font-size:0.92rem;color:var(--text-secondary);">{{ listing.special_conditions }}</p>
+  </section>
+{% endif %}
+
+{% if listing.positions %}
+  <section class="section-block card">
+    <h2 class="section-title" style="margin-bottom:8px;">İlan Kapsamındaki Kadro ve Pozisyonlar</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      {% for p in listing.positions %}
+        <div class="info-box">
+          <strong>{{ p.title or p.position or p.unvan or p.kadro or p.name or 'Pozisyon' }}</strong>
+          {% if p.count or p.quota or p.adet %} · <span class="pill pill-pos">{{ p.count or p.quota or p.adet }} kişi</span>{% endif %}
+          {% if p.location or p.city or p.province %} · <span class="inst-meta">{{ p.location or p.city or p.province }}</span>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{{ render_ad_slot(adsense_slot_detail, "İlan Detayı Sponsorlu Alanı") }}
+{% endblock %}

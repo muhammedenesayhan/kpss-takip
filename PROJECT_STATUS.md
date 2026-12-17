@@ -2,7 +2,7 @@
 
 **Son Güncelleme:** 17.12.2026 (`Europe/Istanbul`)  
 **Proje:** Kamu Fırsat (Python FastAPI/PostgreSQL Backend + Native Android Kotlin/Jetpack Compose Uygulaması)  
-**Aktif Aşama:** **Canlı Üretim Sürümü **`v2.1.0`** (`main`) — ÖSYM KPSS-2026/2 Merkezi Atama + Google AdMob/UMP + Tek Özet Bildirim + Keep-Alive + İmzalı Android `v2.1.0` (`versionCode=4`)**
+**Aktif Aşama:** **Canlı Üretim Sürümü **`v2.2.0`** (`main`) — Halka Açık Web Sitesi & PWA + ÖSYM KPSS-2026/2 Merkezi Atama + Google AdSense/AdMob**
 
 ---
 
@@ -11,9 +11,9 @@
 | Alan | Güncel Durum |
 | :--- | :--- |
 | **GitHub Deposu** | `muhammedenesayhan/kpss-takip` (`public`) |
-| **Kararlı Üretim Dalı (`main`)** | `main` — Git tag & GitHub Release: **`v2.1.0`** *(geri alma için `v2.0.0` [`a7620ea`], `v2.0.0-rc.2` [`0f87353`] ve `v1.0.0` [`b46ed72`] dokunulmadan korunur)* |
-| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.1.0`** ile hizalı |
-| **Son Özellik Dalı** | `fix/v2.0.1-notifications-timeout-logos` *(`develop` üzerinden `main@v2.1.0` içine birleştirildi)* |
+| **Kararlı Üretim Dalı (`main`)** | `main` — Git tag & GitHub Release: **`v2.2.0`** *(geri alma için `v2.1.0` [`c2d6576`], `v2.0.0` [`a7620ea`], `v2.0.0-rc.2` [`0f87353`] ve `v1.0.0` [`b46ed72`] dokunulmadan korunur)* |
+| **Entegrasyon Dalı (`develop`)** | `develop` — **`v2.2.0`** ile hizalı |
+| **Son Özellik Dalı** | `feature/public-website-pwa` *(`develop` üzerinden `main@v2.2.0` içine birleştirildi)* |
 
 ---
 

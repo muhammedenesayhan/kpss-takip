@@ -1,0 +1,77 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="pills-row" style="margin-bottom:8px;">
+    <span class="qual-code-tag" style="font-size:0.95rem;padding:4px 10px;">{{ qual.code }}</span>
+    <span class="pill pill-neutral">{{ category_labels.get(qual.category, 'Özel Şart') }}</span>
+    <span class="pill pill-pos">{{ positions_total }} KPSS-2026/2 Kadrosu</span>
+  </div>
+  <h1 class="hero-title">{{ qual.code }} Nitelik Kodu Nedir? — KPSS-2026/2 Anlamı ve Şartları</h1>
+  <p class="hero-desc" style="font-size:1.02rem;color:var(--text);">{{ qual.summary }}</p>
+
+  {% if qual.required_document_hint %}
+    <div class="info-box" style="margin-bottom:12px;">
+      <strong>Gerekli Belge / Özel Kontrol:</strong> {{ qual.required_document_hint }}
+    </div>
+  {% endif %}
+
+  <div class="cta-row">
+    <a href="/nitelik-kodlari" class="btn btn-outline">← Tüm Nitelik Kodları</a>
+    {% if positions_total > 0 %}
+      <a href="/merkezi-atama?level=all&view=positions&code={{ qual.code }}" class="btn btn-primary">Merkezi Atamada Filtrele ({{ positions_total }})</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if qual.extended_detail %}
+  <section class="section-block card">
+    <h2 class="section-title" style="margin-bottom:8px;">Resmî Kılavuz Özel Şart Ayrıntısı ({{ qual.code }})</h2>
+    <div class="info-box" style="white-space:pre-line;">{{ qual.extended_detail }}</div>
+  </section>
+{% endif %}
+
+{% if qual.related_programs %}
+  <section class="section-block card">
+    <h2 class="section-title" style="margin-bottom:8px;">Bu Koda Karşılık Gelen Mezuniyet Alanları / Programlar ({{ qual.related_programs | length }})</h2>
+    <div class="pills-row">
+      {% for prog in qual.related_programs %}
+        <span class="pill pill-neutral">{{ prog }}</span>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{{ render_ad_slot(adsense_slot_detail, "Nitelik Kodu Sponsorlu Alanı") }}
+
+<section class="section-block">
+  <h2 class="section-title" style="margin-bottom:10px;">{{ qual.code }} Kodunu İsteyen KPSS-2026/2 Kadroları ({{ positions_total }})</h2>
+  {% if positions %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for pos in positions %}
+        <article class="card card-interactive" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
+          <div class="inst-head" style="justify-content:space-between;">
+            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1;">
+              {{ render_inst_logo(pos.institution, pos.logo_url, small=True) }}
+              <div style="min-width:0;flex:1;">
+                <div class="pills-row" style="margin-bottom:4px;">
+                  <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
+                  <span class="pill pill-pos">{{ pos.quota }} Kontenjan</span>
+                  <span class="pill pill-neutral">{{ pos.province }} / {{ pos.district or 'Merkez' }}</span>
+                </div>
+                <strong>{{ pos.title }}</strong>
+                <div class="inst-meta">{{ pos.institution }}</div>
+              </div>
+            </div>
+            <div class="cta-row">
+              <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">Kod: {{ pos.osym_code }}</button>
+              <button type="button" class="btn btn-primary btn-sm" data-central-open-btn>Detay</button>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">KPSS-2026/2 kılavuzunda bu kodu isteyen aktif kadro bulunmamaktadır.</div>
+  {% endif %}
+</section>
+{% endblock %}

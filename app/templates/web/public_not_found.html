@@ -1,0 +1,14 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card" style="text-align:center;padding:36px 20px;">
+  <h1 class="hero-title">{{ error_title or 'Sayfa Bulunamadı' }}</h1>
+  <p class="hero-desc" style="margin:0 auto 18px;">
+    {{ error_message or 'Aradığınız ilan veya nitelik kodu yayından kaldırılmış ya da bulunamamış olabilir.' }}
+  </p>
+  <div class="cta-row" style="justify-content:center;">
+    <a href="/" class="btn btn-primary">Ana Sayfaya Dön</a>
+    <a href="/merkezi-atama" class="btn btn-outline">KPSS-2026/2 Merkezi Atama</a>
+    <a href="/ilanlar" class="btn btn-outline">Güncel İlanlar</a>
+  </div>
+</section>
+{% endblock %}

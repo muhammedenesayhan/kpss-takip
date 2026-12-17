@@ -216,7 +216,7 @@ class ApiSettings:
 
     app_name: str = "Kamu Fırsat API (KPSS Ortaöğretim)"
     service_slug: str = "kamu-firsat-api"
-    app_version: str = "2.1.0"
+    app_version: str = "2.2.0"
     api_v1_prefix: str = "/api/v1"
     app_env: str = "development"
     docs_enabled: bool = True
@@ -266,6 +266,12 @@ class ApiSettings:
     # Google AdMob app-ads.txt yayıncı kimliği (opsiyonel, ör. pub-1234567890123456)
     admob_publisher_id: str = ""
     fcm_consolidated_digest: bool = True
+    # Halka açık web sitesi ve Google AdSense yapılandırması (opsiyonel)
+    site_base_url: str = "https://kamu-firsat-api.onrender.com"
+    adsense_client_id: str = ""
+    adsense_slot_home: str = ""
+    adsense_slot_central: str = ""
+    adsense_slot_detail: str = ""
 
     # Hesap kurtarma ve e-posta doğrulama işlemsel e-posta ayarları (eski ilan SMTP'den izole)
     auth_mail_enabled: bool = False
@@ -325,7 +331,7 @@ def get_api_settings() -> ApiSettings:
         app_name=os.getenv("APP_NAME", "Kamu Fırsat API (KPSS Ortaöğretim)").strip()
         or "Kamu Fırsat API (KPSS Ortaöğretim)",
         service_slug="kamu-firsat-api",
-        app_version=os.getenv("APP_VERSION", "2.1.0").strip() or "2.1.0",
+        app_version=os.getenv("APP_VERSION", "2.2.0").strip() or "2.2.0",
         api_v1_prefix=prefix,
         app_env=base.app_env,
         docs_enabled=docs_enabled,
@@ -396,6 +402,11 @@ def get_api_settings() -> ApiSettings:
         fcm_batch_size=base.fcm_batch_size,
         admob_publisher_id=base.admob_publisher_id,
         fcm_consolidated_digest=base.fcm_consolidated_digest,
+        site_base_url=base.site_base_url,
+        adsense_client_id=base.adsense_client_id,
+        adsense_slot_home=base.adsense_slot_home,
+        adsense_slot_central=base.adsense_slot_central,
+        adsense_slot_detail=base.adsense_slot_detail,
         auth_mail_enabled=_parse_bool(os.getenv("AUTH_MAIL_ENABLED"), default=False),
         auth_smtp_host=os.getenv("AUTH_SMTP_HOST", "").strip(),
         auth_smtp_port=_parse_int(os.getenv("AUTH_SMTP_PORT"), default=587, minimum=1, maximum=65535),

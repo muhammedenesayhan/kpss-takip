@@ -40,3 +40,15 @@ services:
         sync: false
       - key: RATE_LIMIT_REDIS_URL
         sync: false
+      - key: SITE_BASE_URL
+        sync: false
+      - key: ADSENSE_CLIENT_ID
+        sync: false
+      - key: ADSENSE_SLOT_HOME
+        sync: false
+      - key: ADSENSE_SLOT_CENTRAL
+        sync: false
+      - key: ADSENSE_SLOT_DETAIL
+        sync: false
+      - key: ADMOB_PUBLISHER_ID
+        sync: false
