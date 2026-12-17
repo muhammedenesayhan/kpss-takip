@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app.core.config import get_api_settings
@@ -89,6 +89,15 @@ def app_ads_txt() -> PlainTextResponse:
     )
 
 
+@legal_router.head("/ads.txt", include_in_schema=False)
+def ads_txt_head() -> Response:
+    return Response(
+        status_code=200,
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 @legal_router.get("/ads.txt", response_class=PlainTextResponse)
 def ads_txt() -> PlainTextResponse:
     """Google AdSense / AdMob yetkilendirilmiş dijital satıcı doğrulama dosyası (IAB ads.txt)."""
@@ -110,5 +119,14 @@ def ads_txt() -> PlainTextResponse:
     return PlainTextResponse(
         content=content,
         status_code=200,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@legal_router.head("/ads.txt", include_in_schema=False)
+def ads_txt_head() -> Response:
+    return Response(
+        status_code=200,
+        media_type="text/plain; charset=utf-8",
         headers={"Cache-Control": "public, max-age=3600"},
     )
