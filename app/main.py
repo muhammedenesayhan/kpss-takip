@@ -38,37 +38,33 @@ logger = logging.getLogger(__name__)
 _SAFE_REQ_ID = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
 
 
-_WEB_CRAWLER_OR_BROWSER_UA_TOKENS = (
-    "mediapartners-google",
-    "adsbot-google",
-    "googlebot",
-    "google-site-verification",
-    "google-inspectiontool",
-    "google-adwords",
-    "googleother",
-    "google-read-aloud",
-    "bingbot",
-    "yandex",
-    "duckduckbot",
-    "facebookexternalhit",
-    "twitterbot",
-    "whatsapp",
-    "telegrambot",
-    "linkedinbot",
-    "mozilla/",
+_API_CLIENT_UA_TOKENS = (
+    "testclient",
+    "okhttp",
+    "python-httpx",
+    "python-requests",
+    "curl/",
+    "wget/",
+    "postman",
+    "insomnia",
+    "httpie",
+    "aiohttp",
 )
 
 
 def _prefers_html(request: Request) -> bool:
-    """Tarayıcı / Google tarayıcı HTML isteği ile JSON/API istemcisini güvenle ayırır."""
+    """Tarayıcı ve Google/AdSense doğrulama botlarına varsayılan olarak HTML sunar;
+    yalnızca açıkça JSON isteyen veya bilinen API/test istemcilerine JSON döndürür."""
     accept = (request.headers.get("accept") or "").lower().strip()
-    ua = (request.headers.get("user-agent") or "").lower()
+    ua = (request.headers.get("user-agent") or "").lower().strip()
 
-    if "text/html" in accept and not accept.startswith("application/json"):
-        return True
-    if "application/json" not in accept and any(tok in ua for tok in _WEB_CRAWLER_OR_BROWSER_UA_TOKENS):
-        return True
-    return False
+    if "application/json" in accept and (
+        "text/html" not in accept or accept.startswith("application/json")
+    ):
+        return False
+    if "text/html" not in accept and any(tok in ua for tok in _API_CLIENT_UA_TOKENS):
+        return False
+    return True
 
 
 def _apply_security_headers(response, *, path: str, api_prefix: str, is_production: bool) -> None:

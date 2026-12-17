@@ -121,12 +121,3 @@ def ads_txt() -> PlainTextResponse:
         status_code=200,
         headers={"Cache-Control": "public, max-age=3600"},
     )
-
-
-@legal_router.head("/ads.txt", include_in_schema=False)
-def ads_txt_head() -> Response:
-    return Response(
-        status_code=200,
-        media_type="text/plain; charset=utf-8",
-        headers={"Cache-Control": "public, max-age=3600"},
-    )
