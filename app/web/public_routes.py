@@ -20,8 +20,11 @@ from app.core.exceptions import NotFoundError
 from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
 from app.services.central_placement_service import (
     CentralPlacementService,
+    compute_central_period_status,
     parse_qualification_codes,
 )
+from app.services.kpss_curriculum_service import get_kpss_curriculum
+from app.services.kpss_score_service import export_calculator_config_json
 from app.services import institution_service as _institution_service
 from app.services.institution_service import (
     InstitutionService,
@@ -144,6 +147,9 @@ def render_public_home_html(request: Request, db: Session) -> HTMLResponse:
     """Kök '/' tarayıcı isteğinde halka açık Kamu Fırsat ana sayfasını döndürür."""
     central_svc = CentralPlacementService()
     overview = central_svc.get_overview()
+    period_status = compute_central_period_status(
+        overview.start_date, overview.end_date, overview.end_time
+    )
 
     try:
         inst_page = InstitutionService(db).list_institutions(tab="active", page=1, limit=12)
@@ -168,6 +174,7 @@ def render_public_home_html(request: Request, db: Session) -> HTMLResponse:
     ctx.update(
         {
             "central_overview": overview,
+            "period_status": period_status,
             "institutions": institutions,
             "active_institutions_total": inst_total,
             "active_listings_count": active_listings_count,
@@ -202,6 +209,9 @@ def public_central_placement(
 
     svc = CentralPlacementService()
     overview = svc.get_overview()
+    period_status = compute_central_period_status(
+        overview.start_date, overview.end_date, overview.end_time
+    )
     popular_codes, all_level_codes = svc.get_filter_qualification_options(level=norm_level)
     positions_page = svc.list_positions(
         level=norm_level,
@@ -240,6 +250,7 @@ def public_central_placement(
     ctx.update(
         {
             "overview": overview,
+            "period_status": period_status,
             "level": norm_level,
             "view_mode": norm_view,
             "province": province,
@@ -263,6 +274,9 @@ def public_central_placement(
 @public_router.get("/merkezi-atama/rehber", response_class=HTMLResponse)
 def public_central_guide(request: Request) -> HTMLResponse:
     overview = CentralPlacementService().get_overview()
+    period_status = compute_central_period_status(
+        overview.start_date, overview.end_date, overview.end_time
+    )
     ctx = _common_web_context(
         request,
         page_title=f"{overview.period_code} Merkezi Atama Gerekli Belgeler ve Başvuru Rehberi — Kamu Fırsat",
@@ -274,7 +288,56 @@ def public_central_guide(request: Request) -> HTMLResponse:
         canonical_path="/merkezi-atama/rehber",
     )
     ctx["overview"] = overview
+    ctx["period_status"] = period_status
     return templates.TemplateResponse(request, "web/central_guide.html", ctx)
+
+
+@public_router.get("/kpss-puan-hesaplama", response_class=HTMLResponse)
+def public_kpss_calculator(
+    request: Request,
+    exam: str = Query("ortaogretim", max_length=24),
+) -> HTMLResponse:
+    valid_exams = {"ortaogretim", "onlisans", "lisans_b", "egitim", "oabt", "lisans_a", "ekpss"}
+    norm_exam = (exam or "ortaogretim").strip().lower()
+    if norm_exam not in valid_exams:
+        norm_exam = "ortaogretim"
+
+    calc_config = export_calculator_config_json()
+    ctx = _common_web_context(
+        request,
+        page_title="KPSS Puan Hesaplama (P94, P93, P1–P48, P10, P121, EKPSS) — Kamu Fırsat",
+        meta_description=(
+            "Geçmiş yıllardaki (2020–2026) sınav zorluklarıyla karşılaştırmalı KPSS puan hesaplama: "
+            "Ortaöğretim P94, Ön Lisans P93, Lisans B (P1–P3), Eğitim Bilimleri P10, ÖABT P121, "
+            "A Grubu P4–P48 ve EKPSS."
+        ),
+        active_nav="calc",
+        canonical_path="/kpss-puan-hesaplama",
+    )
+    ctx.update(
+        {
+            "calc_config": calc_config,
+            "initial_exam": norm_exam,
+        }
+    )
+    return templates.TemplateResponse(request, "web/kpss_calculator.html", ctx)
+
+
+@public_router.get("/kpss-konulari", response_class=HTMLResponse)
+def public_kpss_curriculum(request: Request) -> HTMLResponse:
+    curriculum = get_kpss_curriculum()
+    ctx = _common_web_context(
+        request,
+        page_title="KPSS Konuları ve Müfredatı (Türkçe, Matematik, Tarih, Coğrafya, Eğitim, A Grubu) — Kamu Fırsat",
+        meta_description=(
+            "Güncel KPSS konuları, ders soru dağılımları ve ücretsiz konu takip çizelgesi: "
+            "Genel Yetenek (60), Genel Kültür (60), Eğitim Bilimleri (80) ve Alan Bilgisi (9 ders)."
+        ),
+        active_nav="curriculum",
+        canonical_path="/kpss-konulari",
+    )
+    ctx["curriculum"] = curriculum
+    return templates.TemplateResponse(request, "web/kpss_curriculum.html", ctx)
 
 
 @public_router.get("/nitelik-kodlari", response_class=HTMLResponse)
@@ -584,6 +647,8 @@ def sitemap_xml(db: Session = Depends(get_db)) -> Response:
     for static_path, prio in (
         ("/", "1.0"),
         ("/merkezi-atama", "0.95"),
+        ("/kpss-puan-hesaplama", "0.95"),
+        ("/kpss-konulari", "0.90"),
         ("/merkezi-atama/rehber", "0.85"),
         ("/ilanlar", "0.9"),
         ("/kurumlar", "0.85"),

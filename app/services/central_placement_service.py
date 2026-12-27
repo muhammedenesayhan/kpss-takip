@@ -5,9 +5,11 @@ import json
 import math
 import re
 from collections import defaultdict
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.schemas.central_placement import (
     CentralGuideSectionResponse,
@@ -31,9 +33,108 @@ from app.utils import tr_lower
 DEFAULT_BUNDLE_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "central_placement_kpss_2026_2.json"
 )
+RESULTS_URL = "https://sonuc.osym.gov.tr"
+_ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
+_TR_MONTHS = (
+    "",
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+)
 BASE_DIPLOMA_DOCUMENT = (
     "Diploma veya Geçici Mezuniyet Belgesi (tercih gönderildiği gün itibarıyla mezuniyet şartı)"
 )
+
+
+def _format_tr_date_range(start_str: str, end_str: str) -> str:
+    try:
+        sd = datetime.strptime(start_str.strip(), "%Y-%m-%d").date()
+        ed = datetime.strptime(end_str.strip(), "%Y-%m-%d").date()
+        if sd.year == ed.year and sd.month == ed.month:
+            return f"{sd.day}–{ed.day} {_TR_MONTHS[ed.month]} {ed.year}"
+        if sd.year == ed.year:
+            return f"{sd.day} {_TR_MONTHS[sd.month]} – {ed.day} {_TR_MONTHS[ed.month]} {ed.year}"
+        return f"{sd.day} {_TR_MONTHS[sd.month]} {sd.year} – {ed.day} {_TR_MONTHS[ed.month]} {ed.year}"
+    except ValueError:
+        return f"{start_str} – {end_str}".strip(" –")
+
+
+def compute_central_period_status(
+    start_date: str,
+    end_date: str,
+    end_time: str = "23:59",
+    *,
+    now_istanbul: datetime | None = None,
+) -> dict[str, Any]:
+    """Merkezi yerleştirme tercih döneminin İstanbul saatine göre durumunu hesaplar."""
+    now_dt = now_istanbul or datetime.now(_ISTANBUL_TZ)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=_ISTANBUL_TZ)
+    else:
+        now_dt = now_dt.astimezone(_ISTANBUL_TZ)
+
+    clean_time = (end_time or "23:59").strip()
+    if not re.fullmatch(r"\d{2}:\d{2}", clean_time):
+        clean_time = "23:59"
+
+    date_range_display = _format_tr_date_range(start_date or "", end_date or "")
+    try:
+        start_dt = datetime.strptime(f"{start_date.strip()} 00:00", "%Y-%m-%d %H:%M").replace(
+            tzinfo=_ISTANBUL_TZ
+        )
+        end_dt = datetime.strptime(f"{end_date.strip()} {clean_time}", "%Y-%m-%d %H:%M").replace(
+            tzinfo=_ISTANBUL_TZ
+        )
+    except ValueError:
+        return {
+            "period_state": "active",
+            "is_period_ended": False,
+            "period_status_label": "Kılavuz Bilgisi",
+            "days_since_ended": None,
+            "results_url": RESULTS_URL,
+            "date_range_display": date_range_display,
+            "end_time": clean_time,
+        }
+
+    if now_dt > end_dt:
+        days_since = max(0, (now_dt.date() - end_dt.date()).days)
+        return {
+            "period_state": "ended",
+            "is_period_ended": True,
+            "period_status_label": "Tercih Süreci Sona Erdi",
+            "days_since_ended": days_since,
+            "results_url": RESULTS_URL,
+            "date_range_display": date_range_display,
+            "end_time": clean_time,
+        }
+    if now_dt < start_dt:
+        return {
+            "period_state": "upcoming",
+            "is_period_ended": False,
+            "period_status_label": "Tercihler Yakında Başlayacak",
+            "days_since_ended": None,
+            "results_url": RESULTS_URL,
+            "date_range_display": date_range_display,
+            "end_time": clean_time,
+        }
+    return {
+        "period_state": "active",
+        "is_period_ended": False,
+        "period_status_label": "Tercihler Devam Ediyor",
+        "days_since_ended": None,
+        "results_url": RESULTS_URL,
+        "date_range_display": date_range_display,
+        "end_time": clean_time,
+    }
 
 
 @lru_cache(maxsize=1)
