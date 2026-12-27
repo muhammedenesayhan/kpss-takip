@@ -418,7 +418,16 @@
     }
 
     function updateProgressUI() {
-      var doneTotal = 0;
+      var activeSecIds = null;
+      if (activeGroup === "b_grubu") {
+        activeSecIds = { gy: true, gk: true };
+      } else if (activeGroup !== "all" && activeGroup !== "overview") {
+        activeSecIds = {};
+        activeSecIds[activeGroup] = true;
+      }
+
+      var scopedTotal = 0;
+      var scopedDone = 0;
       var subjTotals = {};
       var subjDone = {};
 
@@ -426,20 +435,25 @@
         var cb = checkboxes[i];
         var tid = cb.getAttribute("data-topic-id");
         var sid = cb.getAttribute("data-subj-id");
+        var secEl = cb.closest(".curr-group-section[data-curr-section]");
+        var secId = secEl ? secEl.getAttribute("data-curr-section") : "";
+        var inScope = !activeSecIds || Boolean(activeSecIds[secId]);
         var checked = Boolean(progress[tid]);
         cb.checked = checked;
         subjTotals[sid] = (subjTotals[sid] || 0) + 1;
+        if (inScope) scopedTotal += 1;
         if (checked) {
-          doneTotal += 1;
+          if (inScope) scopedDone += 1;
           subjDone[sid] = (subjDone[sid] || 0) + 1;
         }
         var row = cb.closest(".topic-item");
         if (row) row.classList.toggle("done", checked);
       }
 
-      var pct = totalTopics > 0 ? Math.round((doneTotal / totalTopics) * 100) : 0;
+      var pct = scopedTotal > 0 ? Math.round((scopedDone / scopedTotal) * 100) : 0;
       if (progressText) {
-        progressText.textContent = "Genel İlerleme: " + doneTotal + " / " + totalTopics + " konu (%" + pct + ")";
+        var scopeLbl = activeGroup === "b_grubu" ? "GY + GK İlerlemesi" : "Genel İlerleme";
+        progressText.textContent = scopeLbl + ": " + scopedDone + " / " + scopedTotal + " konu (%" + pct + ")";
       }
       if (progressFill) progressFill.style.width = pct + "%";
       if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(pct));
@@ -461,7 +475,14 @@
       for (var i = 0; i < sections.length; i++) {
         var sec = sections[i];
         var secId = sec.getAttribute("data-curr-section");
-        var showSec = groupId === "all" ? secId !== "overview" : secId === groupId;
+        var showSec = false;
+        if (groupId === "all") {
+          showSec = secId !== "overview";
+        } else if (groupId === "b_grubu") {
+          showSec = secId === "gy" || secId === "gk";
+        } else {
+          showSec = secId === groupId;
+        }
         if (qLow && secId === "overview") showSec = false;
 
         if (!showSec) {
@@ -522,6 +543,7 @@
           btns[i].classList.toggle("active", btns[i] === btn);
         }
         applyFilters(activeGroup, searchInput ? searchInput.value : "");
+        updateProgressUI();
       });
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kamu-firsat-web-v4";
+const CACHE_NAME = "kamu-firsat-web-v5";
 const STATIC_ASSETS = [
   "/static/css/kamufirsat.css",
   "/static/js/app.js",
