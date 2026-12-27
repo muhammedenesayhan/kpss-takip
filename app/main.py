@@ -25,8 +25,16 @@ from app.core.config import ApiSettings, get_api_settings
 from app.core.database import get_db, init_db
 from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
-from app.core.rate_limit import RateLimiter, RateLimitStore, build_rate_limit_store
+from app.core.rate_limit import (
+    RateLimiter,
+    RateLimitStore,
+    build_rate_limit_store,
+    resolve_client_ip,
+)
 from app.core.security_middleware import (
+    DISALLOWED_HTTP_METHODS,
+    AbuseTracker,
+    BodySizeLimitMiddleware,
     build_content_security_policy,
     check_request_limits,
     is_suspicious_scanner_path,
@@ -87,6 +95,9 @@ def _apply_security_headers(response, *, path: str, api_prefix: str, is_producti
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    response.headers["X-Download-Options"] = "noopen"
+    response.headers["X-DNS-Prefetch-Control"] = "off"
+    response.headers["Origin-Agent-Cluster"] = "?1"
 
     sensitive_prefixes = (
         f"{api_prefix}/auth",
@@ -144,8 +155,14 @@ def create_app(
 
     store = rate_limit_store or build_rate_limit_store(cfg)
     rate_limiter = RateLimiter(cfg, store=store)
+    abuse_tracker = AbuseTracker(
+        threshold=cfg.scanner_ban_threshold,
+        window_seconds=300,
+        ban_seconds=cfg.scanner_ban_seconds,
+    )
     application.state.rate_limit_store = store
     application.state.rate_limiter = rate_limiter
+    application.state.abuse_tracker = abuse_tracker
 
     if cfg.cors_origins:
         application.add_middleware(
@@ -155,6 +172,10 @@ def create_app(
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         )
+
+    _abuse_exempt_paths = frozenset(
+        {"/health", "/healthz", f"{cfg.api_v1_prefix.rstrip('/')}/health"}
+    )
 
     @application.middleware("http")
     async def request_context_and_security_middleware(request: Request, call_next):
@@ -169,12 +190,36 @@ def create_app(
                 if isinstance(raw_path_bytes, (bytes, bytearray))
                 else str(raw_path_bytes)
             )
+            client_ip = resolve_client_ip(request, cfg.trusted_proxies)
+            path_norm = request.url.path.rstrip("/") or "/"
+            ban_remaining = (
+                0 if path_norm in _abuse_exempt_paths else abuse_tracker.is_banned(client_ip)
+            )
             limit_err = check_request_limits(
                 request,
                 max_body_bytes=cfg.max_request_body_bytes,
                 max_url_length=cfg.max_url_length,
             )
-            if limit_err is not None:
+            if request.method.upper() in DISALLOWED_HTTP_METHODS:
+                response = JSONResponse(
+                    status_code=status.HTTP_405_METHOD_NOT_ALLOWED,
+                    content=_error_payload(
+                        code="METHOD_NOT_ALLOWED",
+                        message="Bu HTTP metodu desteklenmiyor.",
+                        request_id=req_id,
+                    ),
+                )
+            elif ban_remaining > 0:
+                response = JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content=_error_payload(
+                        code="TEMPORARILY_BLOCKED",
+                        message="Çok fazla geçersiz istek algılandı. Lütfen daha sonra tekrar deneyin.",
+                        request_id=req_id,
+                    ),
+                    headers={"Retry-After": str(ban_remaining)},
+                )
+            elif limit_err is not None:
                 err_status, err_code, err_msg = limit_err
                 response = JSONResponse(
                     status_code=err_status,
@@ -187,14 +232,30 @@ def create_app(
             elif is_suspicious_scanner_path(request.url.path) or (
                 raw_path_str and is_suspicious_scanner_path(raw_path_str)
             ):
-                response = JSONResponse(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    content=_error_payload(
-                        code="NOT_FOUND",
-                        message="İstenen kaynak bulunamadı.",
-                        request_id=req_id,
-                    ),
-                )
+                triggered_ban = abuse_tracker.record_strike(client_ip)
+                if triggered_ban > 0:
+                    logger.warning(
+                        "Tekrarlanan zafiyet taraması nedeniyle IP geçici olarak engellendi (süre=%ss).",
+                        triggered_ban,
+                    )
+                    response = JSONResponse(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        content=_error_payload(
+                            code="TEMPORARILY_BLOCKED",
+                            message="Çok fazla geçersiz istek algılandı. Lütfen daha sonra tekrar deneyin.",
+                            request_id=req_id,
+                        ),
+                        headers={"Retry-After": str(triggered_ban)},
+                    )
+                else:
+                    response = JSONResponse(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        content=_error_payload(
+                            code="NOT_FOUND",
+                            message="İstenen kaynak bulunamadı.",
+                            request_id=req_id,
+                        ),
+                    )
             elif not validate_host_header(
                 request.headers.get("host", ""),
                 cfg.allowed_hosts,
@@ -246,6 +307,9 @@ def create_app(
             return response
         finally:
             request_id_ctx.reset(token)
+
+    # ASGI gövde boyutu kalkanı (en dış katman: Transfer-Encoding: chunked OOM koruması)
+    application.add_middleware(BodySizeLimitMiddleware, max_body_bytes=cfg.max_request_body_bytes)
 
     register_exception_handlers(application)
 

@@ -137,7 +137,15 @@ def main() -> None:
         args.preview_telegram,
     ])
     if args.serve or not any_action:
-        uvicorn.run("app.main:app", host=args.host, port=args.port, reload=False)
+        uvicorn.run(
+            "app.main:app",
+            host=args.host,
+            port=args.port,
+            reload=False,
+            server_header=False,
+            timeout_keep_alive=15,
+            limit_concurrency=100,
+        )
 
 
 if __name__ == "__main__":
