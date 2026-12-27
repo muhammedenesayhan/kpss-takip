@@ -23,6 +23,9 @@ from app.config import (
     LEGACY_NOTIFICATIONS_DISABLED_MESSAGE,
     get_settings,
 )
+from app.core.config import get_api_settings
+from app.core.rate_limit import resolve_client_ip
+from app.core.security_middleware import AbuseTracker
 from app.db import session_scope
 from app.models import (
     ATTENTION,
@@ -52,6 +55,32 @@ logger = logging.getLogger(__name__)
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 security = HTTPBasic(auto_error=False)
+_admin_lockout_lock = threading.Lock()
+_admin_lockout_tracker: AbuseTracker | None = None
+_admin_lockout_cfg: tuple[int, int] = (5, 900)
+
+
+def _get_admin_lockout_tracker() -> AbuseTracker:
+    global _admin_lockout_tracker, _admin_lockout_cfg
+    api_cfg = get_api_settings()
+    desired = (api_cfg.admin_max_failed_attempts, api_cfg.admin_lockout_seconds)
+    with _admin_lockout_lock:
+        if _admin_lockout_tracker is None or _admin_lockout_cfg != desired:
+            _admin_lockout_cfg = desired
+            _admin_lockout_tracker = AbuseTracker(
+                threshold=desired[0],
+                window_seconds=desired[1],
+                ban_seconds=desired[1],
+                max_tracked_ips=5000,
+            )
+        return _admin_lockout_tracker
+
+
+def reset_admin_lockouts() -> None:
+    """Test izolasyonu için yönetim paneli IP kilitleme sayaçlarını sıfırlar."""
+    with _admin_lockout_lock:
+        if _admin_lockout_tracker is not None:
+            _admin_lockout_tracker.reset()
 
 legacy_router = APIRouter(include_in_schema=False)
 
@@ -112,7 +141,10 @@ def verify_admin_csrf(request: Request) -> None:
             )
 
 
-def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -> None:
+def verify_admin(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(security),
+) -> None:
     cfg = get_settings()
     if cfg.is_production:
         from app.core.config import SecurityConfigurationError, validate_production_admin_password
@@ -126,6 +158,18 @@ def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -
             ) from exc
     elif not cfg.admin_password:
         return  # Yalnızca yerel geliştirme/test: şifre boşsa açık
+
+    api_cfg = get_api_settings()
+    client_ip = resolve_client_ip(request, api_cfg.trusted_proxies)
+    lockout = _get_admin_lockout_tracker()
+    remaining = lockout.is_banned(client_ip)
+    if remaining > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Çok fazla hatalı yönetim girişi. Lütfen daha sonra tekrar deneyin.",
+            headers={"Retry-After": str(remaining)},
+        )
+
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -139,12 +183,24 @@ def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -
         credentials.password.encode("utf-8"), cfg.admin_password.encode("utf-8")
     )
     if not (ok_user and ok_pass):
+        locked_for = lockout.record_strike(client_ip)
+        if locked_for > 0:
+            logger.warning(
+                "Yönetim paneli başarısız giriş eşiği aşıldı; IP geçici kilitlendi (süre=%ss).",
+                locked_for,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Çok fazla hatalı yönetim girişi. Lütfen daha sonra tekrar deneyin.",
+                headers={"Retry-After": str(locked_for)},
+            )
         logger.warning("Yönetim paneli başarısız Basic Auth giriş denemesi.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Hatalı kullanıcı adı veya şifre",
             headers={"WWW-Authenticate": "Basic"},
         )
+    lockout.clear(client_ip)
 
 
 def _utc_to_local_str(dt: datetime | None) -> str:

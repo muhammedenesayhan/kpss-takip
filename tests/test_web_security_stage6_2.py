@@ -364,3 +364,83 @@ def test_xss_payload_escaped_in_merkezi_atama(
     finally:
         clear_settings_cache()
         configure_database()
+
+
+def test_stage6_5_chunked_body_limit_methods_exploits_cooldown_lockout_and_masking(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.core.logging import mask_sensitive_text
+    from app.web.legacy_routes import reset_admin_lockouts
+
+    # 1) Log maskeleme: Basic auth + ADMIN_PASSWORD
+    monkeypatch.setenv("ADMIN_PASSWORD", "SuperSecretAdminPw_99")
+    masked = mask_sensitive_text("Authorization: Basic dXNlcjpwYXNz pwd=SuperSecretAdminPw_99")
+    assert "dXNlcjpwYXNz" not in masked
+    assert "SuperSecretAdminPw_99" not in masked
+    assert "Basic ***" in masked
+
+    # 2) ASGI chunked/streaming body kalkanı, TRACE 405, yeni exploit imzaları ve IP cooldown
+    reset_admin_lockouts()
+    app = _build_isolated_app(
+        tmp_path,
+        monkeypatch,
+        env_overrides={
+            "MAX_REQUEST_BODY_BYTES": "1024",
+            "SCANNER_BAN_THRESHOLD": "3",
+            "SCANNER_BAN_SECONDS": "60",
+            "ADMIN_MAX_FAILED_ATTEMPTS": "3",
+            "ADMIN_LOCKOUT_SECONDS": "60",
+            "RATE_LIMIT_ADMIN_PER_MIN": "50",
+        },
+    )
+    try:
+        with TestClient(app) as client:
+            # Yeni tarayıcı izolasyon başlıkları (AdSense CSP ve Permissions-Policy korunmalı)
+            r_home = client.get("/", headers={"Accept": "text/html"})
+            assert r_home.status_code == 200
+            assert r_home.headers.get("x-download-options") == "noopen"
+            assert r_home.headers.get("x-dns-prefetch-control") == "off"
+            assert r_home.headers.get("origin-agent-cluster") == "?1"
+            assert r_home.headers.get("permissions-policy") == "geolocation=(), microphone=(), camera=()"
+            assert "pagead2.googlesyndication.com" in r_home.headers.get("content-security-policy", "")
+
+            # Tehlikeli HTTP metodları reddedilmeli
+            assert client.request("TRACE", "/").status_code == 405
+
+            # Content-Length olmayan chunked/streaming dev gövde -> 413
+            def _big_stream():
+                for _ in range(4):
+                    yield b"x" * 512
+
+            r_chunk = client.post("/api/v1/auth/login", content=_big_stream())
+            assert r_chunk.status_code == 413
+            assert r_chunk.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+            assert r_chunk.headers.get("x-content-type-options") == "nosniff"
+
+            # Genişletilmiş exploit yolları + otomatik IP cooldown (threshold=3)
+            assert client.get("/.htaccess").status_code == 404
+            assert client.get("/backup.sql").status_code == 404
+            r_ban = client.get("/vendor/phpunit/eval-stdin.php")
+            assert r_ban.status_code == 429
+            assert int(r_ban.headers.get("retry-after", "0")) >= 1
+
+            # Kilitlenen IP normal sayfalarda da 429 alır; /health muaf kalır
+            assert client.get("/").status_code == 429
+            assert client.get("/health").status_code == 200
+
+            # Scanner cooldown sıfırlanır; admin Basic Auth IP kilidi ayrıca doğrulanır
+            app.state.abuse_tracker.reset()
+            for _ in range(2):
+                r_fail = client.get("/dashboard", auth=("admin", "wrong-pass"))
+                assert r_fail.status_code == 401
+            r_lock = client.get("/dashboard", auth=("admin", "wrong-pass"))
+            assert r_lock.status_code == 429
+            assert int(r_lock.headers.get("retry-after", "0")) >= 1
+            # Doğru parola bile kilit süresi dolmadan geçemez
+            r_blocked = client.get("/dashboard", auth=("admin", "TestAdmin_Strong_2026!"))
+            assert r_blocked.status_code == 429
+    finally:
+        reset_admin_lockouts()
+        clear_settings_cache()
+        configure_database()
