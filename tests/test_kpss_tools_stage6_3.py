@@ -14,13 +14,20 @@ from fastapi.testclient import TestClient
 from app.core.config import clear_settings_cache
 from app.core.database import configure_database, get_db, init_db
 from app.main import create_app
+from app.services.central_min_scores_service import (
+    CENTRAL_MIN_SCORE_RECORDS,
+    list_central_min_scores,
+    parse_optional_score,
+)
 from app.services.central_placement_service import RESULTS_URL, compute_central_period_status
 from app.services.kpss_curriculum_service import get_kpss_curriculum
 from app.services.kpss_score_service import (
+    EXAM_GROUPS,
     OABT_BRANCHES,
     SCORE_TYPES,
     calculate_kpss_scores,
     compute_net,
+    estimate_kpss_rank,
     export_calculator_config_json,
 )
 
@@ -222,8 +229,56 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             assert "kf_kpss_progress_v1" in r_js.text
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v5" in r_sw.text
+            assert "kamu-firsat-web-v6" in r_sw.text
             assert "/static/js/kpss_tools.js" in r_sw.text
+
+            # 4b) KPSS Puan Hesaplama rank_distributions & taban puan linki
+            r_calc_p94 = client.get("/kpss-puan-hesaplama", headers={"Accept": "text/html"})
+            assert r_calc_p94.status_code == 200
+            assert "view=min_scores" in r_calc_p94.text
+            m_p94 = re.search(
+                r'<script id="kf-calc-config" type="application/json">(.*?)</script>',
+                r_calc_p94.text,
+                re.S,
+            )
+            assert m_p94 is not None
+            parsed_p94 = json.loads(m_p94.group(1))
+            assert "rank_distributions" in parsed_p94
+            assert set(parsed_p94["rank_distributions"].keys()) >= {
+                "ortaogretim",
+                "onlisans",
+                "lisans_b",
+                "egitim",
+                "oabt",
+                "lisans_a",
+                "ekpss_p1",
+                "ekpss_p2",
+                "ekpss_p3",
+            }
+
+            # 4c) Merkezi Atama Taban Puanları sekmesi (filtreleme, virgüllü puan, geçersiz puan güvenliği)
+            r_ms = client.get("/merkezi-atama?view=min_scores&level=lisans", headers={"Accept": "text/html"})
+            assert r_ms.status_code == 200
+            assert "4001" in r_ms.text
+            assert "KPSS-2026/1" in r_ms.text
+            assert "sonuc.osym.gov.tr" in r_ms.text
+            assert "onclick=" not in r_ms.text.lower()
+            assert "onchange=" not in r_ms.text.lower()
+            assert "onerror=" not in r_ms.text.lower()
+
+            r_ms_elig = client.get(
+                "/merkezi-atama?view=min_scores&level=all&my_score=86,5&only_eligible=1",
+                headers={"Accept": "text/html"},
+            )
+            assert r_ms_elig.status_code == 200
+            assert "Puanınız Yeterli" in r_ms_elig.text
+            assert 'href="/nitelik-kodu/4001"' not in r_ms_elig.text
+
+            r_ms_bad = client.get(
+                "/merkezi-atama?view=min_scores&my_score=invalid_xyz",
+                headers={"Accept": "text/html"},
+            )
+            assert r_ms_bad.status_code == 200
 
             # 5) Sitemap yeni URL'leri içermeli, OpenAPI tam 41 yol kalmalı
             r_map = client.get("/sitemap.xml")
@@ -241,3 +296,83 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
         eng.dispose()
         clear_settings_cache()
         configure_database()
+
+
+def test_kpss_estimated_ranking_monotonicity_and_bounds():
+    assert estimate_kpss_rank(0.0, "ortaogretim", "P94") is None
+    assert estimate_kpss_rank(-5.0, "onlisans", "P93") is None
+
+    top = estimate_kpss_rank(100.0, "ortaogretim", "P94")
+    assert top is not None
+    assert top["estimated_rank"] == 1
+    assert top["rank_min"] == 1
+    assert top["rank_max"] == 1
+    assert top["percentile"] == 0.01
+
+    r90 = estimate_kpss_rank(90.0, "lisans_b", "P3")
+    r80 = estimate_kpss_rank(80.0, "lisans_b", "P3")
+    r70 = estimate_kpss_rank(70.0, "lisans_b", "P3")
+    assert r90 is not None and r80 is not None and r70 is not None
+    assert r90["estimated_rank"] < r80["estimated_rank"] < r70["estimated_rank"]
+    assert r90["percentile"] < r80["percentile"] < r70["percentile"]
+    for r in (r90, r80, r70):
+        assert 1 <= r["rank_min"] <= r["estimated_rank"] <= r["rank_max"] <= r["total_candidates"]
+
+    # Tüm 7 sınav grubunda calculate_kpss_scores rank_by_year ve latest_rank döndürmeli
+    for grp in EXAM_GROUPS:
+        inputs = {tk: {"correct": pair[0], "wrong": pair[1]} for tk, pair in grp["sample"].items()}
+        res = calculate_kpss_scores(grp["id"], inputs)
+        for s in res["scores"]:
+            assert "rank_by_year" in s and "latest_rank" in s
+            assert s["latest_rank"] is not None
+            assert 1 <= s["latest_rank"]["rank_min"] <= s["latest_rank"]["estimated_rank"] <= s["latest_rank"]["rank_max"]
+
+    # 17 ÖABT branşının tamamında candidate sayısı ve farklı sıralama havuzları
+    assert len(OABT_BRANCHES) == 17
+    for br in OABT_BRANCHES:
+        assert br["candidates"] > 0
+        rk = estimate_kpss_rank(82.0, "oabt", "P121", oabt_branch=br["code"])
+        assert rk is not None and rk["total_candidates"] == br["candidates"]
+    rk_okul = estimate_kpss_rank(82.0, "oabt", "P121", oabt_branch="okul_oncesi")
+    rk_fizik = estimate_kpss_rank(82.0, "oabt", "P121", oabt_branch="fizik")
+    assert rk_okul is not None and rk_fizik is not None
+    assert rk_okul["estimated_rank"] > rk_fizik["estimated_rank"]
+
+    # 0.5 net kuralı başarısızsa rank_by_year None olmalı
+    invalid = calculate_kpss_scores("ortaogretim", {"gy": {"correct": 0, "wrong": 0}, "gk": {"correct": 40, "wrong": 0}})
+    assert invalid["scores"][0]["latest_rank"] is None
+    assert all(v is None for v in invalid["scores"][0]["rank_by_year"].values())
+
+    cfg = export_calculator_config_json()
+    assert "rank_distributions" in cfg
+
+
+def test_central_min_scores_service_coverage_and_filtering():
+    assert len(CENTRAL_MIN_SCORE_RECORDS) >= 35
+    levels = {r["level"] for r in CENTRAL_MIN_SCORE_RECORDS}
+    assert levels == {"ortaogretim", "onlisans", "lisans"}
+    for rec in CENTRAL_MIN_SCORE_RECORDS:
+        assert 0.0 < rec["min_score"] <= rec["max_score"] <= 100.0
+        assert rec["qual_code"].isdigit()
+        assert rec["period"]
+
+    assert parse_optional_score("84,50") == 84.5
+    assert parse_optional_score("100") == 100.0
+    assert parse_optional_score("0") is None
+    assert parse_optional_score("101") is None
+    assert parse_optional_score("abc") is None
+    assert parse_optional_score("") is None
+
+    all_res = list_central_min_scores(level="all")
+    assert all_res["total"] == len(CENTRAL_MIN_SCORE_RECORDS)
+    assert all_res["lowest_min_score"] is not None
+    assert all_res["highest_min_score"] is not None
+
+    q_res = list_central_min_scores(level="lisans", q="hemşire")
+    assert q_res["total"] >= 1
+    assert all("hemşire" in (it["department"] + " " + it["title"]).lower() for it in q_res["items"])
+
+    elig = list_central_min_scores(level="all", my_score=86.5, only_eligible=True)
+    assert elig["total"] == elig["eligible_count"]
+    assert all(it["match_status"] == "eligible" and it["min_score"] <= 86.5 for it in elig["items"])
+    assert not any(it["qual_code"] == "4001" for it in elig["items"])

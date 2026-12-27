@@ -44,6 +44,25 @@
     return Number(val || 0).toFixed(2);
   }
 
+  function fmtInt(val) {
+    try {
+      return new Intl.NumberFormat("tr-TR").format(Math.round(Number(val || 0)));
+    } catch (_e) {
+      return String(Math.round(Number(val || 0)));
+    }
+  }
+
+  function fmtPct(val) {
+    return Number(val || 0).toFixed(2).replace(".", ",");
+  }
+
+  function mapExamToCentralLevel(examId) {
+    if (examId === "ortaogretim") return "ortaogretim";
+    if (examId === "onlisans") return "onlisans";
+    if (examId === "ekpss") return "all";
+    return "lisans";
+  }
+
   /* =====================================================================
    * 1. KPSS Score Calculator (Multi-Year, All Score Types P94/P93/P1-P48/P10/P121/EKPSS)
    * ===================================================================== */
@@ -160,6 +179,71 @@
       scoreFilterWrap.hidden = state.exam !== "lisans_a";
     }
 
+    function resolveRankDistKey(group, scoreCode) {
+      var dists = cfg.rank_distributions || {};
+      if (group === "ekpss") {
+        var upper = String(scoreCode || "").toUpperCase();
+        if (upper === "EKPSSP1") return "ekpss_p1";
+        if (upper === "EKPSSP2") return "ekpss_p2";
+        return "ekpss_p3";
+      }
+      if (dists[group]) return group;
+      return "lisans_b";
+    }
+
+    function estimateRank(score, scoreDef, branchObj) {
+      var s = Number(score || 0);
+      if (!Number.isFinite(s) || s <= 0) return null;
+      var dists = cfg.rank_distributions || {};
+      var distKey = resolveRankDistKey(scoreDef.group, scoreDef.code);
+      var dist = dists[distKey];
+      if (!dist || !Array.isArray(dist.anchors) || dist.anchors.length < 2) return null;
+
+      var total = Number(dist.total_candidates || 100000);
+      if (distKey === "oabt" && branchObj && Number(branchObj.candidates) > 0) {
+        total = Number(branchObj.candidates);
+      }
+
+      if (s >= 99.999) {
+        return {
+          estimatedRank: 1,
+          rankMin: 1,
+          rankMax: 1,
+          percentile: 0.01,
+          totalCandidates: total
+        };
+      }
+
+      var anchors = dist.anchors;
+      var frac = 1.0;
+      for (var idx = 0; idx < anchors.length - 1; idx++) {
+        var sHi = Number(anchors[idx][0]);
+        var fHi = Number(anchors[idx][1]);
+        var sLo = Number(anchors[idx + 1][0]);
+        var fLo = Number(anchors[idx + 1][1]);
+        if (s >= sLo) {
+          var span = sHi - sLo;
+          var t = span > 0 ? Math.max(0, Math.min(1, (s - sLo) / span)) : 1;
+          var logF = Math.log10(fLo) + t * (Math.log10(fHi) - Math.log10(fLo));
+          frac = Math.max(0, Math.min(1, Math.pow(10, logF)));
+          break;
+        }
+      }
+
+      var estRank = Math.max(1, Math.min(total, Math.round(frac * total)));
+      var rMin = Math.max(1, Math.round(estRank * 0.85));
+      var rMax = Math.min(total, Math.max(estRank, Math.round(estRank * 1.15)));
+      var pct = Math.round(Math.max(0.01, Math.min(100, (estRank / total) * 100)) * 100) / 100;
+
+      return {
+        estimatedRank: estRank,
+        rankMin: rMin,
+        rankMax: rMax,
+        percentile: pct,
+        totalCandidates: total
+      };
+    }
+
     function calculate() {
       var exam = examMap[state.exam];
       if (!exam) return;
@@ -231,12 +315,19 @@
         var maxVal = vals.length ? Math.max.apply(null, vals) : 0;
         var avgVal = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0;
         var latestKey = yearKeys[yearKeys.length - 1];
+        var rankByYear = {};
+        yearKeys.forEach(function (yk) {
+          rankByYear[yk] = validMin ? estimateRank(byYear[yk], scoreDef, branch) : null;
+        });
 
         return {
           code: scoreDef.code,
+          group: scoreDef.group,
           usage: scoreDef.usage,
           listingsUrl: scoreDef.listings_url || "/ilanlar?kpss_type=P3",
           byYear: byYear,
+          rankByYear: rankByYear,
+          latestRank: rankByYear[latestKey] || null,
           min: minVal,
           avg: avgVal,
           max: maxVal,
@@ -250,26 +341,37 @@
       }) || computed[0];
 
       if (primary) {
+        var pRank = primary.latestRank;
+        var centralLevel = mapExamToCentralLevel(state.exam);
+        var compareHref = "/merkezi-atama?view=min_scores&level=" + encodeURIComponent(centralLevel) +
+          (validMin && primary.latest > 0 ? "&my_score=" + encodeURIComponent(primary.latest.toFixed(2)) : "");
+        var rankMainText = pRank ? ("~" + fmtInt(pRank.estimatedRank) + ".") : "—";
+        var rankSubText = pRank
+          ? ("Aralık: " + fmtInt(pRank.rankMin) + " – " + fmtInt(pRank.rankMax))
+          : "En az 0,5 GY ve GK neti gerekir";
+        var pctMainText = pRank ? ("İlk %" + fmtPct(pRank.percentile)) : "—";
+        var pctSubText = pRank ? ("~" + fmtInt(pRank.totalCandidates) + " aday içinden") : "Sıralama hesaplanamadı";
+
         summaryCards.innerHTML =
           '<div class="card calc-stat-card">' +
-            '<div class="inst-meta">Ana Puan Türü</div>' +
-            '<div class="calc-stat-val">' + escapeHtml(primary.code) + '</div>' +
-            '<div class="inst-meta">Toplam ' + escapeHtml(computed.length) + ' puan türü</div>' +
-          '</div>' +
-          '<div class="card calc-stat-card">' +
-            '<div class="inst-meta">2026 Tahmini</div>' +
+            '<div class="inst-meta">2026 Tahmini (' + escapeHtml(primary.code) + ')</div>' +
             '<div class="calc-stat-val" style="color:var(--accent);">' + escapeHtml(fmtScore(primary.latest)) + '</div>' +
-            '<div class="inst-meta">' + escapeHtml(primary.code) + ' tahmini puanı</div>' +
+            '<div class="inst-meta">Ort: ' + escapeHtml(fmtScore(primary.avg)) + ' · Aralık: ' + escapeHtml(fmtScore(primary.min)) + ' – ' + escapeHtml(fmtScore(primary.max)) + '</div>' +
           '</div>' +
           '<div class="card calc-stat-card">' +
-            '<div class="inst-meta">Geçmiş Yıl Ortalaması</div>' +
-            '<div class="calc-stat-val">' + escapeHtml(fmtScore(primary.avg)) + '</div>' +
-            '<div class="inst-meta">Aralık: ' + escapeHtml(fmtScore(primary.min)) + ' – ' + escapeHtml(fmtScore(primary.max)) + '</div>' +
+            '<div class="inst-meta">Tahminî Sıralama (2026)</div>' +
+            '<div class="calc-stat-val">' + escapeHtml(rankMainText) + '</div>' +
+            '<div class="inst-meta">' + escapeHtml(rankSubText) + '</div>' +
+          '</div>' +
+          '<div class="card calc-stat-card">' +
+            '<div class="inst-meta">Yüzdelik Dilim</div>' +
+            '<div class="calc-stat-val">' + escapeHtml(pctMainText) + '</div>' +
+            '<div class="inst-meta">' + escapeHtml(pctSubText) + '</div>' +
           '</div>' +
           '<div class="card calc-stat-card">' +
             '<div class="inst-meta">GY / GK Netleriniz</div>' +
             '<div class="calc-stat-val">' + escapeHtml(fmtNet(nets[gyKey] || 0)) + ' / ' + escapeHtml(fmtNet(nets[gkKey] || 0)) + '</div>' +
-            '<div class="inst-meta">4 yanlış 1 doğru götürür</div>' +
+            '<div style="margin-top:6px;"><a class="inst-meta" style="color:var(--accent);font-weight:700;" href="' + escapeHtml(compareHref) + '">Geçmiş Taban Puanlarıyla Karşılaştır →</a></div>' +
           '</div>';
       }
 
@@ -277,7 +379,7 @@
       yearKeys.forEach(function (yk) {
         headerHtml += "<th>" + escapeHtml(calYearsObj[yk].label) + "</th>";
       });
-      headerHtml += "<th>Ortalama</th><th>Kullanım Alanı</th><th>İlanlar</th></tr>";
+      headerHtml += "<th>Ortalama</th><th>Tahminî Sıralama</th><th>Yüzdelik</th><th>Kullanım Alanı</th><th>İlanlar</th></tr>";
       thead.innerHTML = headerHtml;
 
       var qLow = trLower((state.scoreFilter || "").trim());
@@ -291,18 +393,25 @@
         bodyHtml += "<tr>";
         bodyHtml += '<td><span class="pill pill-accent">' + escapeHtml(row.code) + "</span></td>";
         yearKeys.forEach(function (yk) {
-          bodyHtml += '<td class="calc-num">' + escapeHtml(fmtScore(row.byYear[yk])) + "</td>";
+          var rk = row.rankByYear[yk];
+          var rkSub = rk ? ('<div class="calc-rank-sub">~' + escapeHtml(fmtInt(rk.estimatedRank)) + ".</div>") : "";
+          bodyHtml += '<td class="calc-num"><div>' + escapeHtml(fmtScore(row.byYear[yk])) + "</div>" + rkSub + "</td>";
         });
+        var lr = row.latestRank;
+        var rankRangeText = lr ? (fmtInt(lr.rankMin) + " – " + fmtInt(lr.rankMax)) : "—";
+        var pctCellText = lr ? ("İlk %" + fmtPct(lr.percentile)) : "—";
         bodyHtml += '<td class="calc-num"><strong>' + escapeHtml(fmtScore(row.avg)) + "</strong></td>";
+        bodyHtml += '<td class="calc-num">' + escapeHtml(rankRangeText) + "</td>";
+        bodyHtml += '<td class="calc-num">' + escapeHtml(pctCellText) + "</td>";
         bodyHtml += '<td class="calc-usage">' + escapeHtml(row.usage) + "</td>";
         bodyHtml += '<td><a class="btn btn-outline btn-sm" href="' + escapeHtml(row.listingsUrl) + '">İlanlar</a></td>';
         bodyHtml += "</tr>";
       });
       if (!filtered.length) {
-        bodyHtml = '<tr><td colspan="' + (yearKeys.length + 4) + '" style="text-align:center;">Aramanıza uygun puan türü bulunamadı.</td></tr>';
+        bodyHtml = '<tr><td colspan="' + (yearKeys.length + 6) + '" style="text-align:center;">Aramanıza uygun puan türü bulunamadı.</td></tr>';
       }
       tbody.innerHTML = bodyHtml;
-      tableSub.textContent = exam.label + " — " + yearKeys.length + " sınav yılına göre karşılaştırma.";
+      tableSub.textContent = exam.label + " — " + yearKeys.length + " sınav yılına göre puan, sıralama aralığı ve yüzdelik dilim karşılaştırması.";
     }
 
     function applySample() {
