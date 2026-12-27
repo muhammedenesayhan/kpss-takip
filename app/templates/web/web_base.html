@@ -124,17 +124,28 @@
           <span class="fav-label-short" aria-hidden="true">★</span>
           <span class="count-badge" data-kf-fav-count>0</span>
         </button>
-        <select id="kf-theme-select" class="select header-select" aria-label="Tema seçimi">
-          <option value="light" selected>Açık</option>
-          <option value="dark">Koyu</option>
-          <option value="amoled">AMOLED</option>
-        </select>
-        <select id="kf-palette-select" class="select header-select" aria-label="Renk paleti">
-          <option value="crimson" selected>Bordo</option>
-          <option value="cobalt">Kobalt</option>
-          <option value="emerald">Zümrüt</option>
-          <option value="amber">Kehribar</option>
-        </select>
+        <button type="button" class="icon-btn header-appearance-btn" data-kf-open-appearance aria-label="Tema ve renk ayarları">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+          </svg>
+        </button>
+        <div class="header-desktop-controls">
+          <select id="kf-theme-select" class="select header-select" aria-label="Tema seçimi">
+            <option value="light" selected>Açık</option>
+            <option value="dark">Koyu</option>
+            <option value="amoled">AMOLED</option>
+          </select>
+          <select id="kf-palette-select" class="select header-select" aria-label="Renk paleti">
+            <option value="crimson" selected>Bordo</option>
+            <option value="cobalt">Kobalt</option>
+            <option value="emerald">Zümrüt</option>
+            <option value="amber">Kehribar</option>
+          </select>
+        </div>
       </div>
     </div>
   </header>
@@ -176,28 +187,71 @@
     </div>
   </footer>
 
-  <!-- Mobile Bottom Navigation -->
+  <!-- Mobile Bottom Navigation (Material 3 SVG Icons) -->
   <nav class="mobile-bottom-nav" aria-label="Mobil alt menü">
     <a href="/" class="mobile-nav-item {% if active_nav == 'home' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">⌂</span><span class="mobile-nav-label">Ana Sayfa</span>
+      <span class="mobile-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+        </svg>
+      </span>
+      <span class="mobile-nav-label">Ana Sayfa</span>
     </a>
     <a href="/ilanlar" class="mobile-nav-item {% if active_nav == 'listings' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">📋</span><span class="mobile-nav-label">İlanlar</span>
+      <span class="mobile-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+          <line x1="8" y1="9" x2="16" y2="9"></line>
+          <line x1="8" y1="13" x2="16" y2="13"></line>
+          <line x1="8" y1="17" x2="12" y2="17"></line>
+        </svg>
+      </span>
+      <span class="mobile-nav-label">İlanlar</span>
     </a>
     <a href="/kpss-puan-hesaplama" class="mobile-nav-item {% if active_nav == 'calc' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">∑</span><span class="mobile-nav-label">Puan</span>
+      <span class="mobile-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+          <line x1="8" y1="6" x2="16" y2="6"></line>
+          <line x1="8" y1="11" x2="8.01" y2="11"></line>
+          <line x1="12" y1="11" x2="12.01" y2="11"></line>
+          <line x1="16" y1="11" x2="16.01" y2="11"></line>
+          <line x1="8" y1="15" x2="8.01" y2="15"></line>
+          <line x1="12" y1="15" x2="12.01" y2="15"></line>
+          <line x1="16" y1="15" x2="16" y2="19"></line>
+        </svg>
+      </span>
+      <span class="mobile-nav-label">Puan</span>
     </a>
     <a href="/kpss-konulari" class="mobile-nav-item {% if active_nav == 'curriculum' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">📘</span><span class="mobile-nav-label">Konular</span>
+      <span class="mobile-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+      </span>
+      <span class="mobile-nav-label">Konular</span>
     </a>
     <a href="/merkezi-atama" class="mobile-nav-item {% if active_nav == 'central' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">🏛</span><span class="mobile-nav-label">Merkezi</span>
+      <span class="mobile-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="21" x2="21" y2="21"></line>
+          <line x1="5" y1="21" x2="5" y2="10"></line>
+          <line x1="9" y1="21" x2="9" y2="10"></line>
+          <line x1="15" y1="21" x2="15" y2="10"></line>
+          <line x1="19" y1="21" x2="19" y2="10"></line>
+          <polygon points="12 3 21 8 3 8 12 3"></polygon>
+        </svg>
+      </span>
+      <span class="mobile-nav-label">Merkezi</span>
     </a>
   </nav>
 
   <!-- Central Position Detail Modal -->
   <div id="kf-central-modal" class="backdrop" hidden role="dialog" aria-modal="true" aria-label="Kadro Ayrıntıları">
     <div class="modal-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <strong>ÖSYM Kadro &amp; Nitelik Kodları Detayı</strong>
         <button type="button" class="btn btn-outline btn-sm" data-kf-close-modal>Kapat ✕</button>
@@ -209,6 +263,7 @@
   <!-- Local Favorites Modal -->
   <div id="kf-fav-modal" class="backdrop" hidden role="dialog" aria-modal="true" aria-label="Tarayıcı Favorilerim">
     <div class="modal-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <div>
           <strong>Kayıtlı İlanlarım ve Kadrolarım</strong>
@@ -217,6 +272,51 @@
         <button type="button" class="btn btn-outline btn-sm" data-kf-close-modal>Kapat ✕</button>
       </div>
       <div id="kf-fav-drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Appearance & Theme Bottom Sheet -->
+  <div id="kf-appearance-modal" class="backdrop" hidden role="dialog" aria-modal="true" aria-label="Tema ve Renk Paleti">
+    <div class="modal-panel appearance-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <div>
+          <strong>Görünüm ve Renk Paleti</strong>
+          <div class="inst-meta">Tercihiniz bu cihazda hatırlanır.</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-kf-close-modal>Kapat ✕</button>
+      </div>
+      <div class="appearance-section">
+        <div class="filter-label" style="margin-bottom:8px;">Tema Modu</div>
+        <div class="appearance-grid">
+          <button type="button" class="swatch-btn" data-set-theme="light">
+            <span>Açık</span>
+          </button>
+          <button type="button" class="swatch-btn" data-set-theme="dark">
+            <span>Koyu</span>
+          </button>
+          <button type="button" class="swatch-btn" data-set-theme="amoled">
+            <span>AMOLED</span>
+          </button>
+        </div>
+      </div>
+      <div class="appearance-section" style="margin-top:14px;">
+        <div class="filter-label" style="margin-bottom:8px;">Renk Paleti</div>
+        <div class="appearance-grid palette-grid">
+          <button type="button" class="swatch-btn" data-set-palette="crimson">
+            <span class="swatch-dot" style="background:#B91C1C;" aria-hidden="true"></span><span>Bordo</span>
+          </button>
+          <button type="button" class="swatch-btn" data-set-palette="cobalt">
+            <span class="swatch-dot" style="background:#1D4ED8;" aria-hidden="true"></span><span>Kobalt</span>
+          </button>
+          <button type="button" class="swatch-btn" data-set-palette="emerald">
+            <span class="swatch-dot" style="background:#047857;" aria-hidden="true"></span><span>Zümrüt</span>
+          </button>
+          <button type="button" class="swatch-btn" data-set-palette="amber">
+            <span class="swatch-dot" style="background:#B45309;" aria-hidden="true"></span><span>Kehribar</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

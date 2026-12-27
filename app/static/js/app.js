@@ -127,6 +127,18 @@
     if (themeSel) themeSel.value = t;
     var palSel = document.getElementById("kf-palette-select");
     if (palSel) palSel.value = p;
+    var tBtns = document.querySelectorAll("[data-set-theme]");
+    for (var i = 0; i < tBtns.length; i++) {
+      var activeT = tBtns[i].getAttribute("data-set-theme") === t;
+      tBtns[i].classList.toggle("active", activeT);
+      tBtns[i].setAttribute("aria-pressed", activeT ? "true" : "false");
+    }
+    var pBtns = document.querySelectorAll("[data-set-palette]");
+    for (var j = 0; j < pBtns.length; j++) {
+      var activeP = pBtns[j].getAttribute("data-set-palette") === p;
+      pBtns[j].classList.toggle("active", activeP);
+      pBtns[j].setAttribute("aria-pressed", activeP ? "true" : "false");
+    }
   }
 
   function initThemeControls() {
@@ -475,6 +487,45 @@
         return;
       }
 
+      var openAppearBtn = target.closest("[data-kf-open-appearance]");
+      if (openAppearBtn) {
+        ev.preventDefault();
+        var appearModal = document.getElementById("kf-appearance-modal");
+        if (appearModal) appearModal.hidden = false;
+        return;
+      }
+
+      var setThemeBtn = target.closest("[data-set-theme]");
+      if (setThemeBtn) {
+        applyThemeAndPalette(
+          setThemeBtn.getAttribute("data-set-theme"),
+          document.documentElement.getAttribute("data-palette") || "crimson"
+        );
+        showToast("Tema güncellendi.");
+        return;
+      }
+
+      var setPaletteBtn = target.closest("[data-set-palette]");
+      if (setPaletteBtn) {
+        applyThemeAndPalette(
+          document.documentElement.getAttribute("data-theme") || "light",
+          setPaletteBtn.getAttribute("data-set-palette")
+        );
+        showToast("Renk paleti güncellendi.");
+        return;
+      }
+
+      var filterToggleBtn = target.closest("[data-mobile-filter-toggle]");
+      if (filterToggleBtn) {
+        var formEl = filterToggleBtn.closest("form");
+        var bodyEl = formEl ? formEl.querySelector("[data-mobile-filter-body]") : null;
+        if (bodyEl) {
+          var collapsed = bodyEl.classList.toggle("is-collapsed");
+          filterToggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        }
+        return;
+      }
+
       var closeBtn = target.closest("[data-kf-close-modal]");
       if (closeBtn || target.classList.contains("backdrop")) {
         closeModals();
@@ -539,6 +590,14 @@
         }
         return;
       }
+    });
+
+    document.addEventListener("input", function (ev) {
+      var dup = ev.target && ev.target.closest ? ev.target.closest("[data-sync-search]") : null;
+      if (!dup) return;
+      var targetSel = dup.getAttribute("data-sync-search");
+      var realInput = targetSel ? document.querySelector(targetSel) : null;
+      if (realInput) realInput.value = dup.value;
     });
 
     document.addEventListener("keydown", function (ev) {

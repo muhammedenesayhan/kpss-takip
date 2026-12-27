@@ -1484,3 +1484,205 @@ button, input, select {
   flex-shrink: 0;
   font-size: 0.72rem;
 }
+
+/* =====================================================================
+ * Stage 6.4: Native-App-Grade Mobile UI/UX Polish (Material 3 Web/PWA)
+ * ===================================================================== */
+.header-desktop-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-appearance-btn {
+  display: none;
+  padding: 6px 8px;
+}
+@media (max-width: 719px) {
+  .header-desktop-controls {
+    display: none;
+  }
+  .header-appearance-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.mobile-filter-toggle-row {
+  display: none;
+}
+.sheet-handle {
+  display: none;
+}
+
+/* Glassmorphic Material 3 Bottom Navigation */
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+[data-theme="dark"] .mobile-bottom-nav {
+  background: rgba(19, 27, 46, 0.94);
+  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.4);
+}
+[data-theme="amoled"] .mobile-bottom-nav {
+  background: rgba(10, 10, 13, 0.96);
+  box-shadow: 0 -1px 0 var(--border);
+}
+.mobile-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.mobile-nav-item.active .mobile-nav-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mobile-nav-item:active .mobile-nav-pill {
+  transform: scale(0.92);
+}
+
+/* Appearance Bottom Sheet Swatches */
+.appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.palette-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+.swatch-btn:active {
+  transform: scale(0.97);
+}
+.swatch-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.swatch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.15);
+}
+
+/* Touch feedback on interactive elements */
+.btn:active,
+.card-interactive:active {
+  transform: scale(0.985);
+}
+
+/* Sticky first column in KPSS score comparison table */
+.calc-table th:first-child,
+.calc-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--border);
+}
+.calc-table th:first-child {
+  background: var(--surface-subtle);
+  z-index: 3;
+}
+
+/* Enhanced Mobile Refinements (< 640px) */
+@media (max-width: 639px) {
+  .disclaimer-strip {
+    font-size: 0.72rem;
+    padding: 5px 0;
+    line-height: 1.35;
+  }
+  .input, .select {
+    font-size: 16px;
+  }
+  .tab-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 2px 0 6px;
+    margin-bottom: 10px;
+  }
+  .tab-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-chip {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+    min-height: 36px;
+  }
+  .mobile-filter-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mobile-search-dup {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+  .desktop-search-field {
+    display: none;
+  }
+  .mobile-filter-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-filter-body.is-collapsed {
+    display: none;
+  }
+  .hero-card .cta-row .btn {
+    flex: 1 1 calc(50% - 4px);
+    text-align: center;
+    padding: 9px 10px;
+    font-size: 0.82rem;
+  }
+  .backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-panel {
+    border-radius: 20px 20px 0 0;
+    max-height: 88vh;
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+  .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 2px auto 12px;
+  }
+}

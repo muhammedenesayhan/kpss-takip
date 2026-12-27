@@ -129,6 +129,11 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert "DESTEK PERSONELİ" in r_central.text
             assert 'name="code"' in r_central.text
             assert 'name="qual_category"' in r_central.text
+            assert "data-mobile-filter-toggle" in r_central.text
+            assert 'id="kf-appearance-modal"' in r_central.text
+            assert "data-kf-open-appearance" in r_central.text
+            assert "mobile-nav-pill" in r_central.text
+            assert "sheet-handle" in r_central.text
             assert 'id="kf-qual-datalist"' in r_central.text
             assert "data-toggle-qual-code=" in r_central.text
             assert "onerror=" not in r_central.text.lower()
@@ -198,7 +203,7 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert r_manifest.json()["theme_color"] == "#B91C1C"
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v3" in r_sw.text
+            assert "kamu-firsat-web-v4" in r_sw.text
             assert r_sw.headers.get("service-worker-allowed") == "/"
 
             r_sec = client.get("/.well-known/security.txt")
