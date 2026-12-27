@@ -1,0 +1,552 @@
+/* Kamu Fırsat KPSS Tools (Score Calculator + Curriculum Progress Tracker)
+ * Strict CSP-compatible (zero inline handlers), XSS-safe (escapeHtml everywhere).
+ */
+(function () {
+  "use strict";
+
+  var CALC_STORAGE_KEY = "kf_kpss_calc_v1";
+  var PROGRESS_STORAGE_KEY = "kf_kpss_progress_v1";
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function trLower(value) {
+    return String(value || "").toLocaleLowerCase("tr-TR");
+  }
+
+  function safeJsonParse(raw, fallback) {
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed == null ? fallback : parsed;
+    } catch (_e) {
+      return fallback;
+    }
+  }
+
+  function clampNum(val, min, max) {
+    var n = Number(val);
+    if (!Number.isFinite(n) || n < min) return min;
+    if (n > max) return max;
+    return n;
+  }
+
+  function fmtScore(val) {
+    return Number(val || 0).toFixed(3);
+  }
+
+  function fmtNet(val) {
+    return Number(val || 0).toFixed(2);
+  }
+
+  /* =====================================================================
+   * 1. KPSS Score Calculator (Multi-Year, All Score Types P94/P93/P1-P48/P10/P121/EKPSS)
+   * ===================================================================== */
+  function initCalculator() {
+    var root = document.getElementById("kf-calc-root");
+    var cfgEl = document.getElementById("kf-calc-config");
+    if (!root || !cfgEl) return;
+
+    var cfg = safeJsonParse(cfgEl.textContent || "{}", null);
+    if (!cfg || !cfg.exam_groups || !cfg.score_types) return;
+
+    var examMap = {};
+    cfg.exam_groups.forEach(function (g) { examMap[g.id] = g; });
+    var branchMap = {};
+    (cfg.oabt_branches || []).forEach(function (b) { branchMap[b.code] = b; });
+
+    var saved = safeJsonParse(localStorage.getItem(CALC_STORAGE_KEY) || "{}", {});
+    if (!saved || typeof saved !== "object") saved = {};
+
+    var state = {
+      exam: examMap[root.getAttribute("data-initial-exam")] ? root.getAttribute("data-initial-exam") : "ortaogretim",
+      oabtBranch: branchMap[saved.oabtBranch] ? saved.oabtBranch : "sinif",
+      inputs: saved.inputs && typeof saved.inputs === "object" ? saved.inputs : {},
+      scoreFilter: ""
+    };
+
+    var tabsWrap = document.getElementById("kf-calc-tabs");
+    var titleEl = document.getElementById("kf-calc-exam-title");
+    var descEl = document.getElementById("kf-calc-exam-desc");
+    var branchWrap = document.getElementById("kf-oabt-branch-wrap");
+    var branchSel = document.getElementById("kf-oabt-branch");
+    var inputsWrap = document.getElementById("kf-calc-inputs");
+    var warningEl = document.getElementById("kf-calc-warning");
+    var resultsWrap = document.getElementById("kf-calc-results");
+    var summaryCards = document.getElementById("kf-calc-summary-cards");
+    var tableSub = document.getElementById("kf-calc-table-sub");
+    var thead = document.getElementById("kf-calc-thead");
+    var tbody = document.getElementById("kf-calc-tbody");
+    var scoreFilterWrap = document.getElementById("kf-calc-score-filter-wrap");
+    var scoreFilterInput = document.getElementById("kf-calc-score-filter");
+    var sampleBtn = document.getElementById("kf-calc-sample-btn");
+    var clearBtn = document.getElementById("kf-calc-clear-btn");
+    var submitBtn = document.getElementById("kf-calc-submit-btn");
+
+    function persist() {
+      try {
+        localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify({
+          exam: state.exam,
+          oabtBranch: state.oabtBranch,
+          inputs: state.inputs
+        }));
+      } catch (_e) {}
+    }
+
+    function getTestPair(testKey) {
+      var spec = cfg.tests[testKey];
+      var entry = state.inputs[testKey] || {};
+      var c = clampNum(entry.correct || 0, 0, spec.max);
+      var w = clampNum(entry.wrong || 0, 0, spec.max - c);
+      return { correct: c, wrong: w };
+    }
+
+    function setTestPair(testKey, correct, wrong) {
+      var spec = cfg.tests[testKey];
+      var c = clampNum(correct, 0, spec.max);
+      var w = clampNum(wrong, 0, spec.max - c);
+      state.inputs[testKey] = { correct: c, wrong: w };
+    }
+
+    function renderInputs() {
+      var exam = examMap[state.exam];
+      if (!exam) return;
+
+      titleEl.textContent = exam.label;
+      descEl.textContent = exam.description;
+      branchWrap.hidden = state.exam !== "oabt";
+      if (branchSel) branchSel.value = state.oabtBranch;
+
+      var tabs = tabsWrap.querySelectorAll("[data-calc-exam]");
+      for (var i = 0; i < tabs.length; i++) {
+        var active = tabs[i].getAttribute("data-calc-exam") === state.exam;
+        tabs[i].classList.toggle("active", active);
+        tabs[i].setAttribute("aria-selected", active ? "true" : "false");
+      }
+
+      var html = "";
+      exam.tests.forEach(function (testKey) {
+        var spec = cfg.tests[testKey];
+        var pair = getTestPair(testKey);
+        var net = pair.correct - pair.wrong / 4.0;
+        html +=
+          '<div class="calc-test-card" data-test-key="' + escapeHtml(testKey) + '">' +
+            '<div class="calc-test-head">' +
+              '<strong>' + escapeHtml(spec.label) + '</strong>' +
+              '<span class="pill pill-neutral">' + escapeHtml(spec.max) + ' soru</span>' +
+            '</div>' +
+            '<div class="calc-test-fields">' +
+              '<label class="calc-field">' +
+                '<span>Doğru</span>' +
+                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" data-calc-field="correct" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(pair.correct) + '" />' +
+              '</label>' +
+              '<label class="calc-field">' +
+                '<span>Yanlış</span>' +
+                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" data-calc-field="wrong" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(pair.wrong) + '" />' +
+              '</label>' +
+              '<div class="calc-net-box">' +
+                '<span>Net</span>' +
+                '<strong data-calc-net="' + escapeHtml(testKey) + '">' + escapeHtml(fmtNet(net)) + '</strong>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      });
+      inputsWrap.innerHTML = html;
+      scoreFilterWrap.hidden = state.exam !== "lisans_a";
+    }
+
+    function calculate() {
+      var exam = examMap[state.exam];
+      if (!exam) return;
+
+      var calYearsObj = cfg.year_calibration[exam.cal_key] || {};
+      var yearKeys = Object.keys(calYearsObj);
+      var nets = {};
+      exam.tests.forEach(function (testKey) {
+        var pair = getTestPair(testKey);
+        nets[testKey] = Math.round((pair.correct - pair.wrong / 4.0) * 100) / 100;
+      });
+
+      var gyKey = state.exam === "ekpss" ? "ekpss_gy" : "gy";
+      var gkKey = state.exam === "ekpss" ? "ekpss_gk" : "gk";
+      var validMin = (nets[gyKey] || 0) >= 0.5 && (nets[gkKey] || 0) >= 0.5;
+      var branch = branchMap[state.oabtBranch] || { adj: 0 };
+
+      if (!validMin) {
+        warningEl.hidden = false;
+        warningEl.textContent = "ÖSYM kuralı gereği puan hesaplanabilmesi için Genel Yetenek ve Genel Kültür testlerinin her birinden en az 0,5 ham net yapılması gerekir. Örnek net doldurabilir veya kendi netlerinizi girebilirsiniz.";
+      } else {
+        warningEl.hidden = true;
+      }
+
+      var targetGroups = {};
+      exam.score_groups.forEach(function (g) { targetGroups[g] = true; });
+      var rows = cfg.score_types.filter(function (s) { return Boolean(targetGroups[s.group]); });
+
+      var computed = rows.map(function (scoreDef) {
+        var weights = scoreDef.weights || {};
+        var byYear = {};
+        var vals = [];
+
+        yearKeys.forEach(function (yk) {
+          if (!validMin) {
+            byYear[yk] = 0;
+            vals.push(0);
+            return;
+          }
+          var yCfg = calYearsObj[yk];
+          var mults = yCfg.test_mult || {};
+          var wSum = 0;
+          var maxWSum = 0;
+          Object.keys(weights).forEach(function (tk) {
+            var w = Number(weights[tk] || 0);
+            var maxQ = Number(cfg.tests[tk].max);
+            var netVal = Math.max(0, Number(nets[tk] || 0));
+            var mult = Number(mults[tk] == null ? 1.0 : mults[tk]);
+            wSum += w * mult * (netVal / maxQ);
+            maxWSum += w * mult;
+          });
+          var ratio = maxWSum > 0 ? Math.max(0, Math.min(1, wSum / maxWSum)) : 0;
+          var score = Number(yCfg.base) + (100 - Number(yCfg.base)) * Math.pow(ratio, Number(yCfg.curve));
+
+          if (scoreDef.code === "P121" && ratio > 0 && ratio < 1) {
+            score += Number(branch.adj || 0) * (1 - Math.abs(ratio - 0.6));
+          }
+          var lvlAdj = Number(scoreDef.level_adj || 0);
+          if (lvlAdj && ratio > 0 && ratio < 1) {
+            score += lvlAdj * (1 - ratio);
+          }
+
+          var clamped = Math.max(0, Math.min(100, Math.round(score * 1000) / 1000));
+          byYear[yk] = clamped;
+          vals.push(clamped);
+        });
+
+        var minVal = vals.length ? Math.min.apply(null, vals) : 0;
+        var maxVal = vals.length ? Math.max.apply(null, vals) : 0;
+        var avgVal = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0;
+        var latestKey = yearKeys[yearKeys.length - 1];
+
+        return {
+          code: scoreDef.code,
+          usage: scoreDef.usage,
+          listingsUrl: scoreDef.listings_url || "/ilanlar?kpss_type=P3",
+          byYear: byYear,
+          min: minVal,
+          avg: avgVal,
+          max: maxVal,
+          latest: byYear[latestKey] || 0
+        };
+      });
+
+      resultsWrap.hidden = false;
+      var primary = computed.find(function (r) {
+        return r.code === "P94" || r.code === "P93" || r.code === "P121" || r.code === "P10" || r.code === "P48" || r.code === "P3" || r.code === "EKPSSP1";
+      }) || computed[0];
+
+      if (primary) {
+        summaryCards.innerHTML =
+          '<div class="card calc-stat-card">' +
+            '<div class="inst-meta">Ana Puan Türü</div>' +
+            '<div class="calc-stat-val">' + escapeHtml(primary.code) + '</div>' +
+            '<div class="inst-meta">Toplam ' + escapeHtml(computed.length) + ' puan türü</div>' +
+          '</div>' +
+          '<div class="card calc-stat-card">' +
+            '<div class="inst-meta">2026 Tahmini</div>' +
+            '<div class="calc-stat-val" style="color:var(--accent);">' + escapeHtml(fmtScore(primary.latest)) + '</div>' +
+            '<div class="inst-meta">' + escapeHtml(primary.code) + ' tahmini puanı</div>' +
+          '</div>' +
+          '<div class="card calc-stat-card">' +
+            '<div class="inst-meta">Geçmiş Yıl Ortalaması</div>' +
+            '<div class="calc-stat-val">' + escapeHtml(fmtScore(primary.avg)) + '</div>' +
+            '<div class="inst-meta">Aralık: ' + escapeHtml(fmtScore(primary.min)) + ' – ' + escapeHtml(fmtScore(primary.max)) + '</div>' +
+          '</div>' +
+          '<div class="card calc-stat-card">' +
+            '<div class="inst-meta">GY / GK Netleriniz</div>' +
+            '<div class="calc-stat-val">' + escapeHtml(fmtNet(nets[gyKey] || 0)) + ' / ' + escapeHtml(fmtNet(nets[gkKey] || 0)) + '</div>' +
+            '<div class="inst-meta">4 yanlış 1 doğru götürür</div>' +
+          '</div>';
+      }
+
+      var headerHtml = "<tr><th>Puan Türü</th>";
+      yearKeys.forEach(function (yk) {
+        headerHtml += "<th>" + escapeHtml(calYearsObj[yk].label) + "</th>";
+      });
+      headerHtml += "<th>Ortalama</th><th>Kullanım Alanı</th><th>İlanlar</th></tr>";
+      thead.innerHTML = headerHtml;
+
+      var qLow = trLower((state.scoreFilter || "").trim());
+      var filtered = computed.filter(function (row) {
+        if (!qLow) return true;
+        return trLower(row.code + " " + row.usage).indexOf(qLow) >= 0;
+      });
+
+      var bodyHtml = "";
+      filtered.forEach(function (row) {
+        bodyHtml += "<tr>";
+        bodyHtml += '<td><span class="pill pill-accent">' + escapeHtml(row.code) + "</span></td>";
+        yearKeys.forEach(function (yk) {
+          bodyHtml += '<td class="calc-num">' + escapeHtml(fmtScore(row.byYear[yk])) + "</td>";
+        });
+        bodyHtml += '<td class="calc-num"><strong>' + escapeHtml(fmtScore(row.avg)) + "</strong></td>";
+        bodyHtml += '<td class="calc-usage">' + escapeHtml(row.usage) + "</td>";
+        bodyHtml += '<td><a class="btn btn-outline btn-sm" href="' + escapeHtml(row.listingsUrl) + '">İlanlar</a></td>';
+        bodyHtml += "</tr>";
+      });
+      if (!filtered.length) {
+        bodyHtml = '<tr><td colspan="' + (yearKeys.length + 4) + '" style="text-align:center;">Aramanıza uygun puan türü bulunamadı.</td></tr>';
+      }
+      tbody.innerHTML = bodyHtml;
+      tableSub.textContent = exam.label + " — " + yearKeys.length + " sınav yılına göre karşılaştırma.";
+    }
+
+    function applySample() {
+      var exam = examMap[state.exam];
+      if (!exam || !exam.sample) return;
+      Object.keys(exam.sample).forEach(function (tk) {
+        var pair = exam.sample[tk];
+        setTestPair(tk, pair[0], pair[1]);
+      });
+      persist();
+      renderInputs();
+      calculate();
+    }
+
+    tabsWrap.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-calc-exam]");
+      if (!btn) return;
+      var nextExam = btn.getAttribute("data-calc-exam");
+      if (!examMap[nextExam]) return;
+      state.exam = nextExam;
+      state.scoreFilter = "";
+      if (scoreFilterInput) scoreFilterInput.value = "";
+      persist();
+      renderInputs();
+      calculate();
+    });
+
+    if (branchSel) {
+      branchSel.addEventListener("change", function () {
+        state.oabtBranch = branchSel.value;
+        persist();
+        calculate();
+      });
+    }
+
+    inputsWrap.addEventListener("input", function (ev) {
+      var input = ev.target.closest("[data-calc-test]");
+      if (!input) return;
+      var testKey = input.getAttribute("data-calc-test");
+      var spec = cfg.tests[testKey];
+      var card = input.closest("[data-test-key]");
+      if (!spec || !card) return;
+
+      var cInput = card.querySelector('[data-calc-field="correct"]');
+      var wInput = card.querySelector('[data-calc-field="wrong"]');
+      var cVal = clampNum(cInput.value, 0, spec.max);
+      var wVal = clampNum(wInput.value, 0, spec.max - cVal);
+      if (String(cInput.value) !== "" && Number(cInput.value) !== cVal) cInput.value = String(cVal);
+      if (String(wInput.value) !== "" && Number(wInput.value) !== wVal) wInput.value = String(wVal);
+
+      setTestPair(testKey, cVal, wVal);
+      var netEl = card.querySelector("[data-calc-net]");
+      if (netEl) netEl.textContent = fmtNet(cVal - wVal / 4.0);
+      persist();
+      calculate();
+    });
+
+    if (scoreFilterInput) {
+      scoreFilterInput.addEventListener("input", function () {
+        state.scoreFilter = scoreFilterInput.value;
+        calculate();
+      });
+    }
+
+    if (sampleBtn) sampleBtn.addEventListener("click", applySample);
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () {
+        var exam = examMap[state.exam];
+        exam.tests.forEach(function (tk) { setTestPair(tk, 0, 0); });
+        persist();
+        renderInputs();
+        calculate();
+      });
+    }
+    if (submitBtn) submitBtn.addEventListener("click", calculate);
+
+    // İlk açılışta kayıtlı net yoksa kullanıcıya örnek netle canlı önizleme sun
+    var hasAnySaved = examMap[state.exam].tests.some(function (tk) {
+      var p = getTestPair(tk);
+      return p.correct > 0 || p.wrong > 0;
+    });
+    if (!hasAnySaved) {
+      applySample();
+    } else {
+      renderInputs();
+      calculate();
+    }
+  }
+
+  /* =====================================================================
+   * 2. KPSS Curriculum Progress Tracker (localStorage, Zero Login)
+   * ===================================================================== */
+  function initCurriculumTracker() {
+    var root = document.getElementById("kf-curr-root");
+    if (!root) return;
+
+    var progress = safeJsonParse(localStorage.getItem(PROGRESS_STORAGE_KEY) || "{}", {});
+    if (!progress || typeof progress !== "object" || Array.isArray(progress)) progress = {};
+
+    var checkboxes = document.querySelectorAll(".topic-checkbox[data-topic-id]");
+    var totalTopics = checkboxes.length;
+    var progressText = document.getElementById("kf-curr-progress-text");
+    var progressFill = document.getElementById("kf-curr-progress-fill");
+    var progressTrack = document.getElementById("kf-curr-progress-track");
+    var resetBtn = document.getElementById("kf-curr-reset-btn");
+    var tabsWrap = document.getElementById("kf-curr-tabs");
+    var searchInput = document.getElementById("kf-curr-search");
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+      } catch (_e) {}
+    }
+
+    function updateProgressUI() {
+      var doneTotal = 0;
+      var subjTotals = {};
+      var subjDone = {};
+
+      for (var i = 0; i < checkboxes.length; i++) {
+        var cb = checkboxes[i];
+        var tid = cb.getAttribute("data-topic-id");
+        var sid = cb.getAttribute("data-subj-id");
+        var checked = Boolean(progress[tid]);
+        cb.checked = checked;
+        subjTotals[sid] = (subjTotals[sid] || 0) + 1;
+        if (checked) {
+          doneTotal += 1;
+          subjDone[sid] = (subjDone[sid] || 0) + 1;
+        }
+        var row = cb.closest(".topic-item");
+        if (row) row.classList.toggle("done", checked);
+      }
+
+      var pct = totalTopics > 0 ? Math.round((doneTotal / totalTopics) * 100) : 0;
+      if (progressText) {
+        progressText.textContent = "Genel İlerleme: " + doneTotal + " / " + totalTopics + " konu (%" + pct + ")";
+      }
+      if (progressFill) progressFill.style.width = pct + "%";
+      if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(pct));
+
+      Object.keys(subjTotals).forEach(function (sid) {
+        var d = subjDone[sid] || 0;
+        var t = subjTotals[sid];
+        var sp = t > 0 ? Math.round((d / t) * 100) : 0;
+        var fill = document.querySelector('[data-subj-fill="' + sid + '"]');
+        var lbl = document.querySelector('[data-subj-count="' + sid + '"]');
+        if (fill) fill.style.width = sp + "%";
+        if (lbl) lbl.textContent = d + " / " + t + " tamamlandı (%" + sp + ")";
+      });
+    }
+
+    function applyFilters(groupId, queryText) {
+      var qLow = trLower((queryText || "").trim());
+      var sections = document.querySelectorAll(".curr-group-section[data-curr-section]");
+      for (var i = 0; i < sections.length; i++) {
+        var sec = sections[i];
+        var secId = sec.getAttribute("data-curr-section");
+        var showSec = groupId === "all" ? secId !== "overview" : secId === groupId;
+        if (qLow && secId === "overview") showSec = false;
+
+        if (!showSec) {
+          sec.hidden = true;
+          continue;
+        }
+
+        if (secId === "overview" || !qLow) {
+          sec.hidden = false;
+          var allCards = sec.querySelectorAll(".curr-subject-card");
+          for (var c = 0; c < allCards.length; c++) allCards[c].hidden = false;
+          var allItems = sec.querySelectorAll(".topic-item");
+          for (var it = 0; it < allItems.length; it++) allItems[it].hidden = false;
+          continue;
+        }
+
+        var cards = sec.querySelectorAll(".curr-subject-card");
+        var secMatches = 0;
+        for (var j = 0; j < cards.length; j++) {
+          var card = cards[j];
+          var items = card.querySelectorAll(".topic-item");
+          var cardMatches = 0;
+          for (var k = 0; k < items.length; k++) {
+            var item = items[k];
+            var txt = item.getAttribute("data-topic-text") || "";
+            var matched = trLower(txt).indexOf(qLow) >= 0;
+            item.hidden = !matched;
+            if (matched) cardMatches += 1;
+          }
+          card.hidden = cardMatches === 0;
+          secMatches += cardMatches;
+        }
+        sec.hidden = secMatches === 0;
+      }
+    }
+
+    var activeGroup = "all";
+    document.addEventListener("change", function (ev) {
+      var cb = ev.target.closest(".topic-checkbox[data-topic-id]");
+      if (!cb) return;
+      var tid = cb.getAttribute("data-topic-id");
+      if (cb.checked) {
+        progress[tid] = 1;
+      } else {
+        delete progress[tid];
+      }
+      saveProgress();
+      updateProgressUI();
+    });
+
+    if (tabsWrap) {
+      tabsWrap.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-curr-group]");
+        if (!btn) return;
+        activeGroup = btn.getAttribute("data-curr-group") || "all";
+        var btns = tabsWrap.querySelectorAll("[data-curr-group]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle("active", btns[i] === btn);
+        }
+        applyFilters(activeGroup, searchInput ? searchInput.value : "");
+      });
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        applyFilters(activeGroup, searchInput.value);
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        progress = {};
+        saveProgress();
+        updateProgressUI();
+      });
+    }
+
+    updateProgressUI();
+    // Varsayılan "Tümü" görünümünde Sınav Yapısı tablosu da en altta görünür kalsın
+    var overviewSec = document.querySelector('.curr-group-section[data-curr-section="overview"]');
+    if (overviewSec) overviewSec.hidden = false;
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initCalculator();
+    initCurriculumTracker();
+  });
+})();

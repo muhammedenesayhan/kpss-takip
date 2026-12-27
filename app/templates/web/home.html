@@ -8,10 +8,10 @@
   </p>
 
   <div class="cta-row" style="margin-bottom:14px;">
-    <a href="/merkezi-atama" class="btn btn-primary">Merkezi Atama ({{ central_overview.total_positions }} Kadro)</a>
-    <a href="/ilanlar" class="btn btn-outline">Güncel Kamu İlanları ({{ active_listings_count }})</a>
-    <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler Rehberi</a>
-    <a href="/nitelik-kodlari" class="btn btn-outline">Nitelik Kodları ({{ central_overview.total_qualifications }})</a>
+    <a href="/ilanlar" class="btn btn-primary">Güncel Kamu İlanları ({{ active_listings_count }})</a>
+    <a href="/kpss-puan-hesaplama" class="btn btn-soft">KPSS Puan Hesaplama</a>
+    <a href="/kpss-konulari" class="btn btn-outline">KPSS Konuları &amp; Müfredatı</a>
+    <a href="/merkezi-atama" class="btn btn-outline">Merkezi Atama{% if period_status and period_status.is_period_ended %} (Arşiv){% endif %}</a>
   </div>
 
   <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
@@ -24,12 +24,20 @@
 <section class="section-block card">
   <div class="section-header">
     <div>
-      <h2 class="section-title">{{ central_overview.period_code }} ÖSYM Merkezi Yerleştirme Kılavuzu</h2>
+      <div class="pills-row" style="margin-bottom:6px;">
+        <h2 class="section-title">{{ central_overview.period_code }} ÖSYM Merkezi Yerleştirme Kılavuzu</h2>
+        {% if period_status and period_status.is_period_ended %}
+          <span class="pill pill-warn">Sona Erdi · Arşiv</span>
+        {% endif %}
+      </div>
       <p class="section-sub">
         Tercih Tarihleri: <strong>{{ central_overview.start_date }} – {{ central_overview.end_date }} ({{ central_overview.end_time }})</strong> · En fazla {{ central_overview.max_preferences }} tercih · Toplam <strong>{{ central_overview.total_quota }} kontenjan</strong>
       </p>
     </div>
     <div class="cta-row">
+      {% if period_status and period_status.is_period_ended %}
+        <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">ÖSYM Sonuç Sistemi</a>
+      {% endif %}
       <a href="/merkezi-atama/rehber" class="btn btn-soft btn-sm">Gerekli Belgeler</a>
       <a href="{{ central_overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">ÖSYM AİS</a>
     </div>
@@ -55,6 +63,16 @@
 <!-- Hızlı Erişim -->
 <section class="section-block">
   <div class="grid-4">
+    <a href="/kpss-puan-hesaplama" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-accent">Tüm Puan Türleri</span></div>
+      <strong>KPSS Puan Hesaplama</strong>
+      <div class="inst-meta">P94, P93, P1–P48, P10, P121 &amp; EKPSS geçmiş yıl karşılaştırması</div>
+    </a>
+    <a href="/kpss-konulari" class="card card-interactive" style="text-decoration:none;color:inherit;">
+      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-pos">Müfredat &amp; Takip</span></div>
+      <strong>KPSS Konuları ve Soru Dağılımı</strong>
+      <div class="inst-meta">GY, GK, Eğitim Bilimleri &amp; A Grubu konu takip çizelgesi</div>
+    </a>
     <a href="/ilanlar?tab=nokpss" class="card card-interactive" style="text-decoration:none;color:inherit;">
       <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-pos">KPSS Şartsız</span></div>
       <strong>KPSS'siz Kamu Alımları</strong>
@@ -64,16 +82,6 @@
       <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-warn">Son 3 Gün</span></div>
       <strong>Başvurusu Bitmek Üzere</strong>
       <div class="inst-meta">Kapanış tarihi yaklaşan alımlar</div>
-    </a>
-    <a href="/merkezi-atama?level=ortaogretim&general_only=1" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-accent">Kod 2001</span></div>
-      <strong>Düz Lise Merkezi Kadrolar</strong>
-      <div class="inst-meta">Herhangi bir liseden mezun olanlar</div>
-    </a>
-    <a href="/nitelik-kodu/7348" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-neutral">7xxx Özel Şart</span></div>
-      <strong>7348, 7303, 6225 Anlamları</strong>
-      <div class="inst-meta">Sertifika, sürücü belgesi &amp; özel şartlar</div>
     </a>
   </div>
 </section>

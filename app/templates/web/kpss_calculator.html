@@ -1,0 +1,96 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">Tüm Resmî Puan Türleri · 2020–2026 Karşılaştırmalı · Girişsiz &amp; Ücretsiz</div>
+  <h1 class="hero-title">KPSS Puan Hesaplama Sistemi</h1>
+  <p class="hero-desc">
+    Doğru ve yanlış sayılarınızı girin; <strong>P94</strong> (Ortaöğretim), <strong>P93</strong> (Ön Lisans), <strong>P1–P3</strong> (Lisans B), <strong>P10</strong> (Eğitim Bilimleri), <strong>P121</strong> (17 ÖABT branşı), <strong>P4–P48</strong> (tüm A Grubu) ve <strong>EKPSS</strong> puanlarınızın geçmiş sınav yıllarında kaç puan getireceğini anında karşılaştırın.
+  </p>
+  <div class="cta-row">
+    <a href="/kpss-konulari" class="btn btn-soft btn-sm">KPSS Konuları &amp; Müfredatı</a>
+    <a href="/ilanlar" class="btn btn-outline btn-sm">Güncel Kamu İlanları</a>
+  </div>
+</section>
+
+<!-- Sınav Türü Seçici -->
+<div class="tab-strip" id="kf-calc-tabs" role="tablist" aria-label="KPSS sınav türü seçimi">
+  {% for grp in calc_config.exam_groups %}
+    <button type="button"
+            role="tab"
+            class="tab-chip {% if initial_exam == grp.id %}active{% endif %}"
+            aria-selected="{{ 'true' if initial_exam == grp.id else 'false' }}"
+            data-calc-exam="{{ grp.id }}">
+      {{ grp.short }}
+    </button>
+  {% endfor %}
+</div>
+
+<!-- Giriş Kartı -->
+<section class="section-block card" id="kf-calc-root" data-initial-exam="{{ initial_exam }}">
+  <div class="section-header" style="margin-bottom:10px;">
+    <div>
+      <h2 class="section-title" id="kf-calc-exam-title">Ortaöğretim (P94)</h2>
+      <p class="section-sub" id="kf-calc-exam-desc">Doğru ve yanlış sayılarınızı girin; netiniz ve geçmiş yıl puanlarınız anlık hesaplanır.</p>
+    </div>
+    <div class="cta-row">
+      <button type="button" class="btn btn-soft btn-sm" id="kf-calc-sample-btn">Örnek Net Doldur</button>
+      <button type="button" class="btn btn-outline btn-sm" id="kf-calc-clear-btn">Temizle</button>
+    </div>
+  </div>
+
+  <!-- ÖABT Branş Seçici (yalnızca ÖABT sekmesinde görünür) -->
+  <div id="kf-oabt-branch-wrap" class="filter-field" style="max-width:360px;margin-bottom:12px;" hidden>
+    <label class="filter-label" for="kf-oabt-branch">ÖABT Öğretmenlik Branşı</label>
+    <select id="kf-oabt-branch" class="select">
+      {% for br in calc_config.oabt_branches %}
+        <option value="{{ br.code }}">{{ br.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- Test Giriş Alanları (kpss_tools.js tarafından oluşturulur) -->
+  <div id="kf-calc-inputs" class="calc-input-grid"></div>
+
+  <div class="cta-row" style="margin-top:14px;">
+    <button type="button" class="btn btn-primary" id="kf-calc-submit-btn">Puanları Hesapla</button>
+    <span class="inst-meta">ÖSYM kuralı: 4 yanlış 1 doğruyu götürür. GY ve GK'dan en az 0,5 net gerekir.</span>
+  </div>
+</section>
+
+<!-- Uyarı Alanı (0.5 net kuralı / sınır uyarısı) -->
+<div id="kf-calc-warning" class="info-box archive-banner" hidden style="margin-bottom:16px;"></div>
+
+<!-- Sonuç Özeti Kartları -->
+<section class="section-block" id="kf-calc-results" hidden>
+  <div class="grid-4" id="kf-calc-summary-cards" style="margin-bottom:16px;"></div>
+
+  <div class="card">
+    <div class="section-header" style="margin-bottom:10px;">
+      <div>
+        <h2 class="section-title">Geçmiş Yıllara Göre Puan Karşılaştırması</h2>
+        <p class="section-sub" id="kf-calc-table-sub">Aynı netlerle geçmiş KPSS dönemlerinde elde edilen yaklaşık puanlar.</p>
+      </div>
+      <div class="filter-field" id="kf-calc-score-filter-wrap" style="min-width:210px;" hidden>
+        <input id="kf-calc-score-filter" type="text" class="input" placeholder="Puan türü ara (ör. P48, vergi)..." aria-label="Puan türü ara" />
+      </div>
+    </div>
+
+    <div class="calc-table-wrap">
+      <table class="calc-table" id="kf-calc-table">
+        <thead id="kf-calc-thead"></thead>
+        <tbody id="kf-calc-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{{ render_ad_slot(adsense_slot_central, "Puan Hesaplama Sponsorlu Alanı") }}
+
+<section class="section-block info-box">
+  <strong>Hesaplama Metodolojisi ve Önemli Bilgilendirme:</strong>
+  Resmî KPSS puanları her sınav yılı sonunda adayların toplam net ortalamaları ve standart sapmaları kullanılarak ÖSYM tarafından hesaplanır. Bu sayfadaki <strong>2020–2026</strong> karşılaştırmaları yayımlanmış sınav istatistiklerine ve resmî ÖSYM test ağırlıklarına göre kalibre edilmiş <em>tahminî değerlerdir</em>; kesin puanınız için daima <a href="https://sonuc.osym.gov.tr" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a> esas alınmalıdır.
+</section>
+
+<script id="kf-calc-config" type="application/json">{{ calc_config | tojson }}</script>
+<script src="/static/js/kpss_tools.js" defer></script>
+{% endblock %}

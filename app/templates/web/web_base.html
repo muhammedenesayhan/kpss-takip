@@ -111,10 +111,11 @@
 
       <nav class="main-nav" aria-label="Ana menü">
         <a href="/" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Ana Sayfa</a>
+        <a href="/ilanlar" class="nav-link {% if active_nav == 'listings' %}active{% endif %}">İlanlar</a>
+        <a href="/kpss-puan-hesaplama" class="nav-link {% if active_nav == 'calc' %}active{% endif %}">Puan Hesapla</a>
+        <a href="/kpss-konulari" class="nav-link {% if active_nav == 'curriculum' %}active{% endif %}">KPSS Konuları</a>
         <a href="/merkezi-atama" class="nav-link {% if active_nav == 'central' %}active{% endif %}">Merkezi Atama</a>
-        <a href="/ilanlar" class="nav-link {% if active_nav == 'listings' %}active{% endif %}">Güncel İlanlar</a>
         <a href="/nitelik-kodlari" class="nav-link {% if active_nav == 'quals' %}active{% endif %}">Nitelik Kodları</a>
-        <a href="/merkezi-atama/rehber" class="nav-link {% if active_nav == 'guide' %}active{% endif %}">Belgeler &amp; Rehber</a>
       </nav>
 
       <div class="header-actions">
@@ -161,8 +162,11 @@
         </p>
       </div>
       <div class="footer-links">
+        <a href="/kpss-puan-hesaplama">KPSS Puan Hesaplama</a>
+        <a href="/kpss-konulari">KPSS Konuları &amp; Müfredat</a>
         <a href="/merkezi-atama">KPSS-2026/2 Merkezi Atama</a>
         <a href="/nitelik-kodlari">Nitelik Kodları</a>
+        <a href="/merkezi-atama/rehber">Belgeler &amp; Rehber</a>
         <a href="/legal/privacy">Gizlilik Politikası</a>
         <a href="/legal/kvkk">KVKK Aydınlatma</a>
         <a href="/legal/delete-account">Veri Silme</a>
@@ -177,18 +181,18 @@
     <a href="/" class="mobile-nav-item {% if active_nav == 'home' %}active{% endif %}">
       <span class="mobile-nav-icon" aria-hidden="true">⌂</span><span class="mobile-nav-label">Ana Sayfa</span>
     </a>
-    <a href="/merkezi-atama" class="mobile-nav-item {% if active_nav == 'central' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">🏛</span><span class="mobile-nav-label">Merkezi</span>
-    </a>
     <a href="/ilanlar" class="mobile-nav-item {% if active_nav == 'listings' %}active{% endif %}">
       <span class="mobile-nav-icon" aria-hidden="true">📋</span><span class="mobile-nav-label">İlanlar</span>
     </a>
-    <a href="/nitelik-kodlari" class="mobile-nav-item {% if active_nav == 'quals' %}active{% endif %}">
-      <span class="mobile-nav-icon" aria-hidden="true">#</span><span class="mobile-nav-label">Kodlar</span>
+    <a href="/kpss-puan-hesaplama" class="mobile-nav-item {% if active_nav == 'calc' %}active{% endif %}">
+      <span class="mobile-nav-icon" aria-hidden="true">∑</span><span class="mobile-nav-label">Puan</span>
     </a>
-    <button type="button" class="mobile-nav-item" data-kf-open-favs aria-label="Favorilerim">
-      <span class="mobile-nav-icon mobile-nav-icon-wrap" aria-hidden="true">★<span class="mobile-nav-badge" data-kf-fav-count>0</span></span><span class="mobile-nav-label">Favori</span>
-    </button>
+    <a href="/kpss-konulari" class="mobile-nav-item {% if active_nav == 'curriculum' %}active{% endif %}">
+      <span class="mobile-nav-icon" aria-hidden="true">📘</span><span class="mobile-nav-label">Konular</span>
+    </a>
+    <a href="/merkezi-atama" class="mobile-nav-item {% if active_nav == 'central' %}active{% endif %}">
+      <span class="mobile-nav-icon" aria-hidden="true">🏛</span><span class="mobile-nav-label">Merkezi</span>
+    </a>
   </nav>
 
   <!-- Central Position Detail Modal -->
