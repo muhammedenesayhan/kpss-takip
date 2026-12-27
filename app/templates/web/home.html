@@ -93,7 +93,7 @@
     {% for inst in institutions %}
     <a href="/ilanlar?view=listings&institution={{ inst.institution | urlencode }}" class="card card-interactive" style="text-decoration:none;color:inherit;">
       <div class="inst-head">
-        {{ render_inst_logo(inst.institution, inst.logo_url) }}
+        {{ render_inst_logo(inst.institution, inst.logo_url, category=inst.institution_category | default('public'), monogram=monogram_for(inst.institution)) }}
         <div style="min-width:0;flex:1;">
           <h3 class="inst-title">{{ inst.institution }}</h3>
           <p class="inst-meta">

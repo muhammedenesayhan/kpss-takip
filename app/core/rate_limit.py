@@ -357,8 +357,23 @@ class RateLimiter:
         prefix = self._prefix
         win = self._settings.rate_limit_window_seconds
 
-        # Sağlık kontrolü uçları hız sınırından muaftır
-        if p in {"/health", "/healthz", f"{prefix}/health", f"{prefix}/health/database"}:
+        # Sağlık kontrolü ve statik/meta uçları hız sınırından muaftır
+        if (
+            p
+            in {
+                "/health",
+                "/healthz",
+                f"{prefix}/health",
+                f"{prefix}/health/database",
+                "/ads.txt",
+                "/app-ads.txt",
+                "/robots.txt",
+                "/.well-known/security.txt",
+                "/manifest.webmanifest",
+                "/sw.js",
+            }
+            or p.startswith("/static/")
+        ):
             return None
 
         if m == "POST" and p == f"{prefix}/auth/login":
@@ -398,6 +413,31 @@ class RateLimiter:
 
         if p.startswith(f"{prefix}/"):
             return RateLimitRule("api_v1_general", self._settings.rate_limit_general_per_min, win)
+
+        # Yönetim paneli (legacy Basic Auth SSR) uçları
+        if (
+            p in {"/dashboard", "/sources", "/email-preview"}
+            or p.startswith("/listing/")
+            or p.startswith("/actions/")
+        ):
+            return RateLimitRule("legacy_admin", self._settings.rate_limit_admin_per_min, win)
+
+        # Halka açık SEO/SSR web sayfaları
+        if (
+            p
+            in {
+                "/",
+                "/merkezi-atama",
+                "/merkezi-atama/rehber",
+                "/ilanlar",
+                "/kurumlar",
+                "/nitelik-kodlari",
+                "/sitemap.xml",
+            }
+            or p.startswith("/ilan/")
+            or p.startswith("/nitelik-kodu/")
+        ):
+            return RateLimitRule("public_web", self._settings.rate_limit_public_web_per_min, win)
 
         return None
 

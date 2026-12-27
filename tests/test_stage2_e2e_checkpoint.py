@@ -692,7 +692,7 @@ def test_production_fail_closed_matrix_all_guards(monkeypatch: pytest.MonkeyPatc
     configure_database(pg_url)
     try:
         prod_app = create_app()
-        with TestClient(prod_app) as client:
+        with TestClient(prod_app, base_url="https://kamu-firsat-api.onrender.com") as client:
             h = client.get("/api/v1/health")
             assert h.status_code == 200
             assert h.headers.get("strict-transport-security") == "max-age=31536000; includeSubDomains"

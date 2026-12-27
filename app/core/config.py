@@ -170,6 +170,36 @@ def validate_production_admin_password(raw_password: str | None, *, app_env: str
         )
 
 
+DEFAULT_PRODUCTION_HOST = "kamu-firsat-api.onrender.com"
+
+
+def resolve_allowed_hosts(
+    raw_hosts: str | None,
+    *,
+    site_base_url: str,
+    is_production: bool,
+) -> list[str]:
+    """İzinli Host listesini oluşturur; üretimde site_base_url ve Render alan adını otomatik ekler."""
+    candidates: list[str] = []
+    for item in _parse_csv(raw_hosts):
+        cleaned = item.strip().lower()
+        if "://" in cleaned:
+            parsed = urlparse(cleaned)
+            if parsed.hostname:
+                cleaned = parsed.hostname.lower()
+        if cleaned and cleaned not in candidates:
+            candidates.append(cleaned)
+
+    if is_production:
+        parsed_site = urlparse((site_base_url or "").strip())
+        site_host = (parsed_site.hostname or "").strip().lower()
+        for auto_host in (site_host, DEFAULT_PRODUCTION_HOST):
+            if auto_host and auto_host not in candidates:
+                candidates.append(auto_host)
+
+    return candidates
+
+
 def resolve_cors_origins(
     raw_origins: str | None,
     *,
@@ -245,9 +275,16 @@ class ApiSettings:
     rate_limit_auth_recovery_confirm_per_min: int = 5
     rate_limit_listing_report_per_min: int = 5
     rate_limit_general_per_min: int = 120
+    rate_limit_admin_per_min: int = 15
+    rate_limit_public_web_per_min: int = 120
     rate_limit_redis_url: str = field(default="", repr=False)
     rate_limit_redis_prefix: str = "kamu_firsat:rl"
     trusted_proxies: list[str] = field(default_factory=list)
+
+    # Web / API güvenlik duvarı ve istek limitleri
+    allowed_hosts: list[str] = field(default_factory=list)
+    max_request_body_bytes: int = 1048576
+    max_url_length: int = 2048
 
     # Brute-force hesap kilitleme politikası
     login_max_failed_attempts: int = 5
@@ -381,6 +418,12 @@ def get_api_settings() -> ApiSettings:
         rate_limit_general_per_min=_parse_int(
             os.getenv("RATE_LIMIT_GENERAL_PER_MIN"), default=120, minimum=1, maximum=100000
         ),
+        rate_limit_admin_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_ADMIN_PER_MIN"), default=15, minimum=1, maximum=10000
+        ),
+        rate_limit_public_web_per_min=_parse_int(
+            os.getenv("RATE_LIMIT_PUBLIC_WEB_PER_MIN"), default=120, minimum=1, maximum=100000
+        ),
         rate_limit_redis_url=(
             os.getenv("RATE_LIMIT_REDIS_URL") or os.getenv("REDIS_URL") or ""
         ).strip(),
@@ -388,6 +431,23 @@ def get_api_settings() -> ApiSettings:
             os.getenv("RATE_LIMIT_REDIS_PREFIX", "kamu_firsat:rl").strip() or "kamu_firsat:rl"
         ),
         trusted_proxies=_parse_csv(os.getenv("TRUSTED_PROXIES")),
+        allowed_hosts=resolve_allowed_hosts(
+            os.getenv("ALLOWED_HOSTS"),
+            site_base_url=base.site_base_url,
+            is_production=base.is_production,
+        ),
+        max_request_body_bytes=_parse_int(
+            os.getenv("MAX_REQUEST_BODY_BYTES"),
+            default=1048576,
+            minimum=1024,
+            maximum=52428800,
+        ),
+        max_url_length=_parse_int(
+            os.getenv("MAX_URL_LENGTH"),
+            default=2048,
+            minimum=128,
+            maximum=16384,
+        ),
         login_max_failed_attempts=_parse_int(
             os.getenv("LOGIN_MAX_FAILED_ATTEMPTS"), default=5, minimum=1, maximum=50
         ),
@@ -450,6 +510,7 @@ __all__ = [
     "get_api_settings",
     "get_settings",
     "mask_database_url",
+    "resolve_allowed_hosts",
     "resolve_cors_origins",
     "resolve_database_url",
     "resolve_jwt_algorithm",

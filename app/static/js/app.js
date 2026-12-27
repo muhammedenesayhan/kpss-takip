@@ -9,7 +9,13 @@
   var FAV_CENTRAL_KEY = "kf_fav_central_v1";
 
   var ALLOWED_THEMES = ["light", "dark", "amoled"];
-  var ALLOWED_PALETTES = ["cobalt", "emerald", "crimson", "amber"];
+  var ALLOWED_PALETTES = ["crimson", "cobalt", "emerald", "amber"];
+  var LIGHT_THEME_COLORS = {
+    crimson: "#B91C1C",
+    cobalt: "#1D4ED8",
+    emerald: "#047857",
+    amber: "#B45309"
+  };
 
   function escapeHtml(value) {
     return String(value == null ? "" : value)
@@ -95,11 +101,24 @@
   }
 
   /* ---- Theme & Palette Controls ---- */
+  function updateThemeColorMeta(theme, palette) {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    if (theme === "amoled") {
+      meta.setAttribute("content", "#000000");
+    } else if (theme === "dark") {
+      meta.setAttribute("content", "#0B111E");
+    } else {
+      meta.setAttribute("content", LIGHT_THEME_COLORS[palette] || "#B91C1C");
+    }
+  }
+
   function applyThemeAndPalette(theme, palette) {
     var t = ALLOWED_THEMES.indexOf(theme) >= 0 ? theme : "light";
-    var p = ALLOWED_PALETTES.indexOf(palette) >= 0 ? palette : "cobalt";
+    var p = ALLOWED_PALETTES.indexOf(palette) >= 0 ? palette : "crimson";
     document.documentElement.setAttribute("data-theme", t);
     document.documentElement.setAttribute("data-palette", p);
+    updateThemeColorMeta(t, p);
     try {
       localStorage.setItem(THEME_KEY, t);
       localStorage.setItem(PALETTE_KEY, p);
@@ -112,17 +131,17 @@
 
   function initThemeControls() {
     var curTheme = "light";
-    var curPalette = "cobalt";
+    var curPalette = "crimson";
     try {
-      curTheme = localStorage.getItem(THEME_KEY) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      curPalette = localStorage.getItem(PALETTE_KEY) || "cobalt";
+      curTheme = localStorage.getItem(THEME_KEY) || "light";
+      curPalette = localStorage.getItem(PALETTE_KEY) || "crimson";
     } catch (_e) {}
     applyThemeAndPalette(curTheme, curPalette);
 
     var themeSel = document.getElementById("kf-theme-select");
     if (themeSel) {
       themeSel.addEventListener("change", function () {
-        applyThemeAndPalette(themeSel.value, document.documentElement.getAttribute("data-palette") || "cobalt");
+        applyThemeAndPalette(themeSel.value, document.documentElement.getAttribute("data-palette") || "crimson");
       });
     }
     var palSel = document.getElementById("kf-palette-select");
@@ -131,6 +150,61 @@
         applyThemeAndPalette(document.documentElement.getAttribute("data-theme") || "light", palSel.value);
       });
     }
+  }
+
+  /* ---- CSP-Safe Logo Fallback & Auto-Submit / Multi-Code Chips ---- */
+  function initLogoErrorFallback() {
+    document.addEventListener("error", function (ev) {
+      var target = ev.target;
+      if (!target || target.tagName !== "IMG" || !target.classList.contains("inst-logo-img")) {
+        return;
+      }
+      target.hidden = true;
+      var box = target.parentElement;
+      if (!box) return;
+      var fallback = box.querySelector(".inst-logo-fallback");
+      if (fallback) fallback.hidden = false;
+    }, true);
+  }
+
+  function parseCodeList(raw) {
+    var parts = String(raw || "").split(/[\s,;]+/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var c = parts[i].trim();
+      if (c && out.indexOf(c) === -1) out.push(c);
+    }
+    return out;
+  }
+
+  function initFilterEnhancements() {
+    document.addEventListener("change", function (ev) {
+      var target = ev.target;
+      if (!target || !target.hasAttribute("data-auto-submit")) return;
+      if (target.form) target.form.submit();
+    });
+
+    document.addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (!target) return;
+      var chip = target.closest("[data-toggle-qual-code]");
+      if (!chip) return;
+      var toggleCode = (chip.getAttribute("data-toggle-qual-code") || "").trim();
+      if (!toggleCode) return;
+      var form = chip.closest("form");
+      if (!form) return;
+      var codeInput = form.querySelector('input[name="code"]');
+      if (!codeInput) return;
+      var codes = parseCodeList(codeInput.value);
+      var idx = codes.indexOf(toggleCode);
+      if (idx >= 0) {
+        codes.splice(idx, 1);
+      } else {
+        codes.push(toggleCode);
+      }
+      codeInput.value = codes.join(",");
+      form.submit();
+    });
   }
 
   /* ---- Favorites Drawer & Toggle ---- */
@@ -480,6 +554,8 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     initThemeControls();
+    initLogoErrorFallback();
+    initFilterEnhancements();
     refreshFavBadges();
     initCentralDetailTriggers();
     initConsentAndAds();

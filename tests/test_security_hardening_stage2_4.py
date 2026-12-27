@@ -500,7 +500,7 @@ def test_security_headers_cache_control_and_production_hsts(monkeypatch):
     clear_settings_cache()
     try:
         app_prod = create_app()
-        client_prod = TestClient(app_prod)
+        client_prod = TestClient(app_prod, base_url="https://kamu-firsat-api.onrender.com")
         r_prod = client_prod.get("/health")
         assert r_prod.status_code == 200
         assert r_prod.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
