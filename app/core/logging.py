@@ -28,8 +28,9 @@ _MASK_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\beyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]*"), "***REDACTED_JWT***"),
     # Kamu Fırsat sunucu oturum token'ları
     (re.compile(r"\bkf_sess_[A-Za-z0-9_\-]{16,}\b"), "***REDACTED_SESSION_TOKEN***"),
-    # Bearer <token>
+    # Bearer <token> ve Basic <base64>
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-+/=]+", re.IGNORECASE), r"\1***"),
+    (re.compile(r"(Basic\s+)[A-Za-z0-9+/=]{4,}", re.IGNORECASE), r"\1***"),
     # PEM / Firebase Service Account private key blokları (çok satırlı veya tek satırlı \n)
     (
         re.compile(
@@ -73,6 +74,9 @@ def mask_sensitive_text(text: str) -> str:
     env_auth_smtp_pw = os.getenv("AUTH_SMTP_PASSWORD", "").strip()
     if len(env_auth_smtp_pw) >= 6 and env_auth_smtp_pw in masked:
         masked = masked.replace(env_auth_smtp_pw, "***REDACTED_AUTH_SMTP_PASSWORD***")
+    env_admin_pw = os.getenv("ADMIN_PASSWORD", "").strip()
+    if len(env_admin_pw) >= 6 and env_admin_pw in masked:
+        masked = masked.replace(env_admin_pw, "***REDACTED_ADMIN_PASSWORD***")
     for pattern, repl in _MASK_PATTERNS:
         masked = pattern.sub(repl, masked)
     return masked

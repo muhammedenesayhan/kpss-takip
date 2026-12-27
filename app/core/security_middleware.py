@@ -9,20 +9,47 @@ Kapsam:
 from __future__ import annotations
 
 import ipaddress
+import json
+import math
+import threading
+import time
+from collections import deque
 from collections.abc import Sequence
 from urllib.parse import unquote
 
 from fastapi import Request
 
+DISALLOWED_HTTP_METHODS: frozenset[str] = frozenset({"TRACE", "TRACK", "CONNECT"})
+
 _EXACT_BLOCKED_SEGMENTS: frozenset[str] = frozenset(
     {
         "wp-admin",
         "wp-login.php",
+        "wp-config.php",
         "xmlrpc.php",
+        "wlwmanifest.xml",
+        "autodiscover.xml",
         "phpmyadmin",
         "pma",
         "cgi-bin",
         "actuator",
+        "server-status",
+        "server-info",
+        "config.php",
+        "configuration.php",
+        "eval-stdin.php",
+        "backup.sql",
+        "dump.sql",
+        "db.sqlite",
+        "db.sqlite3",
+        "database.sql",
+        "sftp-config.json",
+        "id_rsa",
+        "id_ed25519",
+        "boaform",
+        "solr",
+        ".htaccess",
+        ".htpasswd",
         ".git",
         ".aws",
         ".ssh",
@@ -30,11 +57,27 @@ _EXACT_BLOCKED_SEGMENTS: frozenset[str] = frozenset(
     }
 )
 
+_BLOCKED_PATH_SUBSTRINGS: tuple[str, ...] = (
+    "/vendor/phpunit",
+    "/etc/passwd",
+    "/etc/shadow",
+    "/proc/self",
+    "/debug/vars",
+    "/debug/pprof",
+    "/manager/html",
+    "/wp-content/",
+    "/wp-includes/",
+    "/.svn/",
+    "/.hg/",
+)
+
 _BLOCKED_SEGMENT_PREFIXES: tuple[str, ...] = (
     ".env",
     ".git",
     ".aws",
     ".ssh",
+    ".htaccess",
+    ".htpasswd",
 )
 
 
@@ -106,6 +149,9 @@ def is_suspicious_scanner_path(path: str) -> bool:
         return False
 
     for candidate in (raw_lower, decoded_lower):
+        norm_cand = "/" + candidate.lstrip("/")
+        if any(sub in norm_cand for sub in _BLOCKED_PATH_SUBSTRINGS):
+            return True
         segments = [seg for seg in candidate.split("/") if seg]
         for seg in segments:
             if seg in _EXACT_BLOCKED_SEGMENTS:
@@ -259,7 +305,158 @@ def check_request_limits(
     return None
 
 
+class AbuseTracker:
+    """Thread-safe, bellek sınırlı IP tabanlı tarayıcı / brute-force soğutma (cooldown) izleyicisi."""
+
+    def __init__(
+        self,
+        *,
+        threshold: int = 10,
+        window_seconds: int = 300,
+        ban_seconds: int = 900,
+        max_tracked_ips: int = 10000,
+    ) -> None:
+        self._threshold = max(1, int(threshold))
+        self._window = max(1, int(window_seconds))
+        self._ban_seconds = max(1, int(ban_seconds))
+        self._max_ips = max(100, int(max_tracked_ips))
+        self._lock = threading.Lock()
+        self._strikes: dict[str, deque[float]] = {}
+        self._banned_until: dict[str, float] = {}
+
+    def _prune_locked(self, now: float) -> None:
+        expired_bans = [ip for ip, until in self._banned_until.items() if until <= now]
+        for ip in expired_bans:
+            self._banned_until.pop(ip, None)
+
+        if len(self._strikes) > self._max_ips:
+            cutoff = now - self._window
+            stale_ips = [ip for ip, dq in self._strikes.items() if not dq or dq[-1] <= cutoff]
+            for ip in stale_ips:
+                self._strikes.pop(ip, None)
+            if len(self._strikes) > self._max_ips:
+                # En eski kayıtları atarak bellek taşmasını önle
+                for ip in list(self._strikes.keys())[: len(self._strikes) - self._max_ips]:
+                    self._strikes.pop(ip, None)
+
+    def is_banned(self, key: str) -> int:
+        """İstemci kilitliyse kalan saniyeyi, değilse 0 döndürür."""
+        now = time.monotonic()
+        with self._lock:
+            until = self._banned_until.get(key)
+            if until is None:
+                return 0
+            remaining = until - now
+            if remaining <= 0:
+                self._banned_until.pop(key, None)
+                return 0
+            return max(1, math.ceil(remaining))
+
+    def record_strike(self, key: str) -> int:
+        """İhlal kaydeder; eşik aşılırsa geçici engel başlatıp kalan saniyeyi döndürür."""
+        now = time.monotonic()
+        cutoff = now - self._window
+        with self._lock:
+            self._prune_locked(now)
+            existing_until = self._banned_until.get(key)
+            if existing_until is not None and existing_until > now:
+                return max(1, math.ceil(existing_until - now))
+            dq = self._strikes.setdefault(key, deque())
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            dq.append(now)
+            if len(dq) >= self._threshold:
+                self._strikes.pop(key, None)
+                self._banned_until[key] = now + self._ban_seconds
+                return self._ban_seconds
+            return 0
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._strikes.pop(key, None)
+            self._banned_until.pop(key, None)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._strikes.clear()
+            self._banned_until.clear()
+
+
+class BodySizeLimitMiddleware:
+    """Transfer-Encoding: chunked dahil tüm HTTP gövdelerinde gerçek byte sayımı yapan ASGI kalkanı."""
+
+    def __init__(self, app, *, max_body_bytes: int) -> None:
+        self.app = app
+        self._max_body_bytes = max(1, int(max_body_bytes))
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        total_received = 0
+        response_started = False
+        sent_413 = False
+
+        async def _send_413() -> None:
+            nonlocal response_started, sent_413
+            if response_started or sent_413:
+                return
+            sent_413 = True
+            response_started = True
+            payload = json.dumps(
+                {
+                    "error": {
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": "İstek gövdesi izin verilen maksimum boyutu aşıyor.",
+                        "request_id": "-",
+                    }
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 413,
+                    "headers": [
+                        (b"content-type", b"application/json; charset=utf-8"),
+                        (b"content-length", str(len(payload)).encode("ascii")),
+                        (b"x-content-type-options", b"nosniff"),
+                        (b"x-frame-options", b"DENY"),
+                        (b"cache-control", b"no-store"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": payload})
+
+        async def _send_wrapper(message) -> None:
+            nonlocal response_started
+            if sent_413:
+                return
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        async def _receive_wrapper():
+            nonlocal total_received
+            if sent_413:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            message = await receive()
+            if message.get("type") == "http.request":
+                chunk = message.get("body") or b""
+                total_received += len(chunk)
+                if total_received > self._max_body_bytes:
+                    await _send_413()
+                    return {"type": "http.request", "body": b"", "more_body": False}
+            return message
+
+        await self.app(scope, _receive_wrapper, _send_wrapper)
+
+
 __all__ = [
+    "AbuseTracker",
+    "BodySizeLimitMiddleware",
+    "DISALLOWED_HTTP_METHODS",
     "build_content_security_policy",
     "check_request_limits",
     "is_suspicious_scanner_path",

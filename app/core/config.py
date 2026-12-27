@@ -285,6 +285,10 @@ class ApiSettings:
     allowed_hosts: list[str] = field(default_factory=list)
     max_request_body_bytes: int = 1048576
     max_url_length: int = 2048
+    scanner_ban_threshold: int = 10
+    scanner_ban_seconds: int = 900
+    admin_max_failed_attempts: int = 5
+    admin_lockout_seconds: int = 900
 
     # Brute-force hesap kilitleme politikası
     login_max_failed_attempts: int = 5
@@ -447,6 +451,30 @@ def get_api_settings() -> ApiSettings:
             default=2048,
             minimum=128,
             maximum=16384,
+        ),
+        scanner_ban_threshold=_parse_int(
+            os.getenv("SCANNER_BAN_THRESHOLD"),
+            default=10,
+            minimum=1,
+            maximum=500,
+        ),
+        scanner_ban_seconds=_parse_int(
+            os.getenv("SCANNER_BAN_SECONDS"),
+            default=900,
+            minimum=10,
+            maximum=86400,
+        ),
+        admin_max_failed_attempts=_parse_int(
+            os.getenv("ADMIN_MAX_FAILED_ATTEMPTS"),
+            default=5,
+            minimum=1,
+            maximum=50,
+        ),
+        admin_lockout_seconds=_parse_int(
+            os.getenv("ADMIN_LOCKOUT_SECONDS"),
+            default=900,
+            minimum=10,
+            maximum=86400,
         ),
         login_max_failed_attempts=_parse_int(
             os.getenv("LOGIN_MAX_FAILED_ATTEMPTS"), default=5, minimum=1, maximum=50
