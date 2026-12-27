@@ -218,7 +218,7 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             assert "kf_kpss_progress_v1" in r_js.text
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v3" in r_sw.text
+            assert "kamu-firsat-web-v4" in r_sw.text
             assert "/static/js/kpss_tools.js" in r_sw.text
 
             # 5) Sitemap yeni URL'leri içermeli, OpenAPI tam 41 yol kalmalı

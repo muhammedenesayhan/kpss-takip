@@ -24,13 +24,24 @@
   </div>
 </section>
 
+{% set _has_adv_list = (city or kpss_type) %}
+{% set _adv_count_list = (1 if city else 0) + (1 if kpss_type else 0) %}
 <form action="/ilanlar" method="get" class="card filter-panel">
   <input type="hidden" name="tab" value="{{ tab }}" />
   <input type="hidden" name="view" value="{{ view_mode }}" />
   {% if institution %}<input type="hidden" name="institution" value="{{ institution }}" />{% endif %}
 
+  <div class="mobile-filter-toggle-row">
+    <input type="text" value="{{ q }}" class="input mobile-search-dup" placeholder="Kurum, pozisyon, şehir ara..." maxlength="120" aria-label="Hızlı ilan ara" data-sync-search="#kf-listings-q" />
+    <button type="submit" class="btn btn-primary btn-sm">Ara</button>
+    <button type="button" class="btn btn-outline btn-sm" data-mobile-filter-toggle aria-expanded="{{ 'true' if _has_adv_list else 'false' }}">
+      Filtreler{% if _adv_count_list > 0 %} <span class="count-badge">{{ _adv_count_list }}</span>{% endif %}
+    </button>
+  </div>
+
+  <div class="mobile-filter-body{% if not _has_adv_list %} is-collapsed{% endif %}" data-mobile-filter-body>
   <div class="filter-grid">
-    <div class="filter-field filter-field-wide">
+    <div class="filter-field filter-field-wide desktop-search-field">
       <label class="filter-label" for="kf-listings-q">Arama</label>
       <input id="kf-listings-q" type="text" name="q" value="{{ q }}" class="input" placeholder="Kurum, pozisyon, şehir veya unvan ara..." maxlength="120" />
     </div>
@@ -64,6 +75,7 @@
         <a href="/ilanlar?tab={{ tab }}&view={{ view_mode }}" class="btn btn-outline btn-sm">Sıfırla</a>
       {% endif %}
     </div>
+  </div>
   </div>
 </form>
 

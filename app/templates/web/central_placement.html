@@ -69,14 +69,25 @@
   <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
 </div>
 
+{% set _has_adv_central = (province or code or qual_category or general_only or no_special) %}
+{% set _adv_count_central = (1 if province else 0) + (selected_codes | length) + (1 if qual_category else 0) + (1 if general_only else 0) + (1 if no_special else 0) %}
 <!-- Gelişmiş Arama ve Nitelik Kodu Filtre Paneli -->
 <form id="kf-central-filter-form" action="/merkezi-atama" method="get" class="card filter-panel">
   <input type="hidden" name="level" value="{{ level }}" />
   <input type="hidden" name="view" value="{{ view_mode }}" />
   {% if institution %}<input type="hidden" name="institution" value="{{ institution }}" />{% endif %}
 
+  <div class="mobile-filter-toggle-row">
+    <input type="text" value="{{ q }}" class="input mobile-search-dup" placeholder="Kurum, unvan, il, kod ara..." maxlength="120" aria-label="Hızlı arama" data-sync-search="#kf-filter-q" />
+    <button type="submit" class="btn btn-primary btn-sm">Ara</button>
+    <button type="button" class="btn btn-outline btn-sm" data-mobile-filter-toggle aria-expanded="{{ 'true' if _has_adv_central else 'false' }}">
+      Filtreler{% if _adv_count_central > 0 %} <span class="count-badge">{{ _adv_count_central }}</span>{% endif %}
+    </button>
+  </div>
+
+  <div class="mobile-filter-body{% if not _has_adv_central %} is-collapsed{% endif %}" data-mobile-filter-body>
   <div class="filter-grid">
-    <div class="filter-field filter-field-wide">
+    <div class="filter-field filter-field-wide desktop-search-field">
       <label class="filter-label" for="kf-filter-q">Arama</label>
       <input id="kf-filter-q" type="text" name="q" value="{{ q }}" class="input"
              placeholder="Kurum, unvan, il, ÖSYM kodu (102010101)..." maxlength="120" />
@@ -151,6 +162,7 @@
       </div>
     </div>
   {% endif %}
+  </div>
 </form>
 
 {% if institution or selected_codes or qual_category %}
