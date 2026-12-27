@@ -16,6 +16,7 @@ from app.core.database import configure_database, get_db, init_db
 from app.main import create_app
 from app.services.central_min_scores_service import (
     CENTRAL_MIN_SCORE_RECORDS,
+    PERIOD_KEYS,
     list_central_min_scores,
     parse_optional_score,
 )
@@ -229,8 +230,19 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             assert "kf_kpss_progress_v1" in r_js.text
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v6" in r_sw.text
+            assert "kamu-firsat-web-v7" in r_sw.text
             assert "/static/js/kpss_tools.js" in r_sw.text
+
+            # 4a) Sadeleştirilmiş alt bilgi (footer): Android APK ve Veri Silme kaldırıldı; Gizlilik & KVKK korundu
+            r_home_footer = client.get("/", headers={"Accept": "text/html"})
+            assert r_home_footer.status_code == 200
+            footer_part = r_home_footer.text.split('<footer class="site-footer">')[1].split("</footer>")[0]
+            assert "Android APK" not in footer_part
+            assert "/legal/delete-account" not in footer_part
+            assert "/legal/privacy" in footer_part
+            assert "/legal/kvkk" in footer_part
+            # /legal/delete-account arka uç rotası Play Store uyumu için erişilebilir kalmalı
+            assert client.get("/legal/delete-account").status_code == 200
 
             # 4b) KPSS Puan Hesaplama rank_distributions & taban puan linki
             r_calc_p94 = client.get("/kpss-puan-hesaplama", headers={"Accept": "text/html"})
@@ -256,15 +268,28 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
                 "ekpss_p3",
             }
 
-            # 4c) Merkezi Atama Taban Puanları sekmesi (filtreleme, virgüllü puan, geçersiz puan güvenliği)
-            r_ms = client.get("/merkezi-atama?view=min_scores&level=lisans", headers={"Accept": "text/html"})
+            # 4c) Merkezi Atama Taban Puanları sekmesi (2023-2026 dönem & bölüm seçici listeleri)
+            r_ms = client.get("/merkezi-atama?view=min_scores&level=lisans&period=2024/2", headers={"Accept": "text/html"})
             assert r_ms.status_code == 200
             assert "4001" in r_ms.text
-            assert "KPSS-2026/1" in r_ms.text
+            assert "KPSS-2024/2" in r_ms.text
+            assert "2023/2" in r_ms.text
+            assert 'id="kf-ms-dept" name="department"' in r_ms.text
+            assert 'id="kf-ms-period" name="period"' in r_ms.text
+            assert 'id="kf-ms-q"' not in r_ms.text
             assert "sonuc.osym.gov.tr" in r_ms.text
             assert "onclick=" not in r_ms.text.lower()
             assert "onchange=" not in r_ms.text.lower()
             assert "onerror=" not in r_ms.text.lower()
+
+            r_ms_dept = client.get(
+                "/merkezi-atama?view=min_scores&level=lisans&department=p3-4531-bilgisayar-muh",
+                headers={"Accept": "text/html"},
+            )
+            assert r_ms_dept.status_code == 200
+            assert "Bilgisayar Mühendisliği" in r_ms_dept.text
+            assert 'href="/nitelik-kodu/4531"' in r_ms_dept.text
+            assert 'href="/nitelik-kodu/4001"' not in r_ms_dept.text
 
             r_ms_elig = client.get(
                 "/merkezi-atama?view=min_scores&level=all&my_score=86,5&only_eligible=1",
@@ -348,13 +373,20 @@ def test_kpss_estimated_ranking_monotonicity_and_bounds():
 
 
 def test_central_min_scores_service_coverage_and_filtering():
-    assert len(CENTRAL_MIN_SCORE_RECORDS) >= 35
+    assert len(CENTRAL_MIN_SCORE_RECORDS) >= 45
     levels = {r["level"] for r in CENTRAL_MIN_SCORE_RECORDS}
     assert levels == {"ortaogretim", "onlisans", "lisans"}
+    seen_ids: set[str] = set()
     for rec in CENTRAL_MIN_SCORE_RECORDS:
+        assert rec["id"] not in seen_ids
+        seen_ids.add(rec["id"])
         assert 0.0 < rec["min_score"] <= rec["max_score"] <= 100.0
         assert rec["qual_code"].isdigit()
         assert rec["period"]
+        assert set(rec["history"].keys()) == set(PERIOD_KEYS)
+        for pk in PERIOD_KEYS:
+            h = rec["history"][pk]
+            assert 0.0 < h["min"] <= h["max"] <= 100.0
 
     assert parse_optional_score("84,50") == 84.5
     assert parse_optional_score("100") == 100.0
@@ -367,6 +399,18 @@ def test_central_min_scores_service_coverage_and_filtering():
     assert all_res["total"] == len(CENTRAL_MIN_SCORE_RECORDS)
     assert all_res["lowest_min_score"] is not None
     assert all_res["highest_min_score"] is not None
+    assert len(all_res["department_options"]) == len(CENTRAL_MIN_SCORE_RECORDS)
+
+    p24 = list_central_min_scores(level="lisans", period="2024/2")
+    assert p24["selected_period"] == "2024/2"
+    assert p24["active_period_label"] == "KPSS-2024/2"
+    item_4001 = next(it for it in p24["items"] if it["id"] == "p3-4001-duz-memur")
+    assert item_4001["min_score"] == item_4001["history"]["2024/2"]["min"]
+    assert any(h["period"] == "2024/2" and h["is_selected"] for h in item_4001["history_list"])
+
+    dept_res = list_central_min_scores(level="lisans", department="p3-4531-bilgisayar-muh")
+    assert dept_res["total"] == 1
+    assert dept_res["selected_department"] == "p3-4531-bilgisayar-muh"
 
     q_res = list_central_min_scores(level="lisans", q="hemşire")
     assert q_res["total"] >= 1

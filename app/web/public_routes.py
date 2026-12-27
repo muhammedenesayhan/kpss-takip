@@ -199,6 +199,8 @@ def public_central_placement(
     general_only: bool = Query(False),
     no_special: bool = Query(False),
     q: str = Query("", max_length=120),
+    department: str = Query("", max_length=80),
+    period: str = Query("all", max_length=16),
     my_score: str = Query("", max_length=16),
     only_eligible: bool = Query(False),
     page: int = Query(1, ge=1, le=500),
@@ -247,6 +249,8 @@ def public_central_placement(
     )
     min_scores_data = list_central_min_scores(
         level=norm_level,
+        department=department,
+        period=period,
         q=q,
         my_score=parsed_my_score,
         only_eligible=only_eligible,
@@ -278,6 +282,8 @@ def public_central_placement(
             "general_only": general_only,
             "no_special": no_special,
             "q": q,
+            "department": min_scores_data["selected_department"],
+            "period": min_scores_data["selected_period"],
             "my_score": normalized_my_score,
             "parsed_my_score": parsed_my_score,
             "only_eligible": only_eligible,
