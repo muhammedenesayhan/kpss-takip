@@ -1766,3 +1766,57 @@ button, input, select {
     gap: 8px;
   }
 }
+
+/* Multi-Year Central Min Score History Strip (2023-2026) */
+.min-score-history-wrap {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.min-score-history-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+.min-score-history-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.min-score-hist-cell {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 8px;
+  text-align: center;
+}
+.min-score-hist-cell.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.min-score-hist-period {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.min-score-hist-cell.is-active .min-score-hist-period {
+  color: var(--accent);
+}
+.min-score-hist-val {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin-top: 1px;
+}
+.min-score-hist-cell.is-active .min-score-hist-val {
+  color: var(--accent);
+}
+@media (max-width: 639px) {
+  .min-score-history-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
