@@ -68,68 +68,235 @@ _AGGREGATOR_HOST_SUFFIXES = (
     ".turkiye.gov.tr",
 )
 
-# Canlı doğrulanmış (HTTP 200, SVG veya >=96px yüksek çözünürlüklü PNG) resmî kurum logoları.
+# Canlı doğrulanmış (HTTP 200, image/*, SVG veya yüksek çözünürlüklü PNG/WebP) resmî kurum logoları.
 # Bulanık 16x16 favicon servisleri ASLA kullanılmaz; listede olmayan kurumlar
-# boş logo_url döndürür ve mobil istemcide keskin vektörel kategori rozeti gösterilir.
+# boş logo_url döndürür ve istemcide keskin vektörel kategori rozeti + monogram gösterilir.
 _VERIFIED_HIGH_RES_LOGOS: dict[str, str] = {
-    # Aktif kurumlar & üniversiteler
-    "gib.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/50/Gelir_%C4%B0daresi_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_logo.svg",
-    "etimaden.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Eti_Maden_logo.svg",
-    "dsi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/Logo_-_T%C3%BCrkisches_Amt_f%C3%BCr_Wasserwirtschaft.svg",
-    "tarimorman.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Tar%C4%B1m_ve_Orman_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
-    "egm.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Logo_of_General_Directorate_of_Security_%28Turkey%29.svg",
     "ab.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Logo_of_the_Turkish_Application_to_the_European_Union.svg",
-    "bandirma.edu.tr": "https://www.bandirma.edu.tr/Content/v2/images/logo_banu.png",
-    "hsk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/41/HSK_logo.png",
-    "selcuk.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f5/Sel%C3%A7uk_%C3%9Cniversitesi_logosu.png",
-    "alanya.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
-    "iuc.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
-    "atk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
-    "sivas.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/4/4c/Sivas_Bilim_ve_Teknoloji_%C3%9Cniversitesi_logosu.png",
-    "artuklu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/2/20/Mardin_Artuklu_University_logo.svg",
-    "tccb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Emblem_of_the_President_of_Turkey.png",
-    # Başlıca bakanlıklar ve kamu kurumları
-    "saglik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
     "adalet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/db/Logo_of_Ministry_of_Justice_%28Turkey%29.svg",
-    "meb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Milli_E%C4%9Fitim_Bakanl%C4%B1%C4%9F%C4%B1_Logo.svg",
-    "jandarma.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/6/6e/Jandarma_Genel_Komutanl%C4%B1%C4%9F%C4%B1_logo.png",
-    "icisleri.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/34/InteriorMinistryTR.png",
-    "hmb.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/5/5d/Hmb_logo.png",
+    "adu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Ayd%C4%B1n_Adnan_Menderes_University_logo.svg",
     "afad.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e5/AFAD_logo.svg",
-    "tubitak.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/05/T%C3%9CB%C4%B0TAK_logo.svg",
-    "tcdd.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c0/TCDD_Ta%C5%9F%C4%B1mac%C4%B1l%C4%B1k_Logo.png",
-    "sgk.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/T.C._Sosyal_G%C3%BCvenlik_Kurumu_logo.svg",
-    "iskur.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/1/19/T%C3%BCrkiye_%C4%B0%C5%9F_Kurumu_logo.svg",
-    "osym.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/33/%C3%96SYM.svg",
-    "diyanet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/4/46/Diyanet_%C4%B0%C5%9Fleri_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_yeni_logo.svg",
-    "msb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e9/MSB-Logo.png",
-    "uab.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f1/T%C3%BCrkiye_Cumhuriyeti_Ula%C5%9Ft%C4%B1rma%2C_Denizcilik_ve_Haberle%C5%9Fme_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
-    "csb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d9/%C3%87evre%2C_%C5%9Eehircilik_ve_%C4%B0klim_De%C4%9Fi%C5%9Fikli%C4%9Fi_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
-    "gsb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/04/Gen%C3%A7lik_ve_Spor_Bakanl%C4%B1%C4%9F%C4%B1.svg",
+    "afsu.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/e/e3/Afyonkarahisar_Sa%C4%9Fl%C4%B1k_Bilimleri_%C3%9Cniversitesi_logo.png",
+    "agri.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/b/be/A%C4%9Fr%C4%B1%C4%B0brahim%C3%87e%C3%A7en%C3%9Cniversitesi-logo.png",
+    "ahievran.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/4/46/K%C4%B1r%C5%9Fehir_Ahi_Evran_University_logo.svg",
     "aile.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/de/T.C._Aile_ve_Sosyal_Hizmetler_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "akmb.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/43/AKMB_logo.png",
+    "alanya.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2e/Alkulogo.png",
+    "amasyaozelidare.gov.tr": "https://www.amasyaozelidare.gov.tr/kurumlar/amasyaozelidare.gov.tr/%C4%B0say/logo/amasya_logo.png",
+    "antakya.bel.tr": "https://upload.wikimedia.org/wikipedia/en/1/1e/Antakya_Belediyesi_logo.png",
+    "aoc.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Atat%C3%BCrk_Orman_%C3%87iftli%C4%9Fi_logo.svg",
+    "artuklu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/2/20/Mardin_Artuklu_University_logo.svg",
+    "asbu.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/b/ba/ASB%C3%9C_logo.png",
+    "atauni.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/c/cc/Ataturkuni_logo.png",
+    "atk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/48/Adli_T%C4%B1p_Kurumu_logo.png",
+    "aybu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/a/a6/Ankara_Y%C4%B1ld%C4%B1r%C4%B1m_Beyaz%C4%B1t_University_logo.svg",
+    "balikesir.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/6/69/Bal%C4%B1kesir_%C3%9Cniversitesi_logo.png",
+    "bandirma.edu.tr": "https://www.bandirma.edu.tr/Content/v2/images/logo_banu.png",
+    "bartin.bel.tr": "https://upload.wikimedia.org/wikipedia/de/0/03/Bart%C4%B1n_Logo.svg",
+    "bilecik.edu.tr": "https://www.bilecik.edu.tr/dosya/1/SiteLogoDosya_92c6_edebali-logo.png",
+    "bingol.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/9/9d/Bing%C3%B6l_%C3%9Cniversitesi_Logo.png",
+    "catak.bel.tr": "https://catak.bel.tr/wp-content/uploads/2026/08/catak-belediyesi-logo.png",
+    "cerkezkoy.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/b/bf/%C3%87erkezk%C3%B6y_Belediyesi_logo.svg",
+    "comu.edu.tr": "https://upload.wikimedia.org/wikipedia/de/2/28/%C3%87OM%C3%9C_Logo.svg",
+    "csb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d9/%C3%87evre%2C_%C5%9Eehircilik_ve_%C4%B0klim_De%C4%9Fi%C5%9Fikli%C4%9Fi_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
     "csgb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c6/T.C._%C3%87al%C4%B1%C5%9Fma_ve_Sosyal_G%C3%BCvenlik_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
-    "ticaret.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Ticaret_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
-    "sanayi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Sanayi_ve_Teknoloji_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
-    "ktb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/9/90/Ministry_of_Culture_and_Tourism_%28Turkey%29_logo.svg",
+    "dhmi.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/9/92/DHM%C4%B0_logo.png",
+    "diyanet.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/4/46/Diyanet_%C4%B0%C5%9Fleri_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_yeni_logo.svg",
+    "dmo.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Devlet_Malzemel_Ofisi_logo.svg",
+    "dsi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/Logo_-_T%C3%BCrkisches_Amt_f%C3%BCr_Wasserwirtschaft.svg",
+    "ege.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Ege_University_logo.svg",
+    "egm.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Logo_of_General_Directorate_of_Security_%28Turkey%29.svg",
     "enerji.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2d/Enerji_tabii_kaynaklar_bakanligi_logo.png",
-    "mfa.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Republic_of_T%C3%BCrkiye_Ministry_of_Foreign_Affairs_logo.svg",
-    "sg.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Sahil_G%C3%BCvenlik_Komutanl%C4%B1%C4%9F%C4%B1_Br%C3%B6vesi.png",
+    "ercis.bel.tr": "https://upload.wikimedia.org/wikipedia/en/7/74/Erci%C5%9F_Belediyesi_logo.png",
+    "erciyes.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/e/eb/Erciyes_University_logo.svg",
+    "esk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/8/83/Et_ve_S%C3%BCt_Kurumu_logo.png",
+    "etimaden.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Eti_Maden_logo.svg",
+    "euas.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/7/76/E%C3%9CA%C5%9E_logo.svg",
+    "gib.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/50/Gelir_%C4%B0daresi_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "gsb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/04/Gen%C3%A7lik_ve_Spor_Bakanl%C4%B1%C4%9F%C4%B1.svg",
+    "gsu.edu.tr": "https://dosya2.gsu.edu.tr/gsu/gsu-logo-1.png",
+    "gumushane.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/b/bf/G%C3%BCm%C3%BC%C5%9Fhane_University_logo.svg",
+    "hmb.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/5/5d/Hmb_logo.png",
+    "hsk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/41/HSK_logo.png",
+    "ibb.istanbul": "https://upload.wikimedia.org/wikipedia/commons/d/d3/%C4%B0stanbul_B%C3%BCy%C3%BCk%C5%9Fehir_Belediyesi.svg",
+    "icisleri.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/34/InteriorMinistryTR.png",
+    "inonu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/a/a9/%C4%B0n%C3%B6n%C3%BC_University_logo.svg",
+    "iski.istanbul": "https://upload.wikimedia.org/wikipedia/tr/e/e3/Iski-logo.png",
+    "iskur.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/1/19/T%C3%BCrkiye_%C4%B0%C5%9F_Kurumu_logo.svg",
+    "iuc.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/7/78/%C4%B0stanbul_%C3%9Cniversitesi-Cerrahpa%C5%9Fa_logo.svg",
+    "izmir-dikili.bel.tr": "https://www.izmir-dikili.bel.tr/uploads/dikili-belediyesi-logo-1.png",
+    "jandarma.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/6/6e/Jandarma_Genel_Komutanl%C4%B1%C4%9F%C4%B1_logo.png",
+    "kadikoy.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Kad%C4%B1k%C3%B6y_Belediyesi_logo.svg",
+    "karabuk.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2c/Karab%C3%BCk_%C3%9Cniversitesi_logosu.png",
+    "kastamonuozelidare.gov.tr": "https://www.kastamonuozelidare.gov.tr/kurumlar/kastamonuozelidare.gov.tr/logo/kastamonu_ilozelidaresi_logo.png",
+    "kdb.gov.tr": "https://kdb.gov.tr/assets/images/kdblogo2.svg",
+    "kgk.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/4/41/Kamu_G%C3%B6zetimi_Kurumu_logo.svg",
     "kgm.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/ea/KGM_logo.svg",
+    "kirklareliilozelidaresi.gov.tr": "https://www.kirklareliilozelidaresi.gov.tr/kurumlar/kirklareliilozelidaresi.gov.tr/Header/kirklareli_ilozelidaresi.png",
+    "kocaeli.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/1/1a/Kouyenilogo.png",
+    "konya.bel.tr": "https://upload.wikimedia.org/wikipedia/tr/2/2c/Konya_B%C3%BCy%C3%BCk%C5%9Fehir_Belediyesi_logosu.png",
+    "ktb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/9/90/Ministry_of_Culture_and_Tourism_%28Turkey%29_logo.svg",
+    "ktu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Karadeniz_Technical_University_logo.svg",
+    "kucukcekmece.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e2/K%C3%BC%C3%A7%C3%BCk%C3%A7ekmece_Belediyesi_logo.svg",
+    "mapeg.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/2/25/Mapegbuyuk.png",
+    "mcbu.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f3/Celal_bayar_%C3%BCniversitesi_yeni_logosu.png",
+    "meb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Milli_E%C4%9Fitim_Bakanl%C4%B1%C4%9F%C4%B1_Logo.svg",
+    "mersin.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Emblem_of_Mersin.svg",
+    "mfa.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Republic_of_T%C3%BCrkiye_Ministry_of_Foreign_Affairs_logo.svg",
+    "mgk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/a/a9/Milli_G%C3%BCvenlik_Kurulu_amblem.png",
+    "mgu.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/3/33/Ankara_M%C3%BCzik_ve_G%C3%BCzel_Sanatlar_%C3%9Cniversitesi_logosu.png",
+    "mku.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/1/17/Hmku_logo.png",
+    "mpi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Mill%C3%AE_Piyango_%C4%B0daresi_logo.svg",
+    "msb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e9/MSB-Logo.png",
+    "nevsehir.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/c/c9/Nev%C5%9Fehir_%C3%9Cniversitesi_logo.png",
+    "odu.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Ordu_University_logo.svg",
+    "ogu.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/6/6d/Esogu_logo.png",
+    "oib.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/1/13/Ozellestirmeidaresi_logo.png",
+    "osym.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/3/33/%C3%96SYM.svg",
+    "palandoken.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/3/33/Paland%C3%B6ken_Belediyesi_logo.svg",
+    "pau.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Pamukkale_University_logo.svg",
+    "polatli.bel.tr": "https://upload.wikimedia.org/wikipedia/en/f/fc/Polatl%C4%B1_Belediyesi_logo.png",
     "ptt.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/a/a7/Ptt_yenilogo.png",
+    "reyhanli.bel.tr": "https://upload.wikimedia.org/wikipedia/en/2/2b/Reyhanl%C4%B1_Belediyesi_logo.png",
+    "rtuk.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/7/7d/RT%C3%9CK_logo.svg",
+    "saglik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Logo_of_Ministry_of_Health_%28Turkey%29.png/250px-Logo_of_Ministry_of_Health_%28Turkey%29.png",
+    "sanayi.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Sanayi_ve_Teknoloji_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "sanliurfa.bel.tr": "https://upload.wikimedia.org/wikipedia/tr/4/4d/%C5%9Eanl%C4%B1urfa_B%C3%BCy%C3%BCk%C5%9Fehir_Belediyesi_logosu.png",
+    "sayistay.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/8/8c/Sayistay.png",
+    "seben.bel.tr": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Seben_Belediyesi_logo.svg",
+    "selcuk.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f5/Sel%C3%A7uk_%C3%9Cniversitesi_logosu.png",
+    "sg.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Sahil_G%C3%BCvenlik_Komutanl%C4%B1%C4%9F%C4%B1_Br%C3%B6vesi.png",
+    "sgk.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/00/T.C._Sosyal_G%C3%BCvenlik_Kurumu_logo.svg",
+    "sinopozelidare.gov.tr": "https://www.sinopozelidare.gov.tr/kurumlar/sinopozelidare.gov.tr/isay/sinop_ilozelidare_logo.png",
+    "sivas.edu.tr": "https://upload.wikimedia.org/wikipedia/tr/4/4c/Sivas_Bilim_ve_Teknoloji_%C3%9Cniversitesi_logosu.png",
+    "tarimorman.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Tar%C4%B1m_ve_Orman_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "taskesti.bel.tr": "https://www.taskesti.bel.tr/tema/genel/uploads/logo/logo_200_1.png",
+    "taskomuru.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/6/6a/TTK_Logo.png",
+    "tccb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Emblem_of_the_President_of_Turkey.png",
+    "tcdd.gov.tr": "https://upload.wikimedia.org/wikipedia/en/6/68/Tcdd_logo.png",
+    "tcddtasimacilik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c0/TCDD_Ta%C5%9F%C4%B1mac%C4%B1l%C4%B1k_Logo.png",
     "tcmb.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/58/TCMB_logo.svg",
+    "teias.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/9/9d/TE%C4%B0A%C5%9E_logo.svg",
+    "thssgm.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/5/53/HSSGM_logo.png",
+    "ticaret.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Ticaret_Bakanl%C4%B1%C4%9F%C4%B1_logo.svg",
+    "tigem.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/4/4a/Tigem.png",
+    "tihek.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/1/1f/T%C3%BCrkiye_%C4%B0nsan_Haklar%C4%B1_ve_E%C5%9Fitlik_Kurumu_logo.svg",
+    "titck.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/0/09/T%C4%B0TCK_Logo.svg",
+    "tkgm.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/a/ac/Logo273x87.png",
+    "tmo.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/2/28/TMO_logo.svg",
+    "toroslar-bld.gov.tr": "https://www.toroslar-bld.gov.tr/images/logo.png",
+    "trakya.edu.tr": "https://upload.wikimedia.org/wikipedia/de/7/7e/Trakya_Universitesi.svg",
+    "ttk.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/1/1f/T%C3%BCrk_Tarih_Kurumu_logo.png",
+    "tua.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/2/27/Logo_of_Turkish_Space_Agency_%28Turkish%29.svg",
+    "tubitak.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/0/05/T%C3%9CB%C4%B0TAK_logo.svg",
+    "tuik.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/a/a4/T%C3%9C%C4%B0K_logo.svg",
+    "turasas.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/f/f4/T%C3%9CRASA%C5%9E_logo.svg",
+    "turhal.bel.tr": "https://upload.wikimedia.org/wikipedia/en/e/e8/Turhal_Belediyesi_logo.png",
+    "turkpatent.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/5/55/T%C3%BCrk_Patent_ve_Marka_Kurumu_logo.svg",
+    "turkseker.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/e/e1/T%C3%BCrk%C5%9Feker_logo.svg",
+    "uab.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/f/f1/T%C3%BCrkiye_Cumhuriyeti_Ula%C5%9Ft%C4%B1rma%2C_Denizcilik_ve_Haberle%C5%9Fme_Bakanl%C4%B1%C4%9F%C4%B1_logo.png",
+    "uak.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/a/ae/%C3%9Cniversiteler_Aras%C4%B1_Kurul_Ba%C5%9Fkanl%C4%B1%C4%9F%C4%B1_logosu.png",
+    "uludag.edu.tr": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Bursa_Uluda%C4%9F_University_logo.svg",
+    "yek.gov.tr": "https://upload.wikimedia.org/wikipedia/tr/9/9c/YEK_logo.png",
+    "yenisehir.bel.tr": "https://www.yenisehir.bel.tr/assets/img/logo.webp",
+    "yok.gov.tr": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Logo_-_T%C3%BCrkischer_Hochschulrat.svg",
 }
 
-# Özgül kurum/genel müdürlük eşleşmeleri üst bakanlıklardan önce gelir.
+# Özgül kurum/genel müdürlük/üniversite eşleşmeleri üst bakanlıklardan ÖNCE gelir.
 _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
-    # Üniversiteler
-    (("bandırma onyedi eylül",), "bandirma.edu.tr"),
-    (("selçuk üniversitesi",), "selcuk.edu.tr"),
-    (("alanya alaaddin keykubat",), "alanya.edu.tr"),
+    # Üniversiteler (en özgül isimler başta; "afyonkarahisar sağlık" sağlık bakanlığından önce!)
+    (("afyonkarahisar sağlık", "afsü"), "afsu.edu.tr"),
+    (("ankara müzik ve güzel sanatlar", "mgsü"), "mgu.edu.tr"),
+    (("ankara sosyal bilimler", "asbü"), "asbu.edu.tr"),
+    (("ankara yıldırım beyazıt", "aybü"), "aybu.edu.tr"),
+    (("atatürk üniversitesi",), "atauni.edu.tr"),
+    (("aydın adnan menderes", "adnan menderes"), "adu.edu.tr"),
+    (("ağrı ibrahim çeçen", "ibrahim çeçen"), "agri.edu.tr"),
+    (("balıkesir üniversitesi", "baün"), "balikesir.edu.tr"),
+    (("bandırma onyedi eylül", "banü"), "bandirma.edu.tr"),
+    (("bursa uludağ", "uludağ üniversitesi"), "uludag.edu.tr"),
+    (("bilecik şeyh edebali", "şeyh edebali"), "bilecik.edu.tr"),
+    (("bingöl üniversitesi",), "bingol.edu.tr"),
+    (("çanakkale onsekiz mart", "çomü"), "comu.edu.tr"),
+    (("ege üniversitesi",), "ege.edu.tr"),
+    (("erciyes üniversitesi",), "erciyes.edu.tr"),
+    (("eskişehir osmangazi", "esogü"), "ogu.edu.tr"),
+    (("galatasaray üniversitesi", "gsü"), "gsu.edu.tr"),
+    (("gümüşhane üniversitesi",), "gumushane.edu.tr"),
+    (("hatay mustafa kemal", "mustafa kemal üniversitesi"), "mku.edu.tr"),
+    (("inönü üniversitesi",), "inonu.edu.tr"),
     (("cerrahpaşa",), "iuc.edu.tr"),
-    (("sivas bilim ve teknoloji",), "sivas.edu.tr"),
+    (("karabük üniversitesi",), "karabuk.edu.tr"),
+    (("karadeniz teknik", "ktü"), "ktu.edu.tr"),
+    (("kırşehir ahi evran", "ahi evran"), "ahievran.edu.tr"),
+    (("kocaeli üniversitesi",), "kocaeli.edu.tr"),
+    (("manisa celal bayar", "celal bayar"), "mcbu.edu.tr"),
     (("mardin artuklu",), "artuklu.edu.tr"),
-    # Gelir, Hazine, Maliye ve Denetim Kurumları
+    (("nevşehir hacı bektaş", "hacı bektaş veli"), "nevsehir.edu.tr"),
+    (("ordu üniversitesi",), "odu.edu.tr"),
+    (("pamukkale üniversitesi",), "pau.edu.tr"),
+    (("selçuk üniversitesi",), "selcuk.edu.tr"),
+    (("sivas bilim ve teknoloji",), "sivas.edu.tr"),
+    (("trakya üniversitesi",), "trakya.edu.tr"),
+    (("alanya alaaddin keykubat",), "alanya.edu.tr"),
+    # Yükseköğretim ve Bilim Kurulları
+    (("üniversitelerarası kurul", "üak"), "uak.gov.tr"),
+    (("yök", "yükseköğretim kurulu"), "yok.gov.tr"),
+    (("ösym", "ölçme, seçme ve yerleştirme"), "osym.gov.tr"),
+    (("tübitak",), "tubitak.gov.tr"),
+    (("türkiye uzay ajansı", "tua"), "tua.gov.tr"),
+    # Bölge Kalkınma İdareleri (her biri ayrı domain!)
+    (("doğu anadolu projesi", "dap bölge"), "dap.gov.tr"),
+    (("doğu karadeniz projesi", "dokap"), "dokap.gov.tr"),
+    (("konya ovası projesi", "kop bölge"), "kop.gov.tr"),
+    # Sağlık Kurumları (bağlı kurumlar Sağlık Bakanlığından ÖNCE gelir!)
+    (("türkiye ilaç ve tıbbi cihaz", "titck", "tıbbi cihaz kurumu"), "titck.gov.tr"),
+    (("türkiye hudut ve sahiller sağlık", "hudut ve sahiller"), "thssgm.gov.tr"),
+    (("sağlık bakanlığı", "halk sağlığı"), "saglik.gov.tr"),
+    # Belediyeler ve Su İdareleri (spesifik ilçe/su idareleri büyükşehirden ÖNCE!)
+    (("istanbul su ve kanalizasyon", "iski"), "iski.istanbul"),
+    (("istanbul büyükşehir", "ibb"), "ibb.istanbul"),
+    (("mersin yenişehir",), "yenisehir.bel.tr"),
+    (("mersin büyükşehir",), "mersin.bel.tr"),
+    (("konya büyükşehir",), "konya.bel.tr"),
+    (("şanlıurfa büyükşehir",), "sanliurfa.bel.tr"),
+    (("küçükçekmece belediye",), "kucukcekmece.bel.tr"),
+    (("kadıköy belediye",), "kadikoy.bel.tr"),
+    (("antakya belediye",), "antakya.bel.tr"),
+    (("bartın belediye",), "bartin.bel.tr"),
+    (("dikili (izmir) belediye", "dikili belediye"), "izmir-dikili.bel.tr"),
+    (("erciş belediye",), "ercis.bel.tr"),
+    (("palandöken belediye",), "palandoken.bel.tr"),
+    (("polatlı belediye",), "polatli.bel.tr"),
+    (("reyhanlı belediye",), "reyhanli.bel.tr"),
+    (("seben belediye",), "seben.bel.tr"),
+    (("taşkesti belediye",), "taskesti.bel.tr"),
+    (("toroslar belediye",), "toroslar-bld.gov.tr"),
+    (("turhal belediye",), "turhal.bel.tr"),
+    (("çatak belediye",), "catak.bel.tr"),
+    (("çerkezköy belediye",), "cerkezkoy.bel.tr"),
+    # İl Özel İdareleri
+    (("amasya il özel idaresi",), "amasyaozelidare.gov.tr"),
+    (("bilecik il özel idaresi",), "bilecikozelidare.gov.tr"),
+    (("kastamonu il özel idaresi",), "kastamonuozelidare.gov.tr"),
+    (("kırklareli il özel idaresi",), "kirklareliilozelidaresi.gov.tr"),
+    (("sinop il özel idaresi",), "sinopozelidare.gov.tr"),
+    # Ulaştırma ve Demiryolları (bağlı kuruluşlar Ulaştırma Bakanlığından ÖNCE!)
+    (("devlet hava meydanları", "dhmi"), "dhmi.gov.tr"),
+    (("tcdd taşımacılık", "devlet demiryolları taşımacılık"), "tcddtasimacilik.gov.tr"),
+    (("türkiye raylı sistem araçları", "türasaş"), "turasas.gov.tr"),
+    (("karayolları",), "kgm.gov.tr"),
+    (("tcdd", "devlet demiryolları"), "tcdd.gov.tr"),
+    (("ptt", "posta ve telgraf"), "ptt.gov.tr"),
+    (("kıyı emniyeti",), "kiyiemniyeti.gov.tr"),
+    (("türksat",), "turksat.com.tr"),
+    (("ulaştırma ve altyapı",), "uab.gov.tr"),
+    # Gelir, Hazine, Maliye, Denetim ve İstatistik Kurumları
     (("gelir idaresi",), "gib.gov.tr"),
+    (("devlet malzeme ofisi", "dmo"), "dmo.gov.tr"),
+    (("özelleştirme idaresi", "öib"), "oib.gov.tr"),
+    (("kamu gözetimi", "kgk"), "kgk.gov.tr"),
+    (("milli piyango idaresi", "millî piyango", "mpi"), "mpi.gov.tr"),
     (("tüik", "türkiye istatistik"), "tuik.gov.tr"),
     (("bddk", "bankacılık düzenleme"), "bddk.gov.tr"),
     (("spk", "sermaye piyasası"), "spk.gov.tr"),
@@ -137,27 +304,35 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("rekabet kurumu", "rekabet"), "rekabet.gov.tr"),
     (("sayıştay",), "sayistay.gov.tr"),
     (("hazine ve maliye",), "hmb.gov.tr"),
-    # Enerji, Maden ve Kamu İktisadi Teşebbüsleri
+    # Enerji, Maden, Su ve KİT'ler (TTK: Türk Tarih vs Türkiye Taşkömürü ayrık!)
+    (("türk tarih kurumu",), "ttk.gov.tr"),
+    (("türkiye taşkömürü", "taşkömürü kurumu"), "taskomuru.gov.tr"),
+    (("maden ve petrol işleri", "mapeg"), "mapeg.gov.tr"),
     (("eti maden",), "etimaden.gov.tr"),
+    (("türkiye elektrik dağıtım", "tedaş"), "tedas.gov.tr"),
+    (("türkiye elektrik iletim", "teiaş", "teias"), "teias.gov.tr"),
+    (("elektrik üretim", "eüaş", "euas"), "euas.gov.tr"),
     (("botaş", "botas"), "botas.gov.tr"),
     (("tpao", "türkiye petrolleri"), "tpao.gov.tr"),
-    (("teiaş", "teias"), "teias.gov.tr"),
-    (("eüaş", "euas"), "euas.gov.tr"),
-    (("enerji ve tabii",), "enerji.gov.tr"),
-    # Tarım, Orman, Su ve Gıda Kurumları
     (("devlet su işleri", "dsi"), "dsi.gov.tr"),
+    (("enerji ve tabii",), "enerji.gov.tr"),
+    # Tarım, Orman, Gıda ve Şeker
+    (("atatürk orman çiftliği", "aoç"), "aoc.gov.tr"),
+    (("et ve süt kurumu", "esk"), "esk.gov.tr"),
+    (("tarım işletmeleri", "tigem"), "tigem.gov.tr"),
     (("toprak mahsulleri", "tmo"), "tmo.gov.tr"),
+    (("türkiye şeker fabrikaları", "türkşeker"), "turkseker.gov.tr"),
     (("çaykur", "caykur"), "caykur.gov.tr"),
     (("tarım ve orman", "doğa koruma", "orman genel"), "tarimorman.gov.tr"),
-    # Sağlık
-    (("sağlık bakanlığı", "halk sağlığı"), "saglik.gov.tr"),
-    # Adalet ve Yüksek Yargı
+    # Adalet, İnsan Hakları ve Yüksek Yargı
     (("hakimler ve savcılar", "hsk"), "hsk.gov.tr"),
     (("adli tıp",), "atk.gov.tr"),
+    (("türkiye insan hakları ve eşitlik", "tihek"), "tihek.gov.tr"),
     (("danıştay",), "danistay.gov.tr"),
     (("yargıtay",), "yargitay.gov.tr"),
     (("adalet bakanlığı",), "adalet.gov.tr"),
-    # İçişleri ve Güvenlik
+    # İçişleri, Afet ve Güvenlik
+    (("milli güvenlik kurulu", "millî güvenlik kurulu", "mgk"), "mgk.gov.tr"),
     (("emniyet genel", "polis"), "egm.gov.tr"),
     (("jandarma",), "jandarma.gov.tr"),
     (("sahil güvenlik",), "sg.gov.tr"),
@@ -166,21 +341,18 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     # Millî Savunma ve Savunma Sanayii
     (("mke", "makine ve kimya"), "mke.gov.tr"),
     (("milli savunma", "millî savunma"), "msb.gov.tr"),
-    # Eğitim ve Bilim
+    # Kültür, Sanat, Tarih, Patent ve Medya
+    (("atatürk kültür merkezi", "akmb"), "akmb.gov.tr"),
+    (("türkiye yazma eserler", "yazma eserler"), "yek.gov.tr"),
+    (("türk patent", "türkpatent"), "turkpatent.gov.tr"),
+    (("radyo ve televizyon üst kurulu", "rtük"), "rtuk.gov.tr"),
+    (("trt", "türkiye radyo"), "trt.net.tr"),
+    (("kültür ve turizm",), "ktb.gov.tr"),
+    # Eğitim
     (("milli eğitim", "millî eğitim"), "meb.gov.tr"),
-    (("ösym", "ölçme, seçme ve yerleştirme"), "osym.gov.tr"),
-    (("yök", "yükseköğretim kurulu"), "yok.gov.tr"),
-    (("tübitak",), "tubitak.gov.tr"),
-    # Ulaştırma, Haberleşme ve Altyapı
-    (("karayolları",), "kgm.gov.tr"),
-    (("tcdd", "devlet demiryolları"), "tcdd.gov.tr"),
-    (("ptt", "posta ve telgraf"), "ptt.gov.tr"),
-    (("dhmi", "devlet hava meydanları"), "dhmi.gov.tr"),
-    (("kıyı emniyeti",), "kiyiemniyeti.gov.tr"),
-    (("türksat",), "turksat.com.tr"),
-    (("ulaştırma ve altyapı",), "uab.gov.tr"),
-    # Çevre, Tapu ve Meteoroloji
-    (("tapu ve kadastro",), "tkgm.gov.tr"),
+    # Çevre, Kentsel Dönüşüm, Tapu ve Meteoroloji
+    (("kentsel dönüşüm başkanlığı",), "kdb.gov.tr"),
+    (("tapu ve kadastro", "tkgm"), "tkgm.gov.tr"),
     (("meteoroloji",), "mgm.gov.tr"),
     (("çevre, şehircilik", "çevre şehircilik", "çevre ve şehircilik"), "csb.gov.tr"),
     # Çalışma, Sosyal Güvenlik ve Aile (Bakanlık eşleşmesi SGK'dan önce gelmeli)
@@ -188,16 +360,14 @@ _INSTITUTION_KEYWORD_DOMAINS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("sgk", "sosyal güvenlik"), "sgk.gov.tr"),
     (("işkur", "türkiye iş kurumu"), "iskur.gov.tr"),
     (("aile ve sosyal",), "aile.gov.tr"),
-    # Dışişleri, Avrupa Birliği, Ticaret, Sanayi, Kültür, Gençlik, Cumhurbaşkanlığı
+    # Dışişleri, Avrupa Birliği, Ticaret, Sanayi, Gençlik, Diyanet, Cumhurbaşkanlığı
     (("avrupa birliği",), "ab.gov.tr"),
     (("helal akreditasyon",), "hak.gov.tr"),
     (("ticaret bakanlığı",), "ticaret.gov.tr"),
     (("sanayi ve teknoloji",), "sanayi.gov.tr"),
     (("gençlik ve spor",), "gsb.gov.tr"),
-    (("kültür ve turizm",), "ktb.gov.tr"),
     (("dışişleri",), "mfa.gov.tr"),
     (("diyanet",), "diyanet.gov.tr"),
-    (("trt", "türkiye radyo"), "trt.net.tr"),
     (("kızılay",), "kizilay.org.tr"),
     (("cumhurbaşkanlığı",), "tccb.gov.tr"),
 )
@@ -218,7 +388,15 @@ INSTITUTION_CATEGORIES = (
 _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "university",
-        ("üniversite", "rektörlük", "rektörlüğü", "yüksek teknoloji enstitü", "yükseköğretim", "yök"),
+        (
+            "üniversite",
+            "rektörlük",
+            "rektörlüğü",
+            "yüksek teknoloji enstitü",
+            "yükseköğretim",
+            "yök",
+            "üniversitelerarası kurul",
+        ),
     ),
     (
         "justice",
@@ -233,11 +411,20 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "ceza ve tevkifevleri",
             "başsavcılık",
             "mahkeme",
+            "insan hakları ve eşitlik",
         ),
     ),
     (
         "health",
-        ("sağlık bakanlığı", "halk sağlığı", "hastane", "sağlık müdürlüğü", "kızılay"),
+        (
+            "sağlık bakanlığı",
+            "halk sağlığı",
+            "hastane",
+            "sağlık müdürlüğü",
+            "kızılay",
+            "türkiye ilaç ve tıbbi cihaz",
+            "hudut ve sahiller sağlık",
+        ),
     ),
     (
         "security",
@@ -247,12 +434,15 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "jandarma",
             "sahil güvenlik",
             "milli savunma",
+            "millî savunma",
             "makine ve kimya",
             "mke",
             "afad",
             "afet ve acil durum",
             "içişleri",
             "göç idaresi",
+            "milli güvenlik kurulu",
+            "millî güvenlik kurulu",
         ),
     ),
     (
@@ -261,6 +451,7 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "devlet su işleri",
             "dsi",
             "eti maden",
+            "maden ve petrol",
             "enerji ve tabii",
             "botaş",
             "botas",
@@ -268,10 +459,16 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "türkiye petrolleri",
             "teiaş",
             "teias",
+            "tedaş",
+            "elektrik dağıtım",
+            "elektrik iletim",
+            "elektrik üretim",
             "eüaş",
             "euas",
+            "taşkömürü",
             "maden tetkik",
             "su ve kanalizasyon",
+            "iski",
         ),
     ),
     (
@@ -280,12 +477,14 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "tarım ve orman",
             "doğa koruma",
             "orman genel",
+            "atatürk orman çiftliği",
             "toprak mahsulleri",
             "tmo",
             "çaykur",
             "caykur",
             "tarım işletmeleri",
             "et ve süt",
+            "şeker fabrikaları",
         ),
     ),
     (
@@ -309,6 +508,11 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "türkiye iş kurumu",
             "çalışma ve sosyal",
             "helal akreditasyon",
+            "devlet malzeme ofisi",
+            "kamu gözetimi",
+            "özelleştirme idaresi",
+            "milli piyango",
+            "millî piyango",
         ),
     ),
     (
@@ -327,10 +531,13 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "karayolları",
             "tcdd",
             "devlet demiryolları",
+            "raylı sistem",
             "ptt",
             "dhmi",
+            "devlet hava meydanları",
             "kıyı emniyeti",
             "çevre",
+            "kentsel dönüşüm",
             "tapu ve kadastro",
             "meteoroloji",
             "gençlik ve spor",
@@ -338,10 +545,18 @@ _CATEGORY_KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "kültür ve turizm",
             "sanayi ve teknoloji",
             "tübitak",
+            "uzay ajansı",
             "milli eğitim",
+            "millî eğitim",
             "ösym",
             "dışişleri",
             "trt",
+            "radyo ve televizyon",
+            "türk patent",
+            "türk tarih",
+            "yazma eserler",
+            "atatürk kültür merkezi",
+            "bölge kalkınma idaresi",
         ),
     ),
 )
@@ -455,11 +670,211 @@ _ABLATIVE_SUFFIX_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+_CANONICAL_EXACT_NAMES: dict[str, str] = {
+    "hakimler": "Hakimler ve Savcılar Kurulu Başkanlığı",
+    "mersin": "Mersin Büyükşehir Belediyesi",
+    "dikili (izmir) belediye başkanlığı doğu anadolu": "DİKİLİ (İZMİR) BELEDİYE BAŞKANLIĞI",
+    "projesi bölge kalkınma idaresi başkanlığı": "DOĞU ANADOLU PROJESİ BÖLGE KALKINMA İDARESİ BAŞKANLIĞI",
+    "t.c.devlet demiryolları işletmesi genel müdürlüğü": "T.C. DEVLET DEMİRYOLLARI İŞLETMESİ GENEL MÜDÜRLÜĞÜ",
+    "devlet demiryolları taşımacılık a.ş genel müdürlüğü": "TCDD TAŞIMACILIK A.Ş. GENEL MÜDÜRLÜĞÜ",
+    "devlet demiryolları taşımacılık a.ş. genel müdürlüğü": "TCDD TAŞIMACILIK A.Ş. GENEL MÜDÜRLÜĞÜ",
+}
+
+_TR_UPPER_MAP = str.maketrans({"i": "İ", "ı": "I", "ğ": "Ğ", "ü": "Ü", "ş": "Ş", "ö": "Ö", "ç": "Ç"})
+
+
+def _tr_upper(text: str) -> str:
+    return text.translate(_TR_UPPER_MAP).upper()
+
+
+_MONOGRAM_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    # Üniversiteler
+    (("afyonkarahisar sağlık", "afsü"), "AFSÜ"),
+    (("ankara müzik ve güzel sanatlar", "mgsü"), "MGSÜ"),
+    (("ankara sosyal bilimler", "asbü"), "ASBÜ"),
+    (("ankara yıldırım beyazıt", "aybü"), "AYBÜ"),
+    (("atatürk üniversitesi",), "ATÜ"),
+    (("aydın adnan menderes", "adnan menderes"), "ADÜ"),
+    (("ağrı ibrahim çeçen", "ibrahim çeçen"), "AİÇÜ"),
+    (("balıkesir üniversitesi", "baün"), "BAÜN"),
+    (("bandırma onyedi eylül", "banü"), "BANÜ"),
+    (("bursa uludağ", "uludağ üniversitesi"), "BUÜ"),
+    (("bilecik şeyh edebali", "şeyh edebali"), "BŞEÜ"),
+    (("bingöl üniversitesi",), "BÜ"),
+    (("çanakkale onsekiz mart", "çomü"), "ÇOMÜ"),
+    (("ege üniversitesi",), "EGE"),
+    (("erciyes üniversitesi",), "ERÜ"),
+    (("eskişehir osmangazi", "esogü"), "ESOGÜ"),
+    (("galatasaray üniversitesi", "gsü"), "GSÜ"),
+    (("gümüşhane üniversitesi",), "GÜ"),
+    (("hatay mustafa kemal", "mustafa kemal üniversitesi"), "MKÜ"),
+    (("inönü üniversitesi",), "İNÜ"),
+    (("cerrahpaşa",), "İÜC"),
+    (("karabük üniversitesi",), "KBÜ"),
+    (("karadeniz teknik", "ktü"), "KTÜ"),
+    (("kırşehir ahi evran", "ahi evran"), "KAEÜ"),
+    (("kocaeli üniversitesi",), "KOÜ"),
+    (("manisa celal bayar", "celal bayar"), "MCBÜ"),
+    (("mardin artuklu",), "MAÜ"),
+    (("nevşehir hacı bektaş", "hacı bektaş veli"), "NEVÜ"),
+    (("ordu üniversitesi",), "ODÜ"),
+    (("pamukkale üniversitesi",), "PAÜ"),
+    (("selçuk üniversitesi",), "SÜ"),
+    (("sivas bilim ve teknoloji",), "SBTÜ"),
+    (("trakya üniversitesi",), "TÜ"),
+    (("alanya alaaddin keykubat",), "ALKÜ"),
+    # Belediyeler ve Su İdareleri
+    (("istanbul su ve kanalizasyon", "iski"), "İSKİ"),
+    (("istanbul büyükşehir", "ibb"), "İBB"),
+    (("konya büyükşehir",), "KBB"),
+    (("şanlıurfa büyükşehir",), "ŞBB"),
+    (("mersin yenişehir",), "MYB"),
+    (("mersin büyükşehir",), "MBB"),
+    # Bölge Kalkınma İdareleri
+    (("doğu anadolu projesi",), "DAP"),
+    (("doğu karadeniz projesi",), "DOKAP"),
+    (("konya ovası projesi",), "KOP"),
+    # Kamu Kurumları & KİT'ler (2-5 karakter keskin kısaltmalar)
+    (("devlet hava meydanları", "dhmi"), "DHMİ"),
+    (("devlet malzeme ofisi", "dmo"), "DMO"),
+    (("devlet su işleri", "dsi"), "DSİ"),
+    (("tcdd taşımacılık", "devlet demiryolları taşımacılık"), "TCDD"),
+    (("türkiye raylı sistem", "türasaş"), "TÜR"),
+    (("tcdd", "devlet demiryolları"), "TCDD"),
+    (("elektrik üretim", "eüaş", "euas"), "EÜAŞ"),
+    (("türkiye elektrik dağıtım", "tedaş"), "TEDAŞ"),
+    (("türkiye elektrik iletim", "teiaş", "teias"), "TEİAŞ"),
+    (("et ve süt kurumu", "esk"), "ESK"),
+    (("eti maden",), "ETİ"),
+    (("kamu gözetimi", "kgk"), "KGK"),
+    (("maden ve petrol işleri", "mapeg"), "MAPEG"),
+    (("milli güvenlik kurulu", "millî güvenlik kurulu", "mgk"), "MGK"),
+    (("milli piyango idaresi", "millî piyango", "mpi"), "MPİ"),
+    (("radyo ve televizyon üst kurulu", "rtük"), "RTÜK"),
+    (("tapu ve kadastro", "tkgm"), "TKGM"),
+    (("tarım işletmeleri", "tigem"), "TİGEM"),
+    (("toprak mahsulleri", "tmo"), "TMO"),
+    (("türk patent", "türkpatent"), "TPMK"),
+    (("türk tarih kurumu",), "TTK"),
+    (("türkiye taşkömürü", "taşkömürü kurumu"), "TTK"),
+    (("türkiye uzay ajansı", "tua"), "TUA"),
+    (("türkiye ilaç ve tıbbi cihaz", "titck"), "TİTCK"),
+    (("türkiye insan hakları ve eşitlik", "tihek"), "TİHEK"),
+    (("türkiye istatistik", "tüik"), "TÜİK"),
+    (("türkiye iş kurumu", "işkur"), "İŞKUR"),
+    (("türkiye yazma eserler", "yazma eserler"), "TYE"),
+    (("türkiye hudut ve sahiller sağlık", "hudut ve sahiller"), "THSS"),
+    (("türkiye şeker fabrikaları", "türkşeker"), "TŞF"),
+    (("yükseköğretim kurulu", "yök"), "YÖK"),
+    (("özelleştirme idaresi", "öib"), "ÖİB"),
+    (("üniversitelerarası kurul", "üak"), "ÜAK"),
+    (("atatürk kültür merkezi", "akmb"), "AKM"),
+    (("atatürk orman çiftliği", "aoç"), "AOÇ"),
+    (("kentsel dönüşüm başkanlığı",), "KDB"),
+    (("sosyal güvenlik kurumu", "sgk"), "SGK"),
+    (("karayolları",), "KGM"),
+    (("posta ve telgraf", "ptt"), "PTT"),
+    (("afet ve acil durum", "afad"), "AFAD"),
+    (("merkez bankası", "tcmb"), "TCMB"),
+    (("hakimler ve savcılar", "hsk"), "HSK"),
+    (("adli tıp",), "ATK"),
+    (("emniyet genel", "polis"), "EGM"),
+    (("jandarma",), "JGK"),
+    (("sahil güvenlik",), "SG"),
+    (("milli savunma", "millî savunma"), "MSB"),
+    (("milli eğitim", "millî eğitim"), "MEB"),
+    (("ölçme, seçme ve yerleştirme", "ösym"), "ÖSYM"),
+    (("tübitak",), "TBTK"),
+    (("diyanet",), "DİB"),
+    (("türkiye radyo", "trt"), "TRT"),
+    (("gelir idaresi",), "GİB"),
+    (("hazine ve maliye",), "HMB"),
+    (("avrupa birliği",), "ABB"),
+    (("sayıştay",), "SAY"),
+    (("çevre, şehircilik", "çevre şehircilik", "çevre ve şehircilik"), "ÇŞİDB"),
+    (("kültür ve turizm",), "KTB"),
+    (("ulaştırma ve altyapı",), "UAB"),
+    (("tarım ve orman",), "TOB"),
+    (("ticaret bakanlığı",), "TB"),
+    (("dışişleri bakanlığı",), "DB"),
+    (("içişleri bakanlığı",), "İB"),
+    (("adalet bakanlığı",), "AB"),
+    (("sağlık bakanlığı",), "SB"),
+)
+
+_MONOGRAM_STOPWORDS = frozenset(
+    {
+        "T.C.",
+        "TC",
+        "VE",
+        "İLE",
+        "BAŞKANLIĞI",
+        "GENEL",
+        "MÜDÜRLÜĞÜ",
+        "REKTÖRLÜĞÜ",
+        "BELEDİYE",
+        "BELEDİYESİ",
+        "İL",
+        "ÖZEL",
+        "İDARESİ",
+        "KURUMU",
+        "ANONİM",
+        "ŞİRKETİ",
+        "A.Ş.",
+        "A.Ş",
+        "DAİRESİ",
+        "SEKRETERLİĞİ",
+    }
+)
+
+
+def resolve_institution_monogram(institution_name: str) -> str:
+    """Kurum adı için keskin 2-5 karakterlik Türkçe kısaltma / monogram döndürür (asla boş olmaz)."""
+    normalized = normalize_institution_name(institution_name)
+    inst_low = tr_lower(normalized)
+
+    for keywords, code in _MONOGRAM_RULES:
+        if any(_matches_keyword(inst_low, kw) for kw in keywords):
+            return code
+
+    # Parantez içi il notlarını (ör. "(İZMİR)") kaldır ve Türkçe büyük harfe çevir
+    stripped = re.sub(r"\([^)]*\)", " ", normalized)
+    raw_tokens = re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü.]+", stripped)
+    tokens = [
+        _tr_upper(tok).strip(".")
+        for tok in raw_tokens
+        if _tr_upper(tok) not in _MONOGRAM_STOPWORDS
+        and _tr_upper(tok).strip(".") not in _MONOGRAM_STOPWORDS
+        and len(_tr_upper(tok).strip(".")) >= 2
+    ]
+
+    if not tokens:
+        fallback = re.sub(r"[^A-Za-zÇĞİÖŞÜçğıöşü]", "", _tr_upper(normalized))
+        return (fallback[:4] if len(fallback) >= 2 else "KP")
+
+    if len(tokens) == 1:
+        word = tokens[0]
+        return word[:4] if len(word) >= 4 else word.ljust(2, word[-1])
+
+    initials = "".join(tok[0] for tok in tokens[:5])
+    return initials if len(initials) >= 2 else tokens[0][:3]
+
+
 def normalize_institution_name(raw: str | None) -> str:
     cleaned = " ".join((raw or "").split()).strip().rstrip(":-–—").strip()
     if not cleaned:
         return _FALLBACK_INSTITUTION_NAME
+
     low = tr_lower(cleaned)
+    if low in _CANONICAL_EXACT_NAMES:
+        return _CANONICAL_EXACT_NAMES[low]
+
+    cleaned = cleaned.replace("T.C.DEVLET", "T.C. DEVLET")
+    cleaned = re.sub(r"A\.Ş(?!\.)(?=\s|$)", "A.Ş.", cleaned)
+    low = tr_lower(cleaned)
+    if low in _CANONICAL_EXACT_NAMES:
+        return _CANONICAL_EXACT_NAMES[low]
+
     for ablative_low, title_repl, upper_repl in _ABLATIVE_SUFFIX_REPLACEMENTS:
         if low.endswith(ablative_low) and len(cleaned) > len(ablative_low):
             tail = cleaned[-len(ablative_low) :]

@@ -237,7 +237,7 @@ def test_swagger_disabled_by_default_in_production_and_configurable(monkeypatch)
         assert prod_cfg.docs_url is None
 
         app_prod_closed = create_app(prod_cfg)
-        client_closed = TestClient(app_prod_closed)
+        client_closed = TestClient(app_prod_closed, base_url="https://kamu-firsat-api.onrender.com")
         assert client_closed.get("/docs").status_code == 404
         assert client_closed.get("/redoc").status_code == 404
         assert client_closed.get("/openapi.json").status_code == 404
@@ -251,7 +251,7 @@ def test_swagger_disabled_by_default_in_production_and_configurable(monkeypatch)
         prod_cfg_open = get_api_settings()
         assert prod_cfg_open.docs_enabled is True
         app_prod_open = create_app(prod_cfg_open)
-        client_open = TestClient(app_prod_open)
+        client_open = TestClient(app_prod_open, base_url="https://kamu-firsat-api.onrender.com")
         assert client_open.get("/docs").status_code == 200
         assert client_open.get("/openapi.json").status_code == 200
     finally:

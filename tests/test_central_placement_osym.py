@@ -93,7 +93,7 @@ def test_central_placement_api_v1_endpoints(monkeypatch: pytest.MonkeyPatch):
             assert ov["period_code"] == "KPSS-2026/2"
             assert ov["total_positions"] == 1822
             assert ov["total_quota"] == 3778
-            assert ov["total_institutions"] == 101
+            assert ov["total_institutions"] == 100
             assert ov["active_qualifications"] == 240
             assert len(ov["levels"]) == 3
             assert len(ov["required_documents"]) >= 5

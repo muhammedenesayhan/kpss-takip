@@ -5,11 +5,12 @@ dahil edilmez (include_in_schema=False).
 """
 from __future__ import annotations
 
+import logging
 import secrets
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -47,11 +48,68 @@ from app.scheduler import get_scheduler_info
 from app.telegram_notifier import send_and_record_telegram_report
 from app.utils import PROVINCES_81, tr_lower
 
+logger = logging.getLogger(__name__)
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 security = HTTPBasic(auto_error=False)
 
 legacy_router = APIRouter(include_in_schema=False)
+
+
+def _extract_source_netloc(raw_url: str) -> str:
+    cleaned = (raw_url or "").strip()
+    if not cleaned or cleaned.lower() == "null":
+        return ""
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return ""
+    return (parsed.netloc or "").strip().lower()
+
+
+def _hosts_match_csrf(source_netloc: str, request_host: str) -> bool:
+    src = (source_netloc or "").strip().lower()
+    req = (request_host or "").strip().lower()
+    if not src or not req:
+        return False
+    if src == req:
+        return True
+
+    def _strip_default_port(h: str) -> str:
+        if h.endswith(":443") or h.endswith(":80"):
+            base, _, _ = h.rpartition(":")
+            return base
+        return h
+
+    return _strip_default_port(src) == _strip_default_port(req)
+
+
+def verify_admin_csrf(request: Request) -> None:
+    """Yönetim paneli durum değiştiren POST istekleri için Origin/Referer/Sec-Fetch-Site CSRF koruması."""
+    sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if sec_fetch_site == "cross-site":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Geçersiz istek kaynağı (CSRF koruması).",
+        )
+
+    req_host = (request.headers.get("host") or request.url.netloc or "").strip().lower()
+    origin = request.headers.get("origin")
+    if origin is not None and origin.strip() != "":
+        if not _hosts_match_csrf(_extract_source_netloc(origin), req_host):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Geçersiz istek kaynağı (CSRF koruması).",
+            )
+        return
+
+    referer = request.headers.get("referer")
+    if referer is not None and referer.strip() != "":
+        if not _hosts_match_csrf(_extract_source_netloc(referer), req_host):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Geçersiz istek kaynağı (CSRF koruması).",
+            )
 
 
 def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -> None:
@@ -81,6 +139,7 @@ def verify_admin(credentials: HTTPBasicCredentials | None = Depends(security)) -
         credentials.password.encode("utf-8"), cfg.admin_password.encode("utf-8")
     )
     if not (ok_user and ok_pass):
+        logger.warning("Yönetim paneli başarısız Basic Auth giriş denemesi.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Hatalı kullanıcı adı veya şifre",
@@ -405,7 +464,10 @@ def email_preview():
     return HTMLResponse(payload["html_body"])
 
 
-@legacy_router.post("/actions/scan", dependencies=[Depends(verify_admin)])
+@legacy_router.post(
+    "/actions/scan",
+    dependencies=[Depends(verify_admin), Depends(verify_admin_csrf)],
+)
 def trigger_manual_scan():
     if is_scan_running():
         text = "Tarama zaten devam ediyor; lütfen birkaç saniye sonra sayfayı yenileyin."
@@ -421,7 +483,10 @@ def trigger_manual_scan():
     return RedirectResponse(url=f"/dashboard?msg={quote(text)}", status_code=303)
 
 
-@legacy_router.post("/actions/send-telegram", dependencies=[Depends(verify_admin)])
+@legacy_router.post(
+    "/actions/send-telegram",
+    dependencies=[Depends(verify_admin), Depends(verify_admin_csrf)],
+)
 def trigger_manual_telegram():
     if not get_settings().enable_legacy_notifications:
         text = f"Eski bildirim kanalları devre dışı ({LEGACY_NOTIFICATIONS_DISABLED_CODE}): {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"
@@ -435,7 +500,10 @@ def trigger_manual_telegram():
     return RedirectResponse(url=f"/dashboard?msg={quote(text)}", status_code=303)
 
 
-@legacy_router.post("/actions/send-email", dependencies=[Depends(verify_admin)])
+@legacy_router.post(
+    "/actions/send-email",
+    dependencies=[Depends(verify_admin), Depends(verify_admin_csrf)],
+)
 def trigger_manual_email():
     if not get_settings().enable_legacy_notifications:
         text = f"Eski bildirim kanalları devre dışı ({LEGACY_NOTIFICATIONS_DISABLED_CODE}): {LEGACY_NOTIFICATIONS_DISABLED_MESSAGE}"

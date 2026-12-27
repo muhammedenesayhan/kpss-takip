@@ -52,6 +52,23 @@ _SBB_RE = re.compile(r"^\d{4,6}$")
 _INT_RE = re.compile(r"^\d{1,5}$")
 _SPACES_RE = re.compile(r"\s+")
 
+_INSTITUTION_CANONICAL_MAP: dict[str, str] = {
+    "DİKİLİ (İZMİR) BELEDİYE BAŞKANLIĞI DOĞU ANADOLU": "DİKİLİ (İZMİR) BELEDİYE BAŞKANLIĞI",
+    "PROJESİ BÖLGE KALKINMA İDARESİ BAŞKANLIĞI": "DOĞU ANADOLU PROJESİ BÖLGE KALKINMA İDARESİ BAŞKANLIĞI",
+    "T.C.DEVLET DEMİRYOLLARI İŞLETMESİ GENEL MÜDÜRLÜĞÜ": "T.C. DEVLET DEMİRYOLLARI İŞLETMESİ GENEL MÜDÜRLÜĞÜ",
+    "DEVLET DEMİRYOLLARI TAŞIMACILIK A.Ş GENEL MÜDÜRLÜĞÜ": "TCDD TAŞIMACILIK A.Ş. GENEL MÜDÜRLÜĞÜ",
+}
+
+
+def canonicalize_institution_name(raw: str) -> str:
+    """ÖSYM PDF satır kayması ve yazım kaynaklı kurum adı bozukluklarını kanonik biçime çevirir."""
+    cleaned = _clean(raw)
+    if cleaned in _INSTITUTION_CANONICAL_MAP:
+        return _INSTITUTION_CANONICAL_MAP[cleaned]
+    cleaned = cleaned.replace("T.C.DEVLET", "T.C. DEVLET")
+    cleaned = re.sub(r"A\.Ş(?!\.)(?=\s|$)", "A.Ş.", cleaned)
+    return _INSTITUTION_CANONICAL_MAP.get(cleaned, cleaned)
+
 
 def _clean(text: str) -> str:
     return _SPACES_RE.sub(" ", (text or "").strip())
@@ -715,7 +732,7 @@ def parse_positions_table(
                 return _clean(" ".join(t[2] for t in ordered))
 
             sbb_no = _join("sbb_record_no")
-            institution = _join("institution")
+            institution = canonicalize_institution_name(_join("institution"))
             employment_type = _join("employment_type")
             title = _join("title")
             province = _join("province")
