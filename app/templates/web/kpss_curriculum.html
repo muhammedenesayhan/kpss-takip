@@ -1,0 +1,114 @@
+{% extends "web/web_base.html" %}
+{% block content %}
+<section class="hero-card">
+  <div class="hero-kicker">Güncel ÖSYM Müfredatı · {{ curriculum.total_topics }} Alt Konu · Ücretsiz Konu Takip Çizelgesi</div>
+  <h1 class="hero-title">KPSS Konuları, Soru Dağılımları ve Müfredatı</h1>
+  <p class="hero-desc">
+    Genel Yetenek (60), Genel Kültür (60), Eğitim Bilimleri (80) ve A Grubu Alan Bilgisi (9 ders × 40 soru) müfredatını inceleyin. Giriş yapmadan tamamladığınız konuları işaretleyin; ilerlemeniz tarayıcınızda güvenle saklanır.
+  </p>
+
+  <!-- Genel İlerleme Çubuğu -->
+  <div class="progress-card" id="kf-curr-root">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+      <strong id="kf-curr-progress-text">Genel İlerleme: 0 / {{ curriculum.total_topics }} konu (%0)</strong>
+      <button type="button" class="btn btn-outline btn-sm" id="kf-curr-reset-btn">İlerlemeyi Sıfırla</button>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="kf-curr-progress-track">
+      <div class="progress-fill" id="kf-curr-progress-fill" style="width:0%;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Grup Filtre Sekmeleri ve Arama -->
+<div class="tab-strip" id="kf-curr-tabs" role="tablist" aria-label="Müfredat grubu">
+  <button type="button" class="tab-chip active" data-curr-group="all">Tümü ({{ curriculum.total_topics }})</button>
+  {% for grp in curriculum.groups %}
+    <button type="button" class="tab-chip" data-curr-group="{{ grp.id }}">{{ grp.label }} ({{ grp.badge }})</button>
+  {% endfor %}
+  <button type="button" class="tab-chip" data-curr-group="overview">Sınav Yapısı &amp; Farklar</button>
+</div>
+
+<div class="card filter-bar" style="padding:12px;">
+  <input id="kf-curr-search" type="text" class="input input-search" placeholder="Konu veya ders ara (ör. paragraf, problemler, osmanlı, vergi)..." aria-label="KPSS konusu ara" maxlength="100" />
+  <a href="/kpss-puan-hesaplama" class="btn btn-primary btn-sm">Netlerinle Puan Hesapla →</a>
+</div>
+
+{{ render_ad_slot(adsense_slot_home, "KPSS Konuları Sponsorlu Alanı") }}
+
+<!-- Ders & Konu Listeleri -->
+<div id="kf-curr-groups-wrap">
+  {% for grp in curriculum.groups %}
+    <section class="section-block curr-group-section" data-curr-section="{{ grp.id }}">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">{{ grp.label }} — {{ grp.badge }}</h2>
+          <p class="section-sub">{{ grp.description }}</p>
+        </div>
+        <span class="pill pill-accent">{{ grp.question_total }} Soru</span>
+      </div>
+
+      <div class="grid-2">
+        {% for subj in grp.subjects %}
+          <article class="card curr-subject-card" data-curr-subject="{{ subj.id }}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
+              <h3 class="inst-title" style="font-size:1.04rem;">{{ subj.name }}</h3>
+              <span class="pill pill-pos" style="flex-shrink:0;">{{ subj.question_count }} Soru</span>
+            </div>
+            <p class="inst-meta" style="margin-bottom:8px;">{{ subj.note }}</p>
+
+            <div class="progress-track sm" style="margin-bottom:10px;">
+              <div class="progress-fill" data-subj-fill="{{ subj.id }}" style="width:0%;"></div>
+            </div>
+            <div class="inst-meta" data-subj-count="{{ subj.id }}" style="margin-bottom:8px;">0 / {{ subj.topics | length }} tamamlandı</div>
+
+            <ul class="topic-checklist">
+              {% for topic in subj.topics %}
+                <li class="topic-item" data-topic-text="{{ (subj.name ~ ' ' ~ topic.title ~ ' ' ~ topic.weight) | lower }}">
+                  <label class="topic-label">
+                    <input type="checkbox" class="topic-checkbox" data-topic-id="{{ topic.id }}" data-subj-id="{{ subj.id }}" />
+                    <span class="topic-title">{{ topic.title }}</span>
+                    <span class="pill pill-neutral topic-weight">{{ topic.weight }}</span>
+                  </label>
+                </li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+</div>
+
+<!-- Sınav Düzeyleri Karşılaştırma Tablosu -->
+<section class="section-block card curr-group-section" data-curr-section="overview">
+  <h2 class="section-title" style="margin-bottom:10px;">KPSS Sınav Türleri, Soru Sayıları ve Geçerlilik Süreleri</h2>
+  <div class="calc-table-wrap">
+    <table class="calc-table">
+      <thead>
+        <tr>
+          <th>Sınav Düzeyi</th>
+          <th>Puan Türü</th>
+          <th>Soru Sayısı</th>
+          <th>Süre</th>
+          <th>Sıklık</th>
+          <th>Geçerlilik</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in curriculum.levels_overview %}
+          <tr>
+            <td><strong>{{ row.level }}</strong></td>
+            <td><span class="pill pill-accent">{{ row.score_type }}</span></td>
+            <td>{{ row.questions }}</td>
+            <td>{{ row.duration }}</td>
+            <td>{{ row.frequency }}</td>
+            <td>{{ row.validity }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="/static/js/kpss_tools.js" defer></script>
+{% endblock %}

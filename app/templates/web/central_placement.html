@@ -1,15 +1,37 @@
 {% extends "web/web_base.html" %}
 {% block content %}
 <section class="hero-card">
-  <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
+  {% if period_status and period_status.is_period_ended %}
+    <div class="pills-row" style="margin-bottom:8px;">
+      <span class="pill pill-warn">Tercih Süreci Sona Erdi · Arşiv Görünümü</span>
+      <span class="pill pill-neutral">{{ period_status.date_range_display }} ({{ period_status.end_time }})</span>
+    </div>
+  {% else %}
+    <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
+  {% endif %}
   <h1 class="hero-title">ÖSYM KPSS-2026/2 Merkezi Atama Kadroları ve Nitelik Kodları</h1>
-  <p class="hero-desc">
-    Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, kılavuzdaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
-  </p>
-  <div class="cta-row">
-    <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler &amp; Başvuru Rehberi</a>
-    <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'te Tercih Yap</a>
-  </div>
+  {% if period_status and period_status.is_period_ended %}
+    <div class="info-box archive-banner" style="margin-bottom:14px;">
+      <strong>{{ overview.period_code }} Tercih Süreci Sona Erdi:</strong>
+      Tercih başvuruları <strong>{{ overview.end_date }} ({{ overview.end_time }})</strong> tarihinde kapandı.
+      Bu sayfa <strong>arşiv ve referans</strong> amacıyla açık tutulmaktadır; yerleştirme sonuçlarınızı ÖSYM Sonuç Sistemi'nden takip edebilir veya güncel açık ilanlara ve KPSS araçlarına geçebilirsiniz.
+    </div>
+    <div class="cta-row">
+      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM Sonuç Sistemi</a>
+      <a href="/ilanlar" class="btn btn-soft">Güncel Açık İlanlar</a>
+      <a href="/kpss-puan-hesaplama" class="btn btn-outline">KPSS Puan Hesapla</a>
+      <a href="/merkezi-atama/rehber" class="btn btn-outline">Belgeler &amp; Rehber</a>
+      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">ÖSYM AİS</a>
+    </div>
+  {% else %}
+    <p class="hero-desc">
+      Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, kılavuzdaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
+    </p>
+    <div class="cta-row">
+      <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler &amp; Başvuru Rehberi</a>
+      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'te Tercih Yap</a>
+    </div>
+  {% endif %}
 </section>
 
 {% set _qs_base %}

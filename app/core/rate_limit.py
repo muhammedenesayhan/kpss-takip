@@ -429,6 +429,8 @@ class RateLimiter:
                 "/",
                 "/merkezi-atama",
                 "/merkezi-atama/rehber",
+                "/kpss-puan-hesaplama",
+                "/kpss-konulari",
                 "/ilanlar",
                 "/kurumlar",
                 "/nitelik-kodlari",
