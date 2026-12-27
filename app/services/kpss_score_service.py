@@ -9,6 +9,7 @@ geçmiş yıl karşılaştırmaları yayımlanmış sınav istatistiklerine kali
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 # Test tanımları: soru sayıları ve görüntülenecek adlar
@@ -30,27 +31,185 @@ TEST_SPECS: dict[str, dict[str, Any]] = {
     "ekpss_gk": {"label": "Genel Kültür (EKPSS)", "short": "GK", "max": 30},
 }
 
-# 17 ÖABT branşı için gerçekçi geçmiş yıl zorluk düzeltme faktörleri (puan etkisi)
+# 17 ÖABT branşı için gerçekçi geçmiş yıl zorluk düzeltme faktörleri ve yaklaşık aday sayıları
 OABT_BRANCHES: list[dict[str, Any]] = [
-    {"code": "sinif", "label": "Sınıf Öğretmenliği", "adj": 0.0},
-    {"code": "turkce", "label": "Türkçe Öğretmenliği", "adj": 0.4},
-    {"code": "ilkogretim_mat", "label": "İlköğretim Matematik", "adj": 1.6},
-    {"code": "ingilizce", "label": "İngilizce", "adj": -0.3},
-    {"code": "okul_oncesi", "label": "Okul Öncesi", "adj": -1.1},
-    {"code": "pdr", "label": "Rehberlik / PDR", "adj": -0.6},
-    {"code": "sosyal", "label": "Sosyal Bilgiler", "adj": 0.5},
-    {"code": "fen", "label": "Fen Bilimleri", "adj": 1.2},
-    {"code": "dkab", "label": "Din Kültürü ve Ahlak Bilgisi", "adj": -0.9},
-    {"code": "tde", "label": "Türk Dili ve Edebiyatı", "adj": 0.2},
-    {"code": "tarih", "label": "Tarih", "adj": 0.8},
-    {"code": "cografya", "label": "Coğrafya", "adj": 0.6},
-    {"code": "beden", "label": "Beden Eğitimi", "adj": -0.4},
-    {"code": "biyoloji", "label": "Biyoloji", "adj": 1.0},
-    {"code": "fizik", "label": "Fizik", "adj": 2.1},
-    {"code": "kimya", "label": "Kimya", "adj": 1.5},
-    {"code": "lise_mat", "label": "Lise Matematik", "adj": 1.9},
+    {"code": "sinif", "label": "Sınıf Öğretmenliği", "adj": 0.0, "candidates": 42000},
+    {"code": "turkce", "label": "Türkçe Öğretmenliği", "adj": 0.4, "candidates": 35000},
+    {"code": "ilkogretim_mat", "label": "İlköğretim Matematik", "adj": 1.6, "candidates": 28000},
+    {"code": "ingilizce", "label": "İngilizce", "adj": -0.3, "candidates": 32000},
+    {"code": "okul_oncesi", "label": "Okul Öncesi", "adj": -1.1, "candidates": 48000},
+    {"code": "pdr", "label": "Rehberlik / PDR", "adj": -0.6, "candidates": 26000},
+    {"code": "sosyal", "label": "Sosyal Bilgiler", "adj": 0.5, "candidates": 24000},
+    {"code": "fen", "label": "Fen Bilimleri", "adj": 1.2, "candidates": 27000},
+    {"code": "dkab", "label": "Din Kültürü ve Ahlak Bilgisi", "adj": -0.9, "candidates": 45000},
+    {"code": "tde", "label": "Türk Dili ve Edebiyatı", "adj": 0.2, "candidates": 38000},
+    {"code": "tarih", "label": "Tarih", "adj": 0.8, "candidates": 22000},
+    {"code": "cografya", "label": "Coğrafya", "adj": 0.6, "candidates": 12000},
+    {"code": "beden", "label": "Beden Eğitimi", "adj": -0.4, "candidates": 30000},
+    {"code": "biyoloji", "label": "Biyoloji", "adj": 1.0, "candidates": 14000},
+    {"code": "fizik", "label": "Fizik", "adj": 2.1, "candidates": 10000},
+    {"code": "kimya", "label": "Kimya", "adj": 1.5, "candidates": 11000},
+    {"code": "lise_mat", "label": "Lise Matematik", "adj": 1.9, "candidates": 20000},
 ]
 _OABT_BRANCH_MAP = {b["code"]: b for b in OABT_BRANCHES}
+
+# Aday hacmine ve yayımlanmış sınav dağılımlarına göre kalibre edilmiş parçalı log10 sıralama eğrileri.
+# Her çapa [puan, üst_dilim_oranı] şeklindedir ve puan azalan sırada tutulur.
+RANK_DISTRIBUTIONS: dict[str, dict[str, Any]] = {
+    "ortaogretim": {
+        "total_candidates": 1800000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0005],
+            [90.0, 0.0038],
+            [85.0, 0.018],
+            [80.0, 0.062],
+            [75.0, 0.165],
+            [70.0, 0.34],
+            [65.0, 0.56],
+            [60.0, 0.76],
+            [55.0, 0.90],
+            [50.0, 0.97],
+            [0.0, 1.0],
+        ],
+    },
+    "onlisans": {
+        "total_candidates": 1200000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0006],
+            [90.0, 0.0042],
+            [85.0, 0.020],
+            [80.0, 0.068],
+            [75.0, 0.175],
+            [70.0, 0.35],
+            [65.0, 0.57],
+            [60.0, 0.77],
+            [55.0, 0.90],
+            [50.0, 0.97],
+            [0.0, 1.0],
+        ],
+    },
+    "lisans_b": {
+        "total_candidates": 1450000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0007],
+            [90.0, 0.0050],
+            [85.0, 0.023],
+            [80.0, 0.075],
+            [75.0, 0.185],
+            [70.0, 0.36],
+            [65.0, 0.58],
+            [60.0, 0.78],
+            [55.0, 0.91],
+            [50.0, 0.975],
+            [0.0, 1.0],
+        ],
+    },
+    "egitim": {
+        "total_candidates": 480000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0008],
+            [90.0, 0.006],
+            [85.0, 0.028],
+            [80.0, 0.095],
+            [75.0, 0.22],
+            [70.0, 0.42],
+            [65.0, 0.64],
+            [60.0, 0.82],
+            [55.0, 0.93],
+            [50.0, 0.98],
+            [0.0, 1.0],
+        ],
+    },
+    "oabt": {
+        "total_candidates": 25000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0010],
+            [90.0, 0.008],
+            [85.0, 0.036],
+            [80.0, 0.115],
+            [75.0, 0.26],
+            [70.0, 0.46],
+            [65.0, 0.68],
+            [60.0, 0.85],
+            [55.0, 0.94],
+            [50.0, 0.985],
+            [0.0, 1.0],
+        ],
+    },
+    "lisans_a": {
+        "total_candidates": 145000,
+        "anchors": [
+            [100.0, 1e-7],
+            [95.0, 0.0012],
+            [90.0, 0.009],
+            [85.0, 0.038],
+            [80.0, 0.11],
+            [75.0, 0.24],
+            [70.0, 0.43],
+            [65.0, 0.65],
+            [60.0, 0.83],
+            [55.0, 0.93],
+            [50.0, 0.98],
+            [0.0, 1.0],
+        ],
+    },
+    "ekpss_p1": {
+        "total_candidates": 60000,
+        "anchors": [
+            [100.0, 1e-6],
+            [95.0, 0.0015],
+            [90.0, 0.012],
+            [85.0, 0.048],
+            [80.0, 0.135],
+            [75.0, 0.29],
+            [70.0, 0.49],
+            [65.0, 0.70],
+            [60.0, 0.86],
+            [55.0, 0.95],
+            [50.0, 0.985],
+            [0.0, 1.0],
+        ],
+    },
+    "ekpss_p2": {
+        "total_candidates": 22000,
+        "anchors": [
+            [100.0, 1e-6],
+            [95.0, 0.0015],
+            [90.0, 0.012],
+            [85.0, 0.048],
+            [80.0, 0.135],
+            [75.0, 0.29],
+            [70.0, 0.49],
+            [65.0, 0.70],
+            [60.0, 0.86],
+            [55.0, 0.95],
+            [50.0, 0.985],
+            [0.0, 1.0],
+        ],
+    },
+    "ekpss_p3": {
+        "total_candidates": 18000,
+        "anchors": [
+            [100.0, 1e-6],
+            [95.0, 0.0015],
+            [90.0, 0.012],
+            [85.0, 0.048],
+            [80.0, 0.135],
+            [75.0, 0.29],
+            [70.0, 0.49],
+            [65.0, 0.70],
+            [60.0, 0.86],
+            [55.0, 0.95],
+            [50.0, 0.985],
+            [0.0, 1.0],
+        ],
+    },
+}
 
 # Kalibre edilmiş yıl bazlı taban puan ve ağırlıklı normalleştirme parametreleri:
 # Puan = clamp(base_y + (100 - base_y) * weighted_ratio_adj, 0, 100)
@@ -322,6 +481,74 @@ def _clamp_score(value: float) -> float:
     return round(value, 3)
 
 
+def _resolve_rank_dist_key(group: str, score_code: str) -> str:
+    if group == "ekpss":
+        code_upper = (score_code or "").upper()
+        if code_upper == "EKPSSP1":
+            return "ekpss_p1"
+        if code_upper == "EKPSSP2":
+            return "ekpss_p2"
+        return "ekpss_p3"
+    if group in RANK_DISTRIBUTIONS:
+        return group
+    return "lisans_b"
+
+
+def estimate_kpss_rank(
+    score: float,
+    group: str,
+    score_code: str,
+    *,
+    oabt_branch: str = "sinif",
+) -> dict[str, Any] | None:
+    """Verilen KPSS puanı için parçalı log10 interpolasyonla tahminî sıralama ve yüzdelik dilim üretir."""
+    s = float(score)
+    if s <= 0.0:
+        return None
+
+    dist_key = _resolve_rank_dist_key(group, score_code)
+    dist = RANK_DISTRIBUTIONS[dist_key]
+    total = int(dist["total_candidates"])
+    if dist_key == "oabt":
+        branch = _OABT_BRANCH_MAP.get(oabt_branch, OABT_BRANCHES[0])
+        total = int(branch.get("candidates", total))
+
+    if s >= 99.999:
+        return {
+            "estimated_rank": 1,
+            "rank_min": 1,
+            "rank_max": 1,
+            "percentile": 0.01,
+            "total_candidates": total,
+        }
+
+    anchors: list[list[float]] = dist["anchors"]
+    frac = 1.0
+    for idx in range(len(anchors) - 1):
+        s_hi, f_hi = float(anchors[idx][0]), float(anchors[idx][1])
+        s_lo, f_lo = float(anchors[idx + 1][0]), float(anchors[idx + 1][1])
+        if s >= s_lo:
+            span = s_hi - s_lo
+            t = (s - s_lo) / span if span > 0 else 1.0
+            t = max(0.0, min(1.0, t))
+            log_f = math.log10(f_lo) + t * (math.log10(f_hi) - math.log10(f_lo))
+            frac = max(0.0, min(1.0, 10.0 ** log_f))
+            break
+
+    estimated_rank = max(1, min(total, round(frac * total)))
+    rank_min = max(1, round(estimated_rank * 0.85))
+    rank_max = min(total, max(estimated_rank, round(estimated_rank * 1.15)))
+    percentile = round(max(0.01, min(100.0, (estimated_rank / total) * 100.0)), 2)
+
+    return {
+        "estimated_rank": estimated_rank,
+        "rank_min": rank_min,
+        "rank_max": rank_max,
+        "percentile": percentile,
+        "total_candidates": total,
+    }
+
+
 def calculate_kpss_scores(
     exam_type: str,
     inputs: dict[str, dict[str, float]],
@@ -392,6 +619,19 @@ def calculate_kpss_scores(
 
         vals = list(by_year.values())
         latest_year = list(cal_years.keys())[-1]
+        rank_by_year: dict[str, dict[str, Any] | None] = {
+            yk: (
+                estimate_kpss_rank(
+                    by_year[yk],
+                    score_def["group"],
+                    score_def["code"],
+                    oabt_branch=branch["code"],
+                )
+                if is_valid_minimum_net
+                else None
+            )
+            for yk in cal_years
+        }
         results.append(
             {
                 "code": score_def["code"],
@@ -400,6 +640,8 @@ def calculate_kpss_scores(
                 "usage": score_def["usage"],
                 "listings_url": score_def.get("listings_url", "/ilanlar?kpss_type=P3"),
                 "by_year": by_year,
+                "rank_by_year": rank_by_year,
+                "latest_rank": rank_by_year.get(latest_year),
                 "min_score": round(min(vals), 3) if vals else 0.0,
                 "avg_score": round(sum(vals) / len(vals), 3) if vals else 0.0,
                 "max_score": round(max(vals), 3) if vals else 0.0,
@@ -427,6 +669,7 @@ def export_calculator_config_json() -> dict[str, Any]:
         "tests": TEST_SPECS,
         "oabt_branches": OABT_BRANCHES,
         "year_calibration": YEAR_CALIBRATION,
+        "rank_distributions": RANK_DISTRIBUTIONS,
         "score_types": SCORE_TYPES,
         "exam_groups": EXAM_GROUPS,
     }

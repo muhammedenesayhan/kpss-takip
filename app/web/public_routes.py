@@ -18,6 +18,10 @@ from app.core.config import get_api_settings
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
+from app.services.central_min_scores_service import (
+    list_central_min_scores,
+    parse_optional_score,
+)
 from app.services.central_placement_service import (
     CentralPlacementService,
     compute_central_period_status,
@@ -195,17 +199,22 @@ def public_central_placement(
     general_only: bool = Query(False),
     no_special: bool = Query(False),
     q: str = Query("", max_length=120),
+    my_score: str = Query("", max_length=16),
+    only_eligible: bool = Query(False),
     page: int = Query(1, ge=1, le=500),
 ) -> HTMLResponse:
     norm_level = (level or "ortaogretim").strip().lower()
     if norm_level not in {"ortaogretim", "onlisans", "lisans", "all"}:
         norm_level = "ortaogretim"
-    norm_view = "institutions" if (view or "").strip().lower() == "institutions" else "positions"
+    raw_view = (view or "").strip().lower()
+    norm_view = raw_view if raw_view in {"positions", "institutions", "min_scores"} else "positions"
     norm_qual_cat = (qual_category or "").strip().lower()
     if norm_qual_cat not in _CATEGORY_LABELS:
         norm_qual_cat = ""
     selected_codes = parse_qualification_codes(code)
     normalized_code = ",".join(selected_codes)
+    parsed_my_score = parse_optional_score(my_score)
+    normalized_my_score = f"{parsed_my_score:g}" if parsed_my_score is not None else ""
 
     svc = CentralPlacementService()
     overview = svc.get_overview()
@@ -236,13 +245,19 @@ def public_central_placement(
         page=1,
         page_size=100,
     )
+    min_scores_data = list_central_min_scores(
+        level=norm_level,
+        q=q,
+        my_score=parsed_my_score,
+        only_eligible=only_eligible,
+    )
 
     ctx = _common_web_context(
         request,
-        page_title=f"ÖSYM {overview.period_code} Merkezi Atama Kadroları & Nitelik Kodları — Kamu Fırsat",
+        page_title=f"ÖSYM {overview.period_code} Merkezi Atama Kadroları & Taban Puanları — Kamu Fırsat",
         meta_description=(
             f"ÖSYM {overview.period_code} Ortaöğretim (P94), Ön Lisans (P93) ve Lisans (P3) merkezi "
-            "yerleştirme kadroları, ÖSYM tercih kodları, nitelik kodu anlamları ve gerekli belgeler."
+            "yerleştirme kadroları, geçmiş atama taban puanları, nitelik kodu anlamları ve gerekli belgeler."
         ),
         active_nav="central",
         canonical_path="/merkezi-atama",
@@ -263,6 +278,10 @@ def public_central_placement(
             "general_only": general_only,
             "no_special": no_special,
             "q": q,
+            "my_score": normalized_my_score,
+            "parsed_my_score": parsed_my_score,
+            "only_eligible": only_eligible,
+            "min_scores_data": min_scores_data,
             "general_code_label": _GENERAL_CODE_LABELS.get(norm_level, "2001 / 3001 / 4001"),
             "positions_page": positions_page,
             "institutions_page": institutions_page,

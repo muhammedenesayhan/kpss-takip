@@ -18,7 +18,8 @@
     </div>
     <div class="cta-row">
       <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM Sonuç Sistemi</a>
-      <a href="/ilanlar" class="btn btn-soft">Güncel Açık İlanlar</a>
+      <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-soft">Geçmiş Taban Puanları</a>
+      <a href="/ilanlar" class="btn btn-outline">Güncel Açık İlanlar</a>
       <a href="/kpss-puan-hesaplama" class="btn btn-outline">KPSS Puan Hesapla</a>
       <a href="/merkezi-atama/rehber" class="btn btn-outline">Belgeler &amp; Rehber</a>
       <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">ÖSYM AİS</a>
@@ -60,15 +61,129 @@
   </a>
 </div>
 
-<!-- Görünüm Modu (Kadrolar | Kurumlar | Kod Sözlüğü) -->
+<!-- Görünüm Modu (Kadrolar | Kurumlar | Taban Puanları | Kod Sözlüğü) -->
 <div class="tab-strip">
   <a href="/merkezi-atama?level={{ level }}&view=positions{{ _qs_base }}"
      class="tab-chip {% if view_mode == 'positions' %}active{% endif %}">Kadrolar ({{ positions_page.total }})</a>
   <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
      class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
+  <a href="/merkezi-atama?level={{ level }}&view=min_scores{% if q %}&q={{ q | urlencode }}{% endif %}{% if my_score %}&my_score={{ my_score | urlencode }}{% endif %}{% if only_eligible %}&only_eligible=1{% endif %}"
+     class="tab-chip {% if view_mode == 'min_scores' %}active{% endif %}">Taban Puanları ({{ min_scores_data.all_level_total }})</a>
   <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
 </div>
 
+{% if view_mode == 'min_scores' %}
+<!-- Geçmiş Merkezi Atama Taban Puanları Filtre Paneli -->
+<div class="info-box archive-banner" style="margin-bottom:14px;">
+  <strong>En Son Açıklanan Dönemler ({{ min_scores_data.periods_label }}):</strong>
+  {{ min_scores_data.pending_note }}
+  <a href="{{ min_scores_data.results_url }}" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a>
+</div>
+
+<form id="kf-min-scores-form" action="/merkezi-atama" method="get" class="card filter-panel">
+  <input type="hidden" name="level" value="{{ level }}" />
+  <input type="hidden" name="view" value="min_scores" />
+
+  <div class="filter-grid">
+    <div class="filter-field filter-field-wide">
+      <label class="filter-label" for="kf-ms-q">Bölüm, Unvan, Nitelik Kodu veya Kurum Ara</label>
+      <input id="kf-ms-q" type="text" name="q" value="{{ q }}" class="input"
+             placeholder="Örn: Bilgisayar, Hemşire, 4001, Büro Yönetimi, TCDD..." maxlength="120" />
+    </div>
+
+    <div class="filter-field">
+      <label class="filter-label" for="kf-ms-score">KPSS Puanım (Karşılaştır)</label>
+      <input id="kf-ms-score" type="text" inputmode="decimal" name="my_score" value="{{ my_score }}" class="input"
+             placeholder="Örn: 84.50" maxlength="16" />
+    </div>
+  </div>
+
+  <div class="filter-actions-row">
+    <div class="filter-checks">
+      <label class="filter-check">
+        <input type="checkbox" name="only_eligible" value="1" {% if only_eligible %}checked{% endif %} />
+        <span>Sadece Puanımın Yettikleri</span>
+      </label>
+    </div>
+    <div class="cta-row">
+      <button type="submit" class="btn btn-primary btn-sm">Taban Puanlarını Filtrele</button>
+      {% if q or my_score or only_eligible %}
+        <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-outline btn-sm">Sıfırla</a>
+      {% endif %}
+      <a href="/kpss-puan-hesaplama" class="btn btn-soft btn-sm">Puanımı Hesapla</a>
+    </div>
+  </div>
+</form>
+
+<div class="grid-4" style="margin-bottom:14px;">
+  <div class="card calc-stat-card">
+    <div class="inst-meta">Görüntülenen Bölüm / Unvan</div>
+    <div class="calc-stat-val">{{ min_scores_data.total }}</div>
+    <div class="inst-meta">{{ min_scores_data.periods_label }}</div>
+  </div>
+  <div class="card calc-stat-card">
+    <div class="inst-meta">En Düşük Taban</div>
+    <div class="calc-stat-val" style="color:var(--accent);">{% if min_scores_data.lowest_min_score is not none %}{{ '%.2f' | format(min_scores_data.lowest_min_score) }}{% else %}—{% endif %}</div>
+    <div class="inst-meta">Seçili listede en erişilebilir</div>
+  </div>
+  <div class="card calc-stat-card">
+    <div class="inst-meta">En Yüksek Taban</div>
+    <div class="calc-stat-val">{% if min_scores_data.highest_min_score is not none %}{{ '%.2f' | format(min_scores_data.highest_min_score) }}{% else %}—{% endif %}</div>
+    <div class="inst-meta">En rekabetçi taban puan</div>
+  </div>
+  <div class="card calc-stat-card">
+    <div class="inst-meta">Puan Karşılaştırması</div>
+    <div class="calc-stat-val">{% if parsed_my_score is not none %}{{ min_scores_data.eligible_count }}{% else %}—{% endif %}</div>
+    <div class="inst-meta">{% if parsed_my_score is not none %}{{ '%.2f' | format(parsed_my_score) }} puanınızın yettiği bölüm{% else %}Yukarıdan puanınızı girin{% endif %}</div>
+  </div>
+</div>
+
+{{ render_ad_slot(adsense_slot_central, "Taban Puanları Sponsorlu Alanı") }}
+
+{% if min_scores_data["items"] %}
+  <div class="cards-stack">
+    {% for item in min_scores_data["items"] %}
+      <article class="card min-score-card">
+        <div class="min-score-head">
+          <div class="pos-card-heading">
+            <div class="pills-row" style="margin-bottom:6px;">
+              <a href="/nitelik-kodu/{{ item.qual_code }}" class="qual-code-tag" title="{{ item.qual_code }} nitelik kodu detayı">{{ item.qual_code }}</a>
+              <span class="pill pill-accent">KPSS {{ item.kpss_type }}</span>
+              <span class="pill pill-neutral">{{ item.period }}</span>
+              {% if item.match_status == 'eligible' %}
+                <span class="pill pill-pos">Puanınız Yeterli (+{{ '%.2f' | format(item.score_diff) }})</span>
+              {% elif item.match_status == 'close' %}
+                <span class="pill pill-warn-soft">Sınıra Yakın ({{ '%.2f' | format(item.score_diff) }})</span>
+              {% elif item.match_status == 'below' %}
+                <span class="pill pill-neutral">Puanın Üstünde ({{ '%.2f' | format(item.score_diff) }})</span>
+              {% endif %}
+            </div>
+            <h2 class="pos-card-title">{{ item.department }}</h2>
+            <div class="pos-card-sub"><strong>Unvan:</strong> {{ item.title }} · <strong>Örnek Kurumlar:</strong> {{ item.sample_institutions }}</div>
+          </div>
+          <div class="min-score-badge-box">
+            <div class="min-score-label">Taban Puanı</div>
+            <div class="min-score-val">{{ '%.2f' | format(item.min_score) }}</div>
+            <div class="min-score-range">Tavan: {{ '%.2f' | format(item.max_score) }}</div>
+          </div>
+        </div>
+        {% if item.note %}
+          <p class="inst-meta" style="margin-top:10px;line-height:1.45;">{{ item.note }}</p>
+        {% endif %}
+        <div class="pos-card-footer">
+          <span class="inst-meta">{{ item.level_label }}</span>
+          <a href="/merkezi-atama?level={{ item.level }}&view=positions&code={{ item.qual_code }}" class="btn btn-soft btn-sm pos-detail-btn">
+            2026/2 Kadrolarını Gör →
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">Seçili filtrelere uygun geçmiş taban puanı kaydı bulunamadı.</div>
+{% endif %}
+
+{% else %}
 {% set _has_adv_central = (province or code or qual_category or general_only or no_special) %}
 {% set _adv_count_central = (1 if province else 0) + (selected_codes | length) + (1 if qual_category else 0) + (1 if general_only else 0) + (1 if no_special else 0) %}
 <!-- Gelişmiş Arama ve Nitelik Kodu Filtre Paneli -->
@@ -304,5 +419,6 @@
   {% else %}
     <div class="card">Seçili filtrelere uygun merkezi yerleştirme kadrosu bulunamadı.</div>
   {% endif %}
+{% endif %}
 {% endif %}
 {% endblock %}

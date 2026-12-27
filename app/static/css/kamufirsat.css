@@ -1690,3 +1690,79 @@ button, input, select {
     margin: 2px auto 12px;
   }
 }
+
+/* =====================================================================
+ * Stage 6.6: KPSS Estimated Ranking & Past Central Minimum Scores
+ * ===================================================================== */
+.calc-rank-sub {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.min-score-card {
+  display: flex;
+  flex-direction: column;
+  padding: 15px;
+}
+.min-score-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.min-score-badge-box {
+  flex-shrink: 0;
+  min-width: 112px;
+  text-align: right;
+  background: var(--accent-soft);
+  border: 1px solid rgba(185, 28, 28, 0.22);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.min-score-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.min-score-val {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.min-score-range {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.pill-warn-soft {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.32);
+}
+[data-theme="dark"] .pill-warn-soft,
+[data-theme="amoled"] .pill-warn-soft {
+  color: #fbbf24;
+}
+
+@media (max-width: 639px) {
+  .min-score-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .min-score-badge-box {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
