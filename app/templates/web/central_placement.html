@@ -46,15 +46,28 @@
 {% endset %}
 
 <!-- Eğitim Düzeyi Seçimi -->
+{% set _level_qs %}
+  {%- if view_mode == 'min_scores' -%}
+    {%- if period and period != 'all' %}&period={{ period | urlencode }}{% endif -%}
+    {%- if my_score %}&my_score={{ my_score | urlencode }}{% endif -%}
+    {%- if only_eligible %}&only_eligible=1{% endif -%}
+  {%- else -%}
+    {%- if province %}&province={{ province | urlencode }}{% endif -%}
+    {%- if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif -%}
+    {%- if q %}&q={{ q | urlencode }}{% endif -%}
+    {%- if general_only %}&general_only=1{% endif -%}
+    {%- if no_special %}&no_special=1{% endif -%}
+  {%- endif -%}
+{% endset %}
 <div class="tab-strip" role="tablist" aria-label="Eğitim düzeyi seçimi">
   {% for lv in overview.levels %}
-    <a href="/merkezi-atama?level={{ lv.code }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+    <a href="/merkezi-atama?level={{ lv.code }}&view={{ view_mode }}{{ _level_qs }}"
        class="tab-chip {% if level == lv.code %}active{% endif %}">
       <span>{{ lv.label }} ({{ lv.kpss_score_type }})</span>
       <span class="pill pill-neutral tab-count">{{ lv.position_count }}</span>
     </a>
   {% endfor %}
-  <a href="/merkezi-atama?level=all&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+  <a href="/merkezi-atama?level=all&view={{ view_mode }}{{ _level_qs }}"
      class="tab-chip {% if level == 'all' %}active{% endif %}">
     <span>Tümü</span>
     <span class="pill pill-neutral tab-count">{{ overview.total_positions }}</span>
@@ -67,7 +80,7 @@
      class="tab-chip {% if view_mode == 'positions' %}active{% endif %}">Kadrolar ({{ positions_page.total }})</a>
   <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
      class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
-  <a href="/merkezi-atama?level={{ level }}&view=min_scores{% if q %}&q={{ q | urlencode }}{% endif %}{% if my_score %}&my_score={{ my_score | urlencode }}{% endif %}{% if only_eligible %}&only_eligible=1{% endif %}"
+  <a href="/merkezi-atama?level={{ level }}&view=min_scores{% if period and period != 'all' %}&period={{ period | urlencode }}{% endif %}{% if my_score %}&my_score={{ my_score | urlencode }}{% endif %}{% if only_eligible %}&only_eligible=1{% endif %}"
      class="tab-chip {% if view_mode == 'min_scores' %}active{% endif %}">Taban Puanları ({{ min_scores_data.all_level_total }})</a>
   <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
 </div>
@@ -86,9 +99,22 @@
 
   <div class="filter-grid">
     <div class="filter-field filter-field-wide">
-      <label class="filter-label" for="kf-ms-q">Bölüm, Unvan, Nitelik Kodu veya Kurum Ara</label>
-      <input id="kf-ms-q" type="text" name="q" value="{{ q }}" class="input"
-             placeholder="Örn: Bilgisayar, Hemşire, 4001, Büro Yönetimi, TCDD..." maxlength="120" />
+      <label class="filter-label" for="kf-ms-dept">Bölüm / Unvan Seçin</label>
+      <select id="kf-ms-dept" name="department" class="select" data-auto-submit>
+        <option value="">Tüm Bölümler ({{ min_scores_data.all_level_total }})</option>
+        {% for opt in min_scores_data.department_options %}
+          <option value="{{ opt.id }}" {% if department == opt.id %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label class="filter-label" for="kf-ms-period">Atama Dönemi / Yıl</label>
+      <select id="kf-ms-period" name="period" class="select" data-auto-submit>
+        {% for po in min_scores_data.period_options %}
+          <option value="{{ po.key }}" {% if period == po.key %}selected{% endif %}>{{ po.label }}</option>
+        {% endfor %}
+      </select>
     </div>
 
     <div class="filter-field">
@@ -101,13 +127,13 @@
   <div class="filter-actions-row">
     <div class="filter-checks">
       <label class="filter-check">
-        <input type="checkbox" name="only_eligible" value="1" {% if only_eligible %}checked{% endif %} />
+        <input type="checkbox" name="only_eligible" value="1" {% if only_eligible %}checked{% endif %} data-auto-submit />
         <span>Sadece Puanımın Yettikleri</span>
       </label>
     </div>
     <div class="cta-row">
       <button type="submit" class="btn btn-primary btn-sm">Taban Puanlarını Filtrele</button>
-      {% if q or my_score or only_eligible %}
+      {% if department or (period and period != 'all') or my_score or only_eligible %}
         <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-outline btn-sm">Sıfırla</a>
       {% endif %}
       <a href="/kpss-puan-hesaplama" class="btn btn-soft btn-sm">Puanımı Hesapla</a>
@@ -119,17 +145,17 @@
   <div class="card calc-stat-card">
     <div class="inst-meta">Görüntülenen Bölüm / Unvan</div>
     <div class="calc-stat-val">{{ min_scores_data.total }}</div>
-    <div class="inst-meta">{{ min_scores_data.periods_label }}</div>
+    <div class="inst-meta">Baz dönem: {{ min_scores_data.active_period_label }}</div>
   </div>
   <div class="card calc-stat-card">
     <div class="inst-meta">En Düşük Taban</div>
     <div class="calc-stat-val" style="color:var(--accent);">{% if min_scores_data.lowest_min_score is not none %}{{ '%.2f' | format(min_scores_data.lowest_min_score) }}{% else %}—{% endif %}</div>
-    <div class="inst-meta">Seçili listede en erişilebilir</div>
+    <div class="inst-meta">{{ min_scores_data.active_period_label }} en erişilebilir</div>
   </div>
   <div class="card calc-stat-card">
     <div class="inst-meta">En Yüksek Taban</div>
     <div class="calc-stat-val">{% if min_scores_data.highest_min_score is not none %}{{ '%.2f' | format(min_scores_data.highest_min_score) }}{% else %}—{% endif %}</div>
-    <div class="inst-meta">En rekabetçi taban puan</div>
+    <div class="inst-meta">{{ min_scores_data.active_period_label }} en rekabetçi</div>
   </div>
   <div class="card calc-stat-card">
     <div class="inst-meta">Puan Karşılaştırması</div>
@@ -149,7 +175,7 @@
             <div class="pills-row" style="margin-bottom:6px;">
               <a href="/nitelik-kodu/{{ item.qual_code }}" class="qual-code-tag" title="{{ item.qual_code }} nitelik kodu detayı">{{ item.qual_code }}</a>
               <span class="pill pill-accent">KPSS {{ item.kpss_type }}</span>
-              <span class="pill pill-neutral">{{ item.period }}</span>
+              <span class="pill pill-neutral">{{ item.active_period_label }}</span>
               {% if item.match_status == 'eligible' %}
                 <span class="pill pill-pos">Puanınız Yeterli (+{{ '%.2f' | format(item.score_diff) }})</span>
               {% elif item.match_status == 'close' %}
@@ -162,9 +188,20 @@
             <div class="pos-card-sub"><strong>Unvan:</strong> {{ item.title }} · <strong>Örnek Kurumlar:</strong> {{ item.sample_institutions }}</div>
           </div>
           <div class="min-score-badge-box">
-            <div class="min-score-label">Taban Puanı</div>
+            <div class="min-score-label">{{ item.active_period_label }} Taban</div>
             <div class="min-score-val">{{ '%.2f' | format(item.min_score) }}</div>
             <div class="min-score-range">Tavan: {{ '%.2f' | format(item.max_score) }}</div>
+          </div>
+        </div>
+        <div class="min-score-history-wrap">
+          <div class="min-score-history-label">Yıllara Göre Taban Puanları (2023–2026)</div>
+          <div class="min-score-history-grid">
+            {% for h in item.history_list %}
+              <div class="min-score-hist-cell{% if h.is_selected %} is-active{% endif %}">
+                <div class="min-score-hist-period">{{ h.period }}</div>
+                <div class="min-score-hist-val">{{ '%.2f' | format(h.min) }}</div>
+              </div>
+            {% endfor %}
           </div>
         </div>
         {% if item.note %}

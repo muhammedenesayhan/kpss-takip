@@ -203,7 +203,7 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert r_manifest.json()["theme_color"] == "#B91C1C"
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v6" in r_sw.text
+            assert "kamu-firsat-web-v7" in r_sw.text
             assert r_sw.headers.get("service-worker-allowed") == "/"
 
             r_sec = client.get("/.well-known/security.txt")
