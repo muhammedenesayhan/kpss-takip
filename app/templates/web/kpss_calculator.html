@@ -4,9 +4,10 @@
   <div class="hero-kicker">Tüm Resmî Puan Türleri · 2020–2026 Karşılaştırmalı · Girişsiz &amp; Ücretsiz</div>
   <h1 class="hero-title">KPSS Puan Hesaplama Sistemi</h1>
   <p class="hero-desc">
-    Doğru ve yanlış sayılarınızı girin; <strong>P94</strong> (Ortaöğretim), <strong>P93</strong> (Ön Lisans), <strong>P1–P3</strong> (Lisans B), <strong>P10</strong> (Eğitim Bilimleri), <strong>P121</strong> (17 ÖABT branşı), <strong>P4–P48</strong> (tüm A Grubu) ve <strong>EKPSS</strong> puanlarınızın geçmiş sınav yıllarında kaç puan getireceğini anında karşılaştırın.
+    Doğru ve yanlış sayılarınızı girin; <strong>P94</strong> (Ortaöğretim), <strong>P93</strong> (Ön Lisans), <strong>P1–P3</strong> (Lisans B), <strong>P10</strong> (Eğitim Bilimleri), <strong>P121</strong> (17 ÖABT branşı), <strong>P4–P48</strong> (tüm A Grubu) ve <strong>EKPSS</strong> puanlarınızla birlikte <strong>tahminî sıralama ve yüzdelik diliminizi</strong> geçmiş sınav yıllarıyla anında karşılaştırın.
   </p>
   <div class="cta-row">
+    <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">Geçmiş Taban Puanları</a>
     <a href="/kpss-konulari" class="btn btn-soft btn-sm">KPSS Konuları &amp; Müfredatı</a>
     <a href="/ilanlar" class="btn btn-outline btn-sm">Güncel Kamu İlanları</a>
   </div>
@@ -67,8 +68,8 @@
   <div class="card">
     <div class="section-header" style="margin-bottom:10px;">
       <div>
-        <h2 class="section-title">Geçmiş Yıllara Göre Puan Karşılaştırması</h2>
-        <p class="section-sub" id="kf-calc-table-sub">Aynı netlerle geçmiş KPSS dönemlerinde elde edilen yaklaşık puanlar.</p>
+        <h2 class="section-title">Geçmiş Yıllara Göre Puan ve Tahminî Sıralama Karşılaştırması</h2>
+        <p class="section-sub" id="kf-calc-table-sub">Aynı netlerle geçmiş KPSS dönemlerinde elde edilen yaklaşık puanlar, sıralama aralığı ve yüzdelik dilim.</p>
       </div>
       <div class="filter-field" id="kf-calc-score-filter-wrap" style="min-width:210px;" hidden>
         <input id="kf-calc-score-filter" type="text" class="input" placeholder="Puan türü ara (ör. P48, vergi)..." aria-label="Puan türü ara" />
@@ -88,7 +89,7 @@
 
 <section class="section-block info-box">
   <strong>Hesaplama Metodolojisi ve Önemli Bilgilendirme:</strong>
-  Resmî KPSS puanları her sınav yılı sonunda adayların toplam net ortalamaları ve standart sapmaları kullanılarak ÖSYM tarafından hesaplanır. Bu sayfadaki <strong>2020–2026</strong> karşılaştırmaları yayımlanmış sınav istatistiklerine ve resmî ÖSYM test ağırlıklarına göre kalibre edilmiş <em>tahminî değerlerdir</em>; kesin puanınız için daima <a href="https://sonuc.osym.gov.tr" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a> esas alınmalıdır.
+  Resmî KPSS puanları ve sıralamalar her sınav yılı sonunda adayların toplam net ortalamaları, standart sapmaları ve sınava giren gerçek aday dağılımı kullanılarak ÖSYM tarafından hesaplanır. Bu sayfadaki <strong>2020–2026</strong> puan karşılaştırmaları ile <strong>tahminî sıralama aralıkları ve yüzdelik dilimler</strong>, yayımlanmış sınav istatistiklerine, aday hacimlerine ve resmî ÖSYM test ağırlıklarına göre kalibre edilmiş <em>tahminî değerlerdir</em>; kesin puan ve sıralamanız için daima <a href="https://sonuc.osym.gov.tr" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a> esas alınmalıdır.
 </section>
 
 <script id="kf-calc-config" type="application/json">{{ calc_config | tojson }}</script>
