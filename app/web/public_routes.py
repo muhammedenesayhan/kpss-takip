@@ -18,9 +18,14 @@ from app.core.config import get_api_settings
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
-from app.services.central_placement_service import CentralPlacementService
+from app.services.central_placement_service import (
+    CentralPlacementService,
+    parse_qualification_codes,
+)
+from app.services import institution_service as _institution_service
 from app.services.institution_service import (
     InstitutionService,
+    resolve_institution_category,
     resolve_institution_domain_and_logo,
 )
 from app.services.listing_service import ListingService
@@ -42,6 +47,40 @@ _CATEGORY_LABELS: dict[str, str] = {
     "gender_age": "Cinsiyet / Yaş",
     "special_condition": "Özel Şart",
 }
+
+_MONOGRAM_STOPWORDS = frozenset({"T.C.", "TC", "T", "C", "VE", "İLE", "ILE", "GENEL", "MÜDÜRLÜĞÜ", "MUDURLUGU"})
+
+
+def _tr_upper(text: str) -> str:
+    return text.replace("i", "İ").replace("ı", "I").upper()
+
+
+def _resolve_monogram(name: str) -> str:
+    """Kurum monogramını institution_service.resolve_institution_monogram varsa kullanır, yoksa baş harf üretir."""
+    fn = getattr(_institution_service, "resolve_institution_monogram", None)
+    if callable(fn):
+        try:
+            result = str(fn(name) or "").strip()
+            if result:
+                return result
+        except Exception:
+            pass
+
+    stripped = re.sub(r"\bT\.?\s*C\.?\b", " ", (name or "").strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(r"[^0-9A-Za-zÇĞİÖŞÜçğıöşü\s]+", " ", stripped)
+    tokens = [t for t in cleaned.split() if t and _tr_upper(t) not in _MONOGRAM_STOPWORDS]
+    if not tokens:
+        fallback = _tr_upper(re.sub(r"\s+", "", stripped or name or ""))
+        return fallback[:2] or "KF"
+    if len(tokens) == 1:
+        single = _tr_upper(tokens[0])
+        return single if len(single) <= 4 else single[:3]
+    initials = "".join(_tr_upper(t[0]) for t in tokens[:4])
+    return initials[:4] if initials else "KF"
+
+
+templates.env.globals["monogram_for"] = _resolve_monogram
+
 
 _GENERAL_CODE_LABELS: dict[str, str] = {
     "ortaogretim": "2001 (Düz Lise)",
@@ -140,28 +179,36 @@ def render_public_home_html(request: Request, db: Session) -> HTMLResponse:
 @public_router.get("/merkezi-atama", response_class=HTMLResponse)
 def public_central_placement(
     request: Request,
-    level: str = Query("ortaogretim"),
-    view: str = Query("positions"),
-    province: str = Query(""),
-    institution: str = Query(""),
-    code: str = Query(""),
+    level: str = Query("ortaogretim", max_length=24),
+    view: str = Query("positions", max_length=24),
+    province: str = Query("", max_length=64),
+    institution: str = Query("", max_length=160),
+    code: str = Query("", max_length=64),
+    qual_category: str = Query("", max_length=32),
     general_only: bool = Query(False),
     no_special: bool = Query(False),
-    q: str = Query(""),
+    q: str = Query("", max_length=120),
     page: int = Query(1, ge=1, le=500),
 ) -> HTMLResponse:
     norm_level = (level or "ortaogretim").strip().lower()
     if norm_level not in {"ortaogretim", "onlisans", "lisans", "all"}:
         norm_level = "ortaogretim"
     norm_view = "institutions" if (view or "").strip().lower() == "institutions" else "positions"
+    norm_qual_cat = (qual_category or "").strip().lower()
+    if norm_qual_cat not in _CATEGORY_LABELS:
+        norm_qual_cat = ""
+    selected_codes = parse_qualification_codes(code)
+    normalized_code = ",".join(selected_codes)
 
     svc = CentralPlacementService()
     overview = svc.get_overview()
+    popular_codes, all_level_codes = svc.get_filter_qualification_options(level=norm_level)
     positions_page = svc.list_positions(
         level=norm_level,
         institution=institution or None,
         province=province or None,
-        code=code or None,
+        code=normalized_code or None,
+        qual_category=norm_qual_cat or None,
         general_only=general_only,
         no_special=no_special,
         q=q or None,
@@ -171,7 +218,8 @@ def public_central_placement(
     institutions_page = svc.list_institutions(
         level=norm_level,
         province=province or None,
-        code=code or None,
+        code=normalized_code or None,
+        qual_category=norm_qual_cat or None,
         general_only=general_only,
         no_special=no_special,
         q=q or None,
@@ -196,7 +244,11 @@ def public_central_placement(
             "view_mode": norm_view,
             "province": province,
             "institution": institution,
-            "code": code,
+            "code": normalized_code,
+            "selected_codes": selected_codes,
+            "qual_category": norm_qual_cat,
+            "popular_codes": popular_codes,
+            "all_level_codes": all_level_codes,
             "general_only": general_only,
             "no_special": no_special,
             "q": q,
@@ -228,9 +280,9 @@ def public_central_guide(request: Request) -> HTMLResponse:
 @public_router.get("/nitelik-kodlari", response_class=HTMLResponse)
 def public_qualifications_list(
     request: Request,
-    level: str = Query("all"),
-    category: str = Query(""),
-    q: str = Query(""),
+    level: str = Query("all", max_length=24),
+    category: str = Query("", max_length=32),
+    q: str = Query("", max_length=120),
     page: int = Query(1, ge=1, le=500),
 ) -> HTMLResponse:
     norm_level = (level or "all").strip().lower()
@@ -352,6 +404,19 @@ def _render_listings_page(
         limit=20,
     )
 
+    inst_visual_cache: dict[str, dict[str, str]] = {}
+    listing_visuals: dict[int, dict[str, str]] = {}
+    for item in listings_page.items:
+        inst_name = item.institution or ""
+        if inst_name not in inst_visual_cache:
+            _, item_logo_url = resolve_institution_domain_and_logo(inst_name, [])
+            inst_visual_cache[inst_name] = {
+                "logo_url": item_logo_url,
+                "category": resolve_institution_category(inst_name),
+                "monogram": _resolve_monogram(inst_name),
+            }
+        listing_visuals[item.id] = inst_visual_cache[inst_name]
+
     ctx = _common_web_context(
         request,
         page_title="Güncel Kamu Personeli Alım İlanları ve Kurumlar (81 İl) — Kamu Fırsat",
@@ -374,6 +439,7 @@ def _render_listings_page(
             "provinces": list(PROVINCES_81),
             "institutions_page": institutions_page,
             "listings_page": listings_page,
+            "listing_visuals": listing_visuals,
         }
     )
     return templates.TemplateResponse(request, "web/listings.html", ctx)
@@ -382,12 +448,12 @@ def _render_listings_page(
 @public_router.get("/ilanlar", response_class=HTMLResponse)
 def public_listings(
     request: Request,
-    tab: str = Query("active"),
-    view: str = Query("institutions"),
-    city: str = Query(""),
-    institution: str = Query(""),
-    kpss_type: str = Query(""),
-    q: str = Query(""),
+    tab: str = Query("active", max_length=24),
+    view: str = Query("institutions", max_length=24),
+    city: str = Query("", max_length=64),
+    institution: str = Query("", max_length=160),
+    kpss_type: str = Query("", max_length=16),
+    q: str = Query("", max_length=120),
     page: int = Query(1, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
@@ -408,10 +474,10 @@ def public_listings(
 @public_router.get("/kurumlar", response_class=HTMLResponse)
 def public_institutions(
     request: Request,
-    tab: str = Query("active"),
-    city: str = Query(""),
-    kpss_type: str = Query(""),
-    q: str = Query(""),
+    tab: str = Query("active", max_length=24),
+    city: str = Query("", max_length=64),
+    kpss_type: str = Query("", max_length=16),
+    q: str = Query("", max_length=120),
     page: int = Query(1, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
@@ -569,6 +635,22 @@ def robots_txt() -> PlainTextResponse:
         content=body,
         status_code=200,
         headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@public_router.get("/.well-known/security.txt", response_class=PlainTextResponse)
+def security_txt() -> PlainTextResponse:
+    base = (get_api_settings().site_base_url or "https://kamu-firsat-api.onrender.com").rstrip("/")
+    body = (
+        "Contact: https://github.com/muhammedenesayhan/kpss-takip/security/advisories\n"
+        "Preferred-Languages: tr, en\n"
+        f"Canonical: {base}/.well-known/security.txt\n"
+        "Expires: 2027-12-31T23:59:59Z\n"
+    )
+    return PlainTextResponse(
+        content=body,
+        status_code=200,
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 

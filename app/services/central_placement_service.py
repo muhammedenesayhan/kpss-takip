@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
@@ -48,6 +49,24 @@ def _resolve_institution_visuals(institution_name: str) -> tuple[str, str, str]:
     domain, logo_url = resolve_institution_domain_and_logo(institution_name, [])
     category = resolve_institution_category(institution_name)
     return domain, logo_url, category
+
+
+_CODE_SPLIT_RE = re.compile(r"[\s,;]+")
+
+
+def parse_qualification_codes(code: str | None) -> list[str]:
+    """Virgül veya boşlukla ayrılmış nitelik kodlarını sırayı koruyarak tekilleştirir."""
+    raw = (code or "").strip()
+    if not raw:
+        return []
+    result: list[str] = []
+    seen: set[str] = set()
+    for token in _CODE_SPLIT_RE.split(raw):
+        cleaned = token.strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            result.append(cleaned)
+    return result
 
 
 class CentralPlacementService:
@@ -96,6 +115,7 @@ class CentralPlacementService:
         institution: str | None = None,
         province: str | None = None,
         code: str | None = None,
+        qual_category: str | None = None,
         general_only: bool = False,
         no_special: bool = False,
         q: str | None = None,
@@ -103,7 +123,8 @@ class CentralPlacementService:
         level_norm = (level or "").strip().lower() or None
         inst_low = tr_lower(institution.strip()) if institution and institution.strip() else None
         prov_low = tr_lower(province.strip()) if province and province.strip() else None
-        code_norm = (code or "").strip() or None
+        required_codes = parse_qualification_codes(code)
+        cat_norm = (qual_category or "").strip().lower() or None
         q_low = tr_lower(q.strip()) if q and q.strip() else None
 
         matched: list[dict[str, Any]] = []
@@ -115,7 +136,11 @@ class CentralPlacementService:
             if prov_low and tr_lower(pos.get("province", "")) != prov_low:
                 continue
             q_codes = pos.get("qualification_codes") or []
-            if code_norm and code_norm not in q_codes:
+            if required_codes and not all(c in q_codes for c in required_codes):
+                continue
+            if cat_norm and not any(
+                self._quals_raw.get(c, {}).get("category") == cat_norm for c in q_codes
+            ):
                 continue
             if general_only and not pos.get("is_general_education"):
                 continue
@@ -184,12 +209,44 @@ class CentralPlacementService:
             disclaimer=self._bundle.get("disclaimer") or INDEPENDENT_APP_DISCLAIMER,
         )
 
+    def get_filter_qualification_options(
+        self,
+        level: str = "all",
+    ) -> tuple[list[CentralQualificationDetail], list[CentralQualificationDetail]]:
+        """Seçili eğitim düzeyinde fiilen kullanılan nitelik kodlarını döndürür.
+
+        Dönüş: (popular_codes_top_12, all_level_codes) — (-position_count, code) sıralı.
+        """
+        level_norm = (level or "all").strip().lower() or "all"
+        level_counts: dict[str, int] = defaultdict(int)
+        for pos in self._positions_raw:
+            if level_norm != "all" and pos.get("level") != level_norm:
+                continue
+            for c in set(pos.get("qualification_codes") or []):
+                if c:
+                    level_counts[c] += 1
+
+        details: list[CentralQualificationDetail] = []
+        for code, count_in_level in level_counts.items():
+            if count_in_level <= 0:
+                continue
+            raw = self._quals_raw.get(code)
+            if raw is None:
+                continue
+            if int(raw.get("position_count") or 0) <= 0:
+                continue
+            details.append(CentralQualificationDetail(**raw))
+
+        details.sort(key=lambda item: (-item.position_count, item.code))
+        return details[:12], details
+
     def list_institutions(
         self,
         *,
         level: str | None = None,
         province: str | None = None,
         code: str | None = None,
+        qual_category: str | None = None,
         general_only: bool = False,
         no_special: bool = False,
         q: str | None = None,
@@ -200,6 +257,7 @@ class CentralPlacementService:
             level=level,
             province=province,
             code=code,
+            qual_category=qual_category,
             general_only=general_only,
             no_special=no_special,
             q=q,
@@ -271,6 +329,7 @@ class CentralPlacementService:
         institution: str | None = None,
         province: str | None = None,
         code: str | None = None,
+        qual_category: str | None = None,
         general_only: bool = False,
         no_special: bool = False,
         q: str | None = None,
@@ -282,6 +341,7 @@ class CentralPlacementService:
             institution=institution,
             province=province,
             code=code,
+            qual_category=qual_category,
             general_only=general_only,
             no_special=no_special,
             q=q,

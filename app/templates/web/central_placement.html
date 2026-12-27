@@ -4,7 +4,7 @@
   <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
   <h1 class="hero-title">ÖSYM KPSS-2026/2 Merkezi Atama Kadroları ve Nitelik Kodları</h1>
   <p class="hero-desc">
-    Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, <code>genel-bilgiler</code> kılavuzundaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
+    Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, kılavuzdaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
   </p>
   <div class="cta-row">
     <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler &amp; Başvuru Rehberi</a>
@@ -12,71 +12,149 @@
   </div>
 </section>
 
+{% set _qs_base %}
+  {%- if province %}&province={{ province | urlencode }}{% endif -%}
+  {%- if institution %}&institution={{ institution | urlencode }}{% endif -%}
+  {%- if code %}&code={{ code | urlencode }}{% endif -%}
+  {%- if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif -%}
+  {%- if general_only %}&general_only=1{% endif -%}
+  {%- if no_special %}&no_special=1{% endif -%}
+  {%- if q %}&q={{ q | urlencode }}{% endif -%}
+{% endset %}
+
 <!-- Eğitim Düzeyi Seçimi -->
 <div class="tab-strip" role="tablist" aria-label="Eğitim düzeyi seçimi">
   {% for lv in overview.levels %}
-    <a href="/merkezi-atama?level={{ lv.code }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+    <a href="/merkezi-atama?level={{ lv.code }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
        class="tab-chip {% if level == lv.code %}active{% endif %}">
       <span>{{ lv.label }} ({{ lv.kpss_score_type }})</span>
-      <span class="pill pill-neutral" style="padding:1px 6px;font-size:0.72rem;">{{ lv.position_count }}</span>
+      <span class="pill pill-neutral tab-count">{{ lv.position_count }}</span>
     </a>
   {% endfor %}
-  <a href="/merkezi-atama?level=all&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
+  <a href="/merkezi-atama?level=all&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}"
      class="tab-chip {% if level == 'all' %}active{% endif %}">
     <span>Tümü</span>
-    <span class="pill pill-neutral" style="padding:1px 6px;font-size:0.72rem;">{{ overview.total_positions }}</span>
+    <span class="pill pill-neutral tab-count">{{ overview.total_positions }}</span>
   </a>
 </div>
 
-<!-- Görünüm Modu (Kurumlar | Kadrolar | Kod Sözlüğü) -->
+<!-- Görünüm Modu (Kadrolar | Kurumlar | Kod Sözlüğü) -->
 <div class="tab-strip">
-  <a href="/merkezi-atama?level={{ level }}&view=positions{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+  <a href="/merkezi-atama?level={{ level }}&view=positions{{ _qs_base }}"
      class="tab-chip {% if view_mode == 'positions' %}active{% endif %}">Kadrolar ({{ positions_page.total }})</a>
-  <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+  <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
      class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
   <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
 </div>
 
-<!-- Filtre Çubuğu -->
-<form action="/merkezi-atama" method="get" class="card filter-bar" style="padding:12px;">
+<!-- Gelişmiş Arama ve Nitelik Kodu Filtre Paneli -->
+<form id="kf-central-filter-form" action="/merkezi-atama" method="get" class="card filter-panel">
   <input type="hidden" name="level" value="{{ level }}" />
   <input type="hidden" name="view" value="{{ view_mode }}" />
-  {% if code %}<input type="hidden" name="code" value="{{ code }}" />{% endif %}
   {% if institution %}<input type="hidden" name="institution" value="{{ institution }}" />{% endif %}
 
-  <input type="text" name="q" value="{{ q }}" class="input input-search"
-         placeholder="Kurum, unvan, il, ÖSYM kodu (102010101) veya nitelik kodu/anlamı ara..." aria-label="Kadro ara" />
+  <div class="filter-grid">
+    <div class="filter-field filter-field-wide">
+      <label class="filter-label" for="kf-filter-q">Arama</label>
+      <input id="kf-filter-q" type="text" name="q" value="{{ q }}" class="input"
+             placeholder="Kurum, unvan, il, ÖSYM kodu (102010101)..." maxlength="120" />
+    </div>
 
-  <select name="province" class="select" aria-label="İl filtresi" onchange="this.form.submit()">
-    <option value="">Tüm İller (81 İl)</option>
-    {% for prov in overview.provinces %}
-      <option value="{{ prov }}" {% if province == prov %}selected{% endif %}>{{ prov }}</option>
-    {% endfor %}
-  </select>
+    <div class="filter-field">
+      <label class="filter-label" for="kf-filter-province">İl</label>
+      <select id="kf-filter-province" name="province" class="select" data-auto-submit>
+        <option value="">Tüm İller (81 İl)</option>
+        {% for prov in overview.provinces %}
+          <option value="{{ prov }}" {% if province == prov %}selected{% endif %}>{{ prov }}</option>
+        {% endfor %}
+      </select>
+    </div>
 
-  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;">
-    <input type="checkbox" name="general_only" value="1" {% if general_only %}checked{% endif %} onchange="this.form.submit()" />
-    <span>Sadece {{ general_code_label }}</span>
-  </label>
+    <div class="filter-field">
+      <label class="filter-label" for="kf-filter-code">Nitelik Kodu (çoklu için virgülle)</label>
+      <input id="kf-filter-code" type="text" name="code" value="{{ code }}" class="input"
+             list="kf-qual-datalist" placeholder="Örn: 2001, 7348" maxlength="64" autocomplete="off" />
+      <datalist id="kf-qual-datalist">
+        {% for opt in all_level_codes %}
+          <option value="{{ opt.code }}">{{ opt.code }} — {{ opt.summary[:72] }}{% if opt.summary | length > 72 %}…{% endif %}</option>
+        {% endfor %}
+      </datalist>
+    </div>
 
-  <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;">
-    <input type="checkbox" name="no_special" value="1" {% if no_special %}checked{% endif %} onchange="this.form.submit()" />
-    <span>Özel Şartsız</span>
-  </label>
+    <div class="filter-field">
+      <label class="filter-label" for="kf-filter-qual-cat">Nitelik Kategorisi</label>
+      <select id="kf-filter-qual-cat" name="qual_category" class="select" data-auto-submit>
+        <option value="">Tüm Kategoriler</option>
+        {% for cat_key, cat_label in category_labels.items() %}
+          <option value="{{ cat_key }}" {% if qual_category == cat_key %}selected{% endif %}>{{ cat_label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
 
-  <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
-  {% if province or institution or code or general_only or no_special or q %}
-    <a href="/merkezi-atama?level={{ level }}&view={{ view_mode }}" class="btn btn-outline btn-sm">Sıfırla</a>
+  <div class="filter-actions-row">
+    <div class="filter-checks">
+      <label class="filter-check">
+        <input type="checkbox" name="general_only" value="1" {% if general_only %}checked{% endif %} data-auto-submit />
+        <span>Sadece {{ general_code_label }}</span>
+      </label>
+      <label class="filter-check">
+        <input type="checkbox" name="no_special" value="1" {% if no_special %}checked{% endif %} data-auto-submit />
+        <span>Özel Şartsız</span>
+      </label>
+    </div>
+    <div class="cta-row">
+      <button type="submit" class="btn btn-primary btn-sm">Filtrele</button>
+      {% if province or institution or code or qual_category or general_only or no_special or q %}
+        <a href="/merkezi-atama?level={{ level }}&view={{ view_mode }}" class="btn btn-outline btn-sm">Sıfırla</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if popular_codes %}
+    <div class="quick-codes-section">
+      <span class="quick-codes-label">Popüler Kodlar:</span>
+      <div class="quick-code-chips">
+        {% for qc in popular_codes %}
+          {% set is_sel = qc.code in selected_codes %}
+          <button type="button"
+                  class="quick-code-chip{% if is_sel %} active{% endif %}"
+                  data-toggle-qual-code="{{ qc.code }}"
+                  title="{{ qc.summary }}"
+                  aria-pressed="{{ 'true' if is_sel else 'false' }}">
+            <span>{{ qc.code }}</span>
+            <span class="quick-code-count">{{ qc.position_count }}</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
   {% endif %}
 </form>
 
-{% if institution or code %}
-  <div class="pills-row" style="margin-bottom:12px;">
+{% if institution or selected_codes or qual_category %}
+  <div class="pills-row active-filters-row">
     {% if institution %}
-      <span class="pill pill-accent">Kurum: {{ institution }}</span>
+      <a class="pill pill-accent filter-dismiss"
+         href="/merkezi-atama?level={{ level }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+        Kurum: {{ institution }} <span aria-hidden="true">×</span>
+      </a>
     {% endif %}
-    {% if code %}
-      <span class="pill pill-accent">Nitelik Kodu: {{ code }}</span>
+    {% for sc in selected_codes %}
+      {% set ns = namespace(rest=[]) %}
+      {% for other in selected_codes %}
+        {% if other != sc %}{% set ns.rest = ns.rest + [other] %}{% endif %}
+      {% endfor %}
+      {% set next_code = ns.rest | join(',') %}
+      <a class="pill pill-accent filter-dismiss"
+         href="/merkezi-atama?level={{ level }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if next_code %}&code={{ next_code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+        Kod: {{ sc }} <span aria-hidden="true">×</span>
+      </a>
+    {% endfor %}
+    {% if qual_category %}
+      <a class="pill pill-accent filter-dismiss"
+         href="/merkezi-atama?level={{ level }}&view={{ view_mode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+        Kategori: {{ category_labels.get(qual_category, qual_category) }} <span aria-hidden="true">×</span>
+      </a>
     {% endif %}
   </div>
 {% endif %}
@@ -87,11 +165,11 @@
   {% if institutions_page["items"] %}
     <div class="grid-3">
       {% for inst in institutions_page["items"] %}
-        <a href="/merkezi-atama?level={{ level }}&view=positions&institution={{ inst.institution | urlencode }}"
-           class="card card-interactive" style="text-decoration:none;color:inherit;">
+        <a href="/merkezi-atama?level={{ level }}&view=positions&institution={{ inst.institution | urlencode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
+           class="card card-interactive inst-card-link">
           <div class="inst-head">
-            {{ render_inst_logo(inst.institution, inst.logo_url) }}
-            <div style="min-width:0;flex:1;">
+            {{ render_inst_logo(inst.institution, inst.logo_url, category=inst.institution_category | default('public'), monogram=monogram_for(inst.institution)) }}
+            <div class="pos-card-heading">
               <h2 class="inst-title">{{ inst.institution }}</h2>
               <p class="inst-meta">
                 {{ inst.position_count }} kadro · <strong>{{ inst.total_quota }} kontenjan</strong>
@@ -117,52 +195,54 @@
   {% endif %}
 {% else %}
   {% if positions_page["items"] %}
-    <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="cards-stack">
       {% for pos in positions_page["items"] %}
-        <article class="card card-interactive" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
-          <div class="inst-head" style="justify-content:space-between;">
-            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1;">
-              {{ render_inst_logo(pos.institution, pos.logo_url) }}
-              <div style="min-width:0;flex:1;">
-                <div class="pills-row" style="margin-bottom:5px;">
-                  <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
-                  <span class="pill pill-pos">{{ pos.quota }} Kontenjan</span>
-                  {% if pos.is_general_education %}
-                    <span class="pill pill-pos">Düz Mezun (2001/3001/4001)</span>
-                  {% endif %}
-                  <span class="pill pill-neutral">{{ pos.employment_type }}</span>
-                </div>
-                <h2 class="inst-title" style="font-size:1.02rem;">{{ pos.title }}</h2>
-                <p class="inst-meta">
-                  <strong>{{ pos.institution }}</strong> · {{ pos.province }} / {{ pos.district or 'Merkez' }}
-                  {% if pos.unit_name and pos.unit_name != '-' %} · {{ pos.unit_name }}{% endif %}
-                </p>
-              </div>
+        <article class="card card-interactive pos-card" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
+          <div class="pos-card-top">
+            {{ render_inst_logo(pos.institution, pos.logo_url, category=pos.institution_category | default('public'), monogram=monogram_for(pos.institution)) }}
+            <div class="pos-card-heading">
+              <div class="pos-card-inst">{{ pos.institution }}</div>
+              <h2 class="pos-card-title">{{ pos.title }}</h2>
+              {% if pos.unit_name and pos.unit_name != '-' %}
+                <div class="pos-card-sub">{{ pos.unit_name }}</div>
+              {% endif %}
             </div>
+            <span class="pill pill-pos pos-quota-pill">{{ pos.quota }} Kontenjan</span>
+          </div>
 
-            <div class="cta-row" style="flex-shrink:0;">
-              <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">
-                Kod: {{ pos.osym_code }} (Kopyala)
-              </button>
-              <button type="button" class="btn btn-outline btn-sm"
-                      data-fav-toggle data-fav-kind="central" data-fav-id="{{ pos.osym_code }}"
-                      data-fav-inst="{{ pos.institution }}" data-fav-title="{{ pos.title }}" data-fav-prov="{{ pos.province }}">
-                ☆ Kaydet
-              </button>
-              <button type="button" class="btn btn-primary btn-sm" data-central-open-btn>
-                Belgeler &amp; Detay
-              </button>
-            </div>
+          <div class="pills-row pos-meta-pills">
+            <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
+            <span class="pill pill-code">ÖSYM {{ pos.osym_code }}</span>
+            <span class="pill pill-neutral">📍 {{ pos.province }} / {{ pos.district or 'Merkez' }}</span>
+            {% if pos.employment_type %}<span class="pill pill-neutral">{{ pos.employment_type }}</span>{% endif %}
+            {% if pos.is_general_education %}
+              <span class="pill pill-pos">Düz Mezun</span>
+            {% endif %}
           </div>
 
           <!-- Tek Tek Nitelik Kodları ve Anlamları -->
           <div class="qual-mini-list">
             {% for q_item in pos.qualifications %}
+              {% set is_warn = q_item.category in ['certificate', 'driver_license', 'security', 'special_condition'] %}
               <div class="qual-mini-row">
-                <a href="/nitelik-kodu/{{ q_item.code }}" class="qual-code-tag" title="{{ q_item.code }} nitelik kodu detayı">{{ q_item.code }}</a>
+                <a href="/nitelik-kodu/{{ q_item.code }}" class="qual-code-tag{% if is_warn %} warn{% endif %}" title="{{ q_item.code }} nitelik kodu detayı">{{ q_item.code }}</a>
                 <span>{{ q_item.summary }}</span>
               </div>
             {% endfor %}
+          </div>
+
+          <div class="pos-card-footer">
+            <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">
+              Kod Kopyala
+            </button>
+            <button type="button" class="btn btn-outline btn-sm"
+                    data-fav-toggle data-fav-kind="central" data-fav-id="{{ pos.osym_code }}"
+                    data-fav-inst="{{ pos.institution }}" data-fav-title="{{ pos.title }}" data-fav-prov="{{ pos.province }}">
+              ☆ Kaydet
+            </button>
+            <button type="button" class="btn btn-primary btn-sm pos-detail-btn" data-central-open-btn>
+              Belgeler &amp; Detay →
+            </button>
           </div>
         </article>
       {% endfor %}
@@ -174,14 +254,14 @@
       <nav class="pagination" aria-label="Sayfalama">
         {% if cur_page > 1 %}
           <a class="btn btn-outline btn-sm"
-             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page - 1 }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page - 1 }}{{ _qs_base }}">
             ← Önceki
           </a>
         {% endif %}
         <span class="inst-meta">Sayfa {{ cur_page }} / {{ total_pages }} ({{ positions_page.total }} kadro)</span>
         {% if positions_page.has_next %}
           <a class="btn btn-outline btn-sm"
-             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page + 1 }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if institution %}&institution={{ institution | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}">
+             href="/merkezi-atama?level={{ level }}&view={{ view_mode }}&page={{ cur_page + 1 }}{{ _qs_base }}">
             Sonraki →
           </a>
         {% endif %}

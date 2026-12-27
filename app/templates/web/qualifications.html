@@ -8,13 +8,13 @@
   </p>
   <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
     <input type="text" name="q" value="{{ q }}" class="input input-search" placeholder="Kod numarası (ör. 2001, 6225, 7348) veya kelime (şoför, aşçılık) ara..." />
-    <select name="level" class="select" onchange="this.form.submit()">
+    <select name="level" class="select" data-auto-submit>
       <option value="all" {% if level == 'all' %}selected{% endif %}>Tüm Düzeyler</option>
       <option value="ortaogretim" {% if level == 'ortaogretim' %}selected{% endif %}>Ortaöğretim (2xxx)</option>
       <option value="onlisans" {% if level == 'onlisans' %}selected{% endif %}>Ön Lisans (3xxx)</option>
       <option value="lisans" {% if level == 'lisans' %}selected{% endif %}>Lisans (4xxx)</option>
     </select>
-    <select name="category" class="select" onchange="this.form.submit()">
+    <select name="category" class="select" data-auto-submit>
       <option value="" {% if not category %}selected{% endif %}>Tüm Kategoriler</option>
       <option value="education" {% if category == 'education' %}selected{% endif %}>Eğitim</option>
       <option value="certificate" {% if category == 'certificate' %}selected{% endif %}>Sertifika</option>
@@ -38,7 +38,7 @@
     <article class="card">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;">
         <div class="pills-row">
-          <a href="/nitelik-kodu/{{ item.code }}" class="qual-code-tag">{{ item.code }}</a>
+          <a href="/nitelik-kodu/{{ item.code }}" class="qual-code-tag{% if item.category in ['certificate', 'driver_license', 'security', 'special_condition'] %} warn{% endif %}">{{ item.code }}</a>
           <span class="pill pill-neutral">{{ category_labels.get(item.category, 'Özel Şart') }}</span>
           {% if item.position_count > 0 %}
             <span class="pill pill-pos">{{ item.position_count }} kadroda geçiyor</span>

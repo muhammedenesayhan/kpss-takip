@@ -46,26 +46,29 @@
 <section class="section-block">
   <h2 class="section-title" style="margin-bottom:10px;">{{ qual.code }} Kodunu İsteyen KPSS-2026/2 Kadroları ({{ positions_total }})</h2>
   {% if positions %}
-    <div style="display:flex;flex-direction:column;gap:10px;">
+    <div class="cards-stack">
       {% for pos in positions %}
-        <article class="card card-interactive" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
-          <div class="inst-head" style="justify-content:space-between;">
-            <div style="display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1;">
-              {{ render_inst_logo(pos.institution, pos.logo_url, small=True) }}
-              <div style="min-width:0;flex:1;">
-                <div class="pills-row" style="margin-bottom:4px;">
-                  <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
-                  <span class="pill pill-pos">{{ pos.quota }} Kontenjan</span>
-                  <span class="pill pill-neutral">{{ pos.province }} / {{ pos.district or 'Merkez' }}</span>
-                </div>
-                <strong>{{ pos.title }}</strong>
-                <div class="inst-meta">{{ pos.institution }}</div>
-              </div>
+        <article class="card card-interactive pos-card" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
+          <div class="pos-card-top">
+            {{ render_inst_logo(pos.institution, pos.logo_url, category=pos.institution_category | default('public'), monogram=monogram_for(pos.institution)) }}
+            <div class="pos-card-heading">
+              <div class="pos-card-inst">{{ pos.institution }}</div>
+              <h3 class="pos-card-title">{{ pos.title }}</h3>
             </div>
-            <div class="cta-row">
-              <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">Kod: {{ pos.osym_code }}</button>
-              <button type="button" class="btn btn-primary btn-sm" data-central-open-btn>Detay</button>
-            </div>
+            <span class="pill pill-pos pos-quota-pill">{{ pos.quota }} Kontenjan</span>
+          </div>
+          <div class="pills-row pos-meta-pills">
+            <span class="pill pill-accent">KPSS {{ pos.kpss_score_type }}</span>
+            <span class="pill pill-code">ÖSYM {{ pos.osym_code }}</span>
+            <span class="pill pill-neutral">📍 {{ pos.province }} / {{ pos.district or 'Merkez' }}</span>
+            {% if pos.employment_type %}<span class="pill pill-neutral">{{ pos.employment_type }}</span>{% endif %}
+          </div>
+          <div class="pos-card-footer">
+            <button type="button" class="btn btn-soft btn-sm" data-copy-code="{{ pos.osym_code }}">Kod Kopyala</button>
+            <button type="button" class="btn btn-outline btn-sm"
+                    data-fav-toggle data-fav-kind="central" data-fav-id="{{ pos.osym_code }}"
+                    data-fav-inst="{{ pos.institution }}" data-fav-title="{{ pos.title }}" data-fav-prov="{{ pos.province }}">☆ Kaydet</button>
+            <button type="button" class="btn btn-primary btn-sm pos-detail-btn" data-central-open-btn>Belgeler &amp; Detay →</button>
           </div>
         </article>
       {% endfor %}

@@ -26,6 +26,12 @@ from app.core.database import get_db, init_db
 from app.core.exceptions import _error_payload, register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.core.rate_limit import RateLimiter, RateLimitStore, build_rate_limit_store
+from app.core.security_middleware import (
+    build_content_security_policy,
+    check_request_limits,
+    is_suspicious_scanner_path,
+    validate_host_header,
+)
 from app.scheduler import start_scheduler, stop_scheduler
 from app.schemas.common import ApiRootResponse
 from app.schemas.health import HealthResponse
@@ -73,6 +79,14 @@ def _apply_security_headers(response, *, path: str, api_prefix: str, is_producti
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["Content-Security-Policy"] = build_content_security_policy(
+        path=path,
+        api_prefix=api_prefix,
+        is_production=is_production,
+    )
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
 
     sensitive_prefixes = (
         f"{api_prefix}/auth",
@@ -82,6 +96,11 @@ def _apply_security_headers(response, *, path: str, api_prefix: str, is_producti
         f"{api_prefix}/preferences",
         f"{api_prefix}/devices",
         f"{api_prefix}/notifications",
+        "/dashboard",
+        "/sources",
+        "/listing/",
+        "/email-preview",
+        "/actions/",
     )
     if path.startswith(sensitive_prefixes):
         response.headers["Cache-Control"] = "no-store"
@@ -144,23 +163,69 @@ def create_app(
         token = request_id_ctx.set(req_id)
         started = time.perf_counter()
         try:
-            rl_decision = rate_limiter.evaluate(request)
-            if rl_decision is not None and not rl_decision.allowed:
+            raw_path_bytes = request.scope.get("raw_path") or b""
+            raw_path_str = (
+                raw_path_bytes.decode("latin-1", errors="ignore")
+                if isinstance(raw_path_bytes, (bytes, bytearray))
+                else str(raw_path_bytes)
+            )
+            limit_err = check_request_limits(
+                request,
+                max_body_bytes=cfg.max_request_body_bytes,
+                max_url_length=cfg.max_url_length,
+            )
+            if limit_err is not None:
+                err_status, err_code, err_msg = limit_err
                 response = JSONResponse(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    status_code=err_status,
                     content=_error_payload(
-                        code="RATE_LIMIT_EXCEEDED",
-                        message="Çok fazla istek gönderildi. Lütfen kısa bir süre sonra tekrar deneyin.",
+                        code=err_code,
+                        message=err_msg,
                         request_id=req_id,
                     ),
                 )
-                for h_key, h_val in rl_decision.headers().items():
-                    response.headers[h_key] = h_val
+            elif is_suspicious_scanner_path(request.url.path) or (
+                raw_path_str and is_suspicious_scanner_path(raw_path_str)
+            ):
+                response = JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content=_error_payload(
+                        code="NOT_FOUND",
+                        message="İstenen kaynak bulunamadı.",
+                        request_id=req_id,
+                    ),
+                )
+            elif not validate_host_header(
+                request.headers.get("host", ""),
+                cfg.allowed_hosts,
+                is_production=cfg.is_production,
+            ):
+                response = JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content=_error_payload(
+                        code="INVALID_HOST",
+                        message="Geçersiz Host başlığı.",
+                        request_id=req_id,
+                    ),
+                )
             else:
-                response = await call_next(request)
-                if rl_decision is not None:
+                rl_decision = rate_limiter.evaluate(request)
+                if rl_decision is not None and not rl_decision.allowed:
+                    response = JSONResponse(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        content=_error_payload(
+                            code="RATE_LIMIT_EXCEEDED",
+                            message="Çok fazla istek gönderildi. Lütfen kısa bir süre sonra tekrar deneyin.",
+                            request_id=req_id,
+                        ),
+                    )
                     for h_key, h_val in rl_decision.headers().items():
                         response.headers[h_key] = h_val
+                else:
+                    response = await call_next(request)
+                    if rl_decision is not None:
+                        for h_key, h_val in rl_decision.headers().items():
+                            response.headers[h_key] = h_val
 
             elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
             response.headers["X-Request-ID"] = req_id

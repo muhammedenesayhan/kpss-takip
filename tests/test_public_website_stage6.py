@@ -101,6 +101,10 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert r_home.status_code == 200
             assert "text/html" in r_home.headers["content-type"]
             assert "Kamu Fırsat" in r_home.text
+            assert 'data-theme="light" data-palette="crimson"' in r_home.text
+            assert '<meta name="theme-color" content="#B91C1C" />' in r_home.text
+            assert "prefers-color-scheme: dark" not in r_home.text
+            assert "onerror=" not in r_home.text.lower()
             assert "KPSS Ortaöğretim" in r_home.text
             assert "KPSS-2026/2" in r_home.text
             assert "SAĞLIK BAKANLIĞI" in r_home.text
@@ -123,6 +127,29 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert r_central.status_code == 200
             assert "102010101" in r_central.text
             assert "DESTEK PERSONELİ" in r_central.text
+            assert 'name="code"' in r_central.text
+            assert 'name="qual_category"' in r_central.text
+            assert 'id="kf-qual-datalist"' in r_central.text
+            assert "data-toggle-qual-code=" in r_central.text
+            assert "onerror=" not in r_central.text.lower()
+
+            # 4b) Çoklu nitelik kodu (2001,7348) ve kategori (certificate) filtreleme
+            r_multi = client.get("/merkezi-atama?level=ortaogretim&view=positions&code=2001,7348")
+            assert r_multi.status_code == 200
+            assert "Kod: 2001" in r_multi.text
+            assert "Kod: 7348" in r_multi.text
+            assert "DESTEK PERSONELİ" in r_multi.text
+            assert "seçili filtrelere uygun" not in r_multi.text.lower()
+
+            r_cert = client.get("/merkezi-atama?level=all&view=positions&qual_category=certificate")
+            assert r_cert.status_code == 200
+            assert "Kategori: Sertifika" in r_cert.text
+            assert "seçili filtrelere uygun" not in r_cert.text.lower()
+            assert "onerror=" not in r_cert.text.lower()
+
+            # 4c) Aşırı uzun query parametreleri 422 ile sınırlandırılmalı
+            assert client.get(f"/merkezi-atama?q={'a' * 121}").status_code == 422
+            assert client.get(f"/merkezi-atama?code={'1' * 65}").status_code == 422
 
             r_guide = client.get("/merkezi-atama/rehber")
             assert r_guide.status_code == 200
@@ -137,19 +164,24 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             assert r_qual_detail.status_code == 200
             assert "7348 Nitelik Kodu Nedir?" in r_qual_detail.text
             assert "DESTEK PERSONELİ" in r_qual_detail.text
+            assert "onerror=" not in r_qual_detail.text.lower()
 
             r_listings = client.get("/ilanlar?view=listings")
             assert r_listings.status_code == 200
             assert "Sağlık Bakanlığı Destek Personeli Alımı" in r_listings.text
+            assert "inst-logo-box" in r_listings.text
+            assert "onerror=" not in r_listings.text.lower()
 
             r_kurumlar = client.get("/kurumlar")
             assert r_kurumlar.status_code == 200
             assert "SAĞLIK BAKANLIĞI" in r_kurumlar.text
+            assert "onerror=" not in r_kurumlar.text.lower()
 
             r_detail = client.get(f"/ilan/{listing_id}")
             assert r_detail.status_code == 200
             assert "https://www.saglik.gov.tr/duyuru/123" in r_detail.text
             assert '"@type":"JobPosting"' in r_detail.text.replace(" ", "")
+            assert "onerror=" not in r_detail.text.lower()
 
             # 5) Olmayan kayıtlar temiz 404 dönmeli
             assert client.get("/ilan/999999").status_code == 404
@@ -161,10 +193,19 @@ def test_public_website_routes_no_login_required_while_admin_dashboard_remains_p
             r_png = client.get("/static/icons/icon-192.png")
             assert r_png.status_code == 200
             assert r_png.content.startswith(b"\x89PNG\r\n\x1a\n")
-            assert client.get("/manifest.webmanifest").status_code == 200
+            r_manifest = client.get("/manifest.webmanifest")
+            assert r_manifest.status_code == 200
+            assert r_manifest.json()["theme_color"] == "#B91C1C"
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
+            assert "kamu-firsat-web-v2" in r_sw.text
             assert r_sw.headers.get("service-worker-allowed") == "/"
+
+            r_sec = client.get("/.well-known/security.txt")
+            assert r_sec.status_code == 200
+            assert "Contact: https://github.com/muhammedenesayhan/kpss-takip/security/advisories" in r_sec.text
+            assert "Canonical: https://kamu-firsat-api.onrender.com/.well-known/security.txt" in r_sec.text
+            assert "Expires: 2027-12-31T23:59:59Z" in r_sec.text
 
             r_robots = client.get("/robots.txt")
             assert r_robots.status_code == 200
