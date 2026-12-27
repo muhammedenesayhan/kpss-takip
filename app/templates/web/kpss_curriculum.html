@@ -22,6 +22,7 @@
 <!-- Grup Filtre Sekmeleri ve Arama -->
 <div class="tab-strip" id="kf-curr-tabs" role="tablist" aria-label="Müfredat grubu">
   <button type="button" class="tab-chip active" data-curr-group="all">Tümü ({{ curriculum.total_topics }})</button>
+  <button type="button" class="tab-chip" data-curr-group="b_grubu">Lise / Ön Lisans / Lisans B (GY + GK)</button>
   {% for grp in curriculum.groups %}
     <button type="button" class="tab-chip" data-curr-group="{{ grp.id }}">{{ grp.label }} ({{ grp.badge }})</button>
   {% endfor %}

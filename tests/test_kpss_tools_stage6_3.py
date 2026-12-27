@@ -208,6 +208,10 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             for section in ("Genel Yetenek", "Genel Kültür", "Eğitim Bilimleri", "Alan Bilgisi"):
                 assert section in r_curr.text
             assert 'class="topic-checkbox"' in r_curr.text
+            assert 'data-curr-group="b_grubu"' in r_curr.text
+            r_css = client.get("/static/css/kamufirsat.css")
+            assert r_css.status_code == 200
+            assert "[hidden]" in r_css.text and "display: none !important;" in r_css.text
             assert "onclick=" not in r_curr.text.lower()
             assert "onchange=" not in r_curr.text.lower()
             assert "onerror=" not in r_curr.text.lower()
@@ -218,7 +222,7 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             assert "kf_kpss_progress_v1" in r_js.text
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v4" in r_sw.text
+            assert "kamu-firsat-web-v5" in r_sw.text
             assert "/static/js/kpss_tools.js" in r_sw.text
 
             # 5) Sitemap yeni URL'leri içermeli, OpenAPI tam 41 yol kalmalı
