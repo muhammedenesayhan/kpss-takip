@@ -384,10 +384,15 @@
   }
 
   /* ---- Interactive Merkezi Atama Position Detail Modal ---- */
-  function openCentralPositionModal(pos) {
+  function openCentralPositionModal(pos, triggerEl) {
     var modal = document.getElementById("kf-central-modal");
     var body = document.getElementById("kf-central-modal-body");
     if (!modal || !body || !pos) return;
+
+    var periodWrap = triggerEl && triggerEl.closest ? triggerEl.closest("[data-period-ended]") : null;
+    var isPeriodOpen = periodWrap ? periodWrap.getAttribute("data-period-ended") === "0" : false;
+    var resultsUrl = periodWrap ? (periodWrap.getAttribute("data-results-url") || "").trim() : "";
+    var applyUrl = (periodWrap && periodWrap.getAttribute("data-apply-url")) || "https://ais.osym.gov.tr";
 
     var qHtml = "";
     var quals = pos.qualifications || [];
@@ -423,16 +428,26 @@
     var cMap = readFavMap(FAV_CENTRAL_KEY);
     var isSaved = Boolean(cMap[pos.osym_code]);
 
+    var statusPill = isPeriodOpen ? "" : '<span class="pill pill-warn">Sona Erdi · Arşiv</span>';
+    var codeLabel = isPeriodOpen ? "ÖSYM Tercih Kodu" : "ÖSYM Kadro Kodu";
+    var footerCtas = isPeriodOpen
+      ? '<a href="' + escapeHtml(applyUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS\'te Tercih Yap</a>' +
+        '<a href="/merkezi-atama/rehber" class="btn btn-outline">Gerekli Belgeler Rehberi</a>'
+      : '<a href="/merkezi-atama?view=min_scores" class="btn btn-primary">Taban Puanları</a>' +
+        (resultsUrl ? '<a href="' + escapeHtml(resultsUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-soft">ÖSYM Sonuç Sistemi</a>' : "") +
+        '<a href="/merkezi-atama/rehber" class="btn btn-outline">Gerekli Belgeler Rehberi</a>';
+
     body.innerHTML =
       '<div class="pills-row" style="margin-bottom:8px;">' +
       '<span class="pill pill-accent">KPSS ' + escapeHtml(pos.kpss_score_type) + "</span>" +
       '<span class="pill pill-pos">' + escapeHtml(pos.quota) + " Kontenjan</span>" +
       '<span class="pill pill-neutral">' + escapeHtml(pos.employment_type || "") + "</span>" +
+      statusPill +
       "</div>" +
       '<h2 style="margin:0 0 4px;font-size:1.15rem;">' + escapeHtml(pos.title) + "</h2>" +
       '<p style="margin:0 0 12px;color:var(--text-secondary);font-weight:600;">' + escapeHtml(pos.institution) + "</p>" +
       '<div class="info-box" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
-      '<div><div style="font-size:0.78rem;color:var(--text-muted);">ÖSYM Tercih Kodu</div><strong style="font-size:1.12rem;font-family:monospace;">' + escapeHtml(pos.osym_code) + "</strong></div>" +
+      '<div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(codeLabel) + '</div><strong style="font-size:1.12rem;font-family:monospace;">' + escapeHtml(pos.osym_code) + "</strong></div>" +
       '<div class="cta-row">' +
       '<button type="button" class="btn btn-soft btn-sm" data-copy-code="' + escapeHtml(pos.osym_code) + '">Kodu Kopyala</button>' +
       '<button type="button" class="btn btn-outline btn-sm" data-fav-toggle data-fav-kind="central" data-fav-id="' + escapeHtml(pos.osym_code) + '" data-fav-inst="' + escapeHtml(pos.institution) + '" data-fav-title="' + escapeHtml(pos.title) + '" data-fav-prov="' + escapeHtml(pos.province) + '">' + (isSaved ? "★ Kayıtlı" : "☆ Kaydet") + "</button>" +
@@ -448,8 +463,7 @@
       '<h3 style="margin:12px 0 8px;font-size:1rem;">Nitelik Kodları ve Tam Anlamları (' + quals.length + ")</h3>" +
       qHtml +
       '<div class="cta-row" style="margin-top:16px;">' +
-      '<a href="https://ais.osym.gov.tr" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS\'te Tercih Yap</a>' +
-      '<a href="/merkezi-atama/rehber" class="btn btn-outline">Gerekli Belgeler Rehberi</a>' +
+      footerCtas +
       "</div>";
 
     modal.hidden = false;
@@ -577,7 +591,7 @@
       if (posTrigger && !target.closest("a,button")) {
         var raw = posTrigger.getAttribute("data-central-pos-json");
         var posObj = safeJsonParse(raw, null);
-        if (posObj) openCentralPositionModal(posObj);
+        if (posObj) openCentralPositionModal(posObj, posTrigger);
         return;
       }
 
@@ -586,7 +600,7 @@
         var card = posBtn.closest("[data-central-pos-json]");
         if (card) {
           var obj = safeJsonParse(card.getAttribute("data-central-pos-json"), null);
-          if (obj) openCentralPositionModal(obj);
+          if (obj) openCentralPositionModal(obj, card);
         }
         return;
       }

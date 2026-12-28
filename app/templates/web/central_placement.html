@@ -1,36 +1,32 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
+<section class="hero-card hero-compact">
   {% if period_status and period_status.is_period_ended %}
     <div class="pills-row" style="margin-bottom:8px;">
-      <span class="pill pill-pos">Sonuçlar Açıklandı (28 Aralık 2026)</span>
-      <span class="pill pill-warn">Tercih Süreci Sona Erdi</span>
-      <span class="pill pill-neutral">1.519.251 başvuru · 3.778 / 3.778 kadro doldu</span>
+      <span class="pill pill-pos">Sonuçlar Açıklandı (28.12.2026)</span>
+      <span class="pill pill-neutral">Tercih Süreci Sona Erdi</span>
+    </div>
+    <h1 class="hero-title">{{ overview.period_code }} Merkezi Atama Arşivi</h1>
+    <p class="hero-desc">
+      Tercihler {{ overview.end_date.split('-') | reverse | join('.') }} tarihinde kapandı. 3.778 kadronun tamamı doldu.
+    </p>
+    <div class="cta-row">
+      {% if view_mode != 'min_scores' %}
+        <a href="/merkezi-atama?level=all&amp;view=min_scores" class="btn btn-primary btn-sm">Taban Puanları (121 Bölüm)</a>
+      {% endif %}
+      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">ÖSYM Sonuç Sistemi</a>
+      <a href="/ilanlar" class="btn btn-outline btn-sm">Güncel İlanlar</a>
+      <a href="/merkezi-atama/rehber" class="btn btn-outline btn-sm">Belgeler</a>
     </div>
   {% else %}
     <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
-  {% endif %}
-  <h1 class="hero-title">ÖSYM KPSS-2026/2 Merkezi Atama Kadroları ve Nitelik Kodları</h1>
-  {% if period_status and period_status.is_period_ended %}
-    <div class="info-box archive-banner" style="margin-bottom:14px;">
-      <strong>{{ overview.period_code }} Yerleştirme Sonuçları Açıklandı (28 Aralık 2026):</strong>
-      Tercih süreci <strong>{{ overview.end_date }} ({{ overview.end_time }})</strong> tarihinde tamamlandı. Toplam <strong>1.519.251</strong> aday tercih yaptı ve <strong>3.778</strong> kadronun tamamı doldu (boş kontenjan: 0). Tüm <strong>121 bölümün</strong> resmî en küçük/en büyük puanlarını aşağıda inceleyebilirsiniz.
-    </div>
-    <div class="cta-row">
-      <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-primary">KPSS-2026/2 Taban Puanları (121 Bölüm)</a>
-      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft">ÖSYM Sonuç Sistemi</a>
-      <a href="/ilanlar" class="btn btn-outline">Güncel Açık İlanlar</a>
-      <a href="/kpss-puan-hesaplama" class="btn btn-outline">KPSS Puan Hesapla</a>
-      <a href="/merkezi-atama/rehber" class="btn btn-outline">Belgeler &amp; Rehber</a>
-      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">ÖSYM AİS</a>
-    </div>
-  {% else %}
-    <p class="hero-desc">
-      Her kadro ve pozisyonun altında aranan tüm nitelik kodlarının tam Türkçe karşılıkları, kılavuzdaki özel başvuru şartları ve gerekli belgeler tek ekranda yer alır.
+    <h1 class="hero-title">ÖSYM {{ overview.period_code }} Merkezi Atama Kadroları</h1>
+    <p class="hero-desc mobile-hide-desc">
+      Her kadronun nitelik kodlarını, özel şartlarını ve gerekli belgelerini tek ekranda inceleyin.
     </p>
     <div class="cta-row">
-      <a href="/merkezi-atama/rehber" class="btn btn-soft">Gerekli Belgeler &amp; Başvuru Rehberi</a>
-      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'te Tercih Yap</a>
+      <a href="/merkezi-atama/rehber" class="btn btn-soft btn-sm">Gerekli Belgeler &amp; Rehber</a>
+      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">ÖSYM AİS'te Tercih Yap</a>
     </div>
   {% endif %}
 </section>
@@ -88,10 +84,9 @@
 
 {% if view_mode == 'min_scores' %}
 <!-- Geçmiş Merkezi Atama Taban Puanları Filtre Paneli -->
-<div class="info-box archive-banner" style="margin-bottom:14px;">
-  <strong>Resmî Sonuçlar ({{ min_scores_data.summary_2026_2.announcement_date }}):</strong>
-  {{ min_scores_data.pending_note }}
-  <a href="{{ min_scores_data.results_url }}" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a>
+<div class="compact-note-bar">
+  <span><strong>Resmî Sonuçlar ({{ min_scores_data.summary_2026_2.announcement_date }}):</strong> {{ min_scores_data.pending_note }}</span>
+  <a href="{{ min_scores_data.results_url }}" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi →</a>
 </div>
 
 <form id="kf-min-scores-form" action="/merkezi-atama" method="get" class="card filter-panel">
@@ -366,17 +361,17 @@
     <div class="grid-3">
       {% for inst in institutions_page["items"] %}
         <a href="/merkezi-atama?level={{ level }}&view=positions&institution={{ inst.institution | urlencode }}{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
-           class="card card-interactive inst-card-link">
+           class="card card-interactive inst-card">
           <div class="inst-head">
             {{ render_inst_logo(inst.institution, inst.logo_url, category=inst.institution_category | default('public'), monogram=monogram_for(inst.institution)) }}
-            <div class="pos-card-heading">
+            <div class="inst-head-body">
               <h2 class="inst-title">{{ inst.institution }}</h2>
-              <p class="inst-meta">
+              <p class="inst-stats">
                 {{ inst.position_count }} kadro · <strong>{{ inst.total_quota }} kontenjan</strong>
               </p>
             </div>
           </div>
-          <div class="pills-row" style="margin-top:10px;">
+          <div class="pills-row inst-card-pills">
             {% if inst.has_general_education %}
               <span class="pill pill-pos">Düz Mezuniyet Uygun</span>
             {% endif %}
@@ -385,7 +380,7 @@
             </span>
           </div>
           {% if inst.sample_titles %}
-            <div class="inst-meta" style="margin-top:8px;">{{ inst.sample_titles | join(' · ') }}</div>
+            <p class="card-summary-line">{{ inst.sample_titles | join(' · ') }}</p>
           {% endif %}
         </a>
       {% endfor %}
@@ -395,7 +390,10 @@
   {% endif %}
 {% else %}
   {% if positions_page["items"] %}
-    <div class="cards-stack">
+    <div class="cards-stack"
+         data-period-ended="{{ '1' if (period_status and period_status.is_period_ended) else '0' }}"
+         data-results-url="{{ period_status.results_url if (period_status and period_status.is_period_ended and period_status.results_url) else '' }}"
+         data-apply-url="{{ overview.apply_url if not (period_status and period_status.is_period_ended) else '' }}">
       {% for pos in positions_page["items"] %}
         <article class="card card-interactive pos-card" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
           <div class="pos-card-top">

@@ -29,6 +29,15 @@
     }
   }
 
+  function readSavedState(key) {
+    try {
+      return safeJsonParse(localStorage.getItem(key) || "{}", {});
+    } catch (_e) {
+      // Depolama engelliyse araçlar bu sekmede çalışmaya devam eder.
+      return {};
+    }
+  }
+
   function clampNum(val, min, max) {
     var n = Number(val);
     if (!Number.isFinite(n) || n < min) return min;
@@ -79,19 +88,24 @@
     var branchMap = {};
     (cfg.oabt_branches || []).forEach(function (b) { branchMap[b.code] = b; });
 
-    var saved = safeJsonParse(localStorage.getItem(CALC_STORAGE_KEY) || "{}", {});
+    var saved = readSavedState(CALC_STORAGE_KEY);
     if (!saved || typeof saved !== "object") saved = {};
 
+    var initialExam = examMap[root.getAttribute("data-initial-exam")] ? root.getAttribute("data-initial-exam") : "ortaogretim";
     var state = {
-      exam: examMap[root.getAttribute("data-initial-exam")] ? root.getAttribute("data-initial-exam") : "ortaogretim",
+      exam: initialExam,
       oabtBranch: branchMap[saved.oabtBranch] ? saved.oabtBranch : "sinif",
       inputs: saved.inputs && typeof saved.inputs === "object" ? saved.inputs : {},
-      scoreFilter: ""
+      scoreFilter: "",
+      isSample: typeof saved.isSample === "boolean" ? saved.isSample : false
     };
 
     var tabsWrap = document.getElementById("kf-calc-tabs");
     var titleEl = document.getElementById("kf-calc-exam-title");
     var descEl = document.getElementById("kf-calc-exam-desc");
+    var sampleBadgeEl = document.getElementById("kf-calc-sample-badge");
+    var sampleBannerEl = document.getElementById("kf-calc-sample-banner");
+    var sampleClearBtn = document.getElementById("kf-calc-sample-clear-btn");
     var branchWrap = document.getElementById("kf-oabt-branch-wrap");
     var branchSel = document.getElementById("kf-oabt-branch");
     var inputsWrap = document.getElementById("kf-calc-inputs");
@@ -112,24 +126,147 @@
         localStorage.setItem(CALC_STORAGE_KEY, JSON.stringify({
           exam: state.exam,
           oabtBranch: state.oabtBranch,
-          inputs: state.inputs
+          inputs: state.inputs,
+          isSample: Boolean(state.isSample)
         }));
       } catch (_e) {}
     }
 
-    function getTestPair(testKey) {
-      var spec = cfg.tests[testKey];
-      var entry = state.inputs[testKey] || {};
-      var c = clampNum(entry.correct || 0, 0, spec.max);
-      var w = clampNum(entry.wrong || 0, 0, spec.max - c);
-      return { correct: c, wrong: w };
+    function matchesSample(examId) {
+      var exam = examMap[examId];
+      if (!exam || !exam.sample) return false;
+      var hasNonZero = false;
+      for (var i = 0; i < exam.tests.length; i++) {
+        var tk = exam.tests[i];
+        var sPair = exam.sample[tk];
+        if (!sPair) return false;
+        var entry = state.inputs[tk] || {};
+        var cRaw = entry.correct == null ? "" : String(entry.correct).trim();
+        var wRaw = entry.wrong == null ? "" : String(entry.wrong).trim();
+        var cVal = cRaw === "" ? 0 : Number(cRaw.replace(",", "."));
+        var wVal = wRaw === "" ? 0 : Number(wRaw.replace(",", "."));
+        if (cVal !== Number(sPair[0]) || wVal !== Number(sPair[1])) return false;
+        if (cVal > 0 || wVal > 0) hasNonZero = true;
+      }
+      return hasNonZero;
     }
 
-    function setTestPair(testKey, correct, wrong) {
+    if (typeof saved.isSample !== "boolean" || saved.exam !== state.exam) {
+      state.isSample = matchesSample(state.exam);
+    }
+
+    function updateSampleUI() {
+      var show = Boolean(state.isSample);
+      if (sampleBadgeEl) sampleBadgeEl.hidden = !show;
+      if (sampleBannerEl) sampleBannerEl.hidden = !show;
+    }
+
+    function parseRawNumber(raw) {
+      var s = raw == null ? "" : String(raw).trim();
+      if (s === "") return { empty: true, ok: true, value: 0 };
+      var n = Number(s.replace(",", "."));
+      if (!Number.isFinite(n)) return { empty: false, ok: false, value: NaN };
+      return { empty: false, ok: true, value: n };
+    }
+
+    function getRawPair(testKey) {
+      var entry = state.inputs[testKey] || {};
+      return {
+        correct: entry.correct == null ? "0" : String(entry.correct),
+        wrong: entry.wrong == null ? "0" : String(entry.wrong)
+      };
+    }
+
+    function setRawPair(testKey, correct, wrong) {
+      state.inputs[testKey] = {
+        correct: correct == null ? "" : String(correct),
+        wrong: wrong == null ? "" : String(wrong)
+      };
+    }
+
+    function validateTest(testKey) {
       var spec = cfg.tests[testKey];
-      var c = clampNum(correct, 0, spec.max);
-      var w = clampNum(wrong, 0, spec.max - c);
-      state.inputs[testKey] = { correct: c, wrong: w };
+      var pair = getRawPair(testKey);
+      var cParsed = parseRawNumber(pair.correct);
+      var wParsed = parseRawNumber(pair.wrong);
+      if (!cParsed.ok || !wParsed.ok) {
+        return {
+          valid: false,
+          correct: cParsed.value,
+          wrong: wParsed.value,
+          error: spec.label + " testinde lütfen geçerli sayısal değerler girin."
+        };
+      }
+      var c = cParsed.value;
+      var w = wParsed.value;
+      if (!Number.isInteger(c) || !Number.isInteger(w)) {
+        return { valid: false, correct: c, wrong: w, error: spec.label + " için tam sayı girin." };
+      }
+      if (c < 0 || w < 0) {
+        return {
+          valid: false,
+          correct: c,
+          wrong: w,
+          error: spec.label + " testinde negatif değer girilemez."
+        };
+      }
+      if (c > spec.max) {
+        return {
+          valid: false,
+          correct: c,
+          wrong: w,
+          error: spec.label + " testinde doğru sayısı en fazla " + spec.max + " olabilir (girilen: " + c + ")."
+        };
+      }
+      if (w > spec.max) {
+        return {
+          valid: false,
+          correct: c,
+          wrong: w,
+          error: spec.label + " testinde yanlış sayısı en fazla " + spec.max + " olabilir (girilen: " + w + ")."
+        };
+      }
+      if (c + w > spec.max) {
+        var total = Math.round((c + w) * 100) / 100;
+        return {
+          valid: false,
+          correct: c,
+          wrong: w,
+          error: spec.label + " testinde doğru (" + c + ") + yanlış (" + w + ") toplamı " + total + " oldu. En fazla " + spec.max + " soru girebilirsiniz."
+        };
+      }
+      return {
+        valid: true,
+        correct: c,
+        wrong: w,
+        error: ""
+      };
+    }
+
+    function syncTestCardValidation(testKey) {
+      var card = inputsWrap.querySelector('[data-test-key="' + testKey + '"]');
+      if (!card) return;
+      var res = validateTest(testKey);
+      var netEl = card.querySelector("[data-calc-net]");
+      var errEl = card.querySelector("[data-calc-error]");
+      var cInput = card.querySelector('[data-calc-field="correct"]');
+      var wInput = card.querySelector('[data-calc-field="wrong"]');
+      card.classList.toggle("is-invalid", !res.valid);
+      if (cInput) cInput.setAttribute("aria-invalid", res.valid ? "false" : "true");
+      if (wInput) wInput.setAttribute("aria-invalid", res.valid ? "false" : "true");
+      if (res.valid) {
+        if (netEl) netEl.textContent = fmtNet(res.correct - res.wrong / 4.0);
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.hidden = true;
+        }
+      } else {
+        if (netEl) netEl.textContent = "—";
+        if (errEl) {
+          errEl.textContent = res.error;
+          errEl.hidden = false;
+        }
+      }
     }
 
     function renderInputs() {
@@ -151,10 +288,11 @@
       var html = "";
       exam.tests.forEach(function (testKey) {
         var spec = cfg.tests[testKey];
-        var pair = getTestPair(testKey);
-        var net = pair.correct - pair.wrong / 4.0;
+        var rawPair = getRawPair(testKey);
+        var check = validateTest(testKey);
+        var netText = check.valid ? fmtNet(check.correct - check.wrong / 4.0) : "—";
         html +=
-          '<div class="calc-test-card" data-test-key="' + escapeHtml(testKey) + '">' +
+          '<div class="calc-test-card' + (check.valid ? "" : " is-invalid") + '" data-test-key="' + escapeHtml(testKey) + '">' +
             '<div class="calc-test-head">' +
               '<strong>' + escapeHtml(spec.label) + '</strong>' +
               '<span class="pill pill-neutral">' + escapeHtml(spec.max) + ' soru</span>' +
@@ -162,21 +300,23 @@
             '<div class="calc-test-fields">' +
               '<label class="calc-field">' +
                 '<span>Doğru</span>' +
-                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" data-calc-field="correct" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(pair.correct) + '" />' +
+                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" aria-invalid="' + (check.valid ? "false" : "true") + '" data-calc-field="correct" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(rawPair.correct) + '" />' +
               '</label>' +
               '<label class="calc-field">' +
                 '<span>Yanlış</span>' +
-                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" data-calc-field="wrong" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(pair.wrong) + '" />' +
+                '<input type="number" inputmode="decimal" min="0" max="' + escapeHtml(spec.max) + '" step="1" class="input" aria-invalid="' + (check.valid ? "false" : "true") + '" data-calc-field="wrong" data-calc-test="' + escapeHtml(testKey) + '" value="' + escapeHtml(rawPair.wrong) + '" />' +
               '</label>' +
               '<div class="calc-net-box">' +
                 '<span>Net</span>' +
-                '<strong data-calc-net="' + escapeHtml(testKey) + '">' + escapeHtml(fmtNet(net)) + '</strong>' +
+                '<strong data-calc-net="' + escapeHtml(testKey) + '">' + escapeHtml(netText) + '</strong>' +
               '</div>' +
             '</div>' +
+            '<div class="calc-field-error" data-calc-error="' + escapeHtml(testKey) + '" role="alert"' + (check.valid ? " hidden" : "") + '>' + escapeHtml(check.error) + '</div>' +
           '</div>';
       });
       inputsWrap.innerHTML = html;
       scoreFilterWrap.hidden = state.exam !== "lisans_a";
+      updateSampleUI();
     }
 
     function resolveRankDistKey(group, scoreCode) {
@@ -251,10 +391,24 @@
       var calYearsObj = cfg.year_calibration[exam.cal_key] || {};
       var yearKeys = Object.keys(calYearsObj);
       var nets = {};
+      var errors = [];
       exam.tests.forEach(function (testKey) {
-        var pair = getTestPair(testKey);
-        nets[testKey] = Math.round((pair.correct - pair.wrong / 4.0) * 100) / 100;
+        var check = validateTest(testKey);
+        if (!check.valid) {
+          errors.push(check.error);
+          return;
+        }
+        nets[testKey] = Math.round((check.correct - check.wrong / 4.0) * 100) / 100;
       });
+
+      if (errors.length > 0) {
+        warningEl.hidden = false;
+        warningEl.classList.add("calc-warning-error");
+        warningEl.textContent = "Hesaplamak için işaretli alanları düzeltin.";
+        resultsWrap.hidden = true;
+        return;
+      }
+      warningEl.classList.remove("calc-warning-error");
 
       var gyKey = state.exam === "ekpss" ? "ekpss_gy" : "gy";
       var gkKey = state.exam === "ekpss" ? "ekpss_gk" : "gk";
@@ -352,9 +506,10 @@
         var pctMainText = pRank ? ("İlk %" + fmtPct(pRank.percentile)) : "—";
         var pctSubText = pRank ? ("~" + fmtInt(pRank.totalCandidates) + " aday içinden") : "Sıralama hesaplanamadı";
 
+        var samplePillHtml = state.isSample ? ' <span class="pill pill-warn calc-sample-pill">Örnek Net</span>' : "";
         summaryCards.innerHTML =
           '<div class="card calc-stat-card">' +
-            '<div class="inst-meta">2026 Tahmini (' + escapeHtml(primary.code) + ')</div>' +
+            '<div class="inst-meta">2026 Tahmini (' + escapeHtml(primary.code) + ')' + samplePillHtml + '</div>' +
             '<div class="calc-stat-val" style="color:var(--accent);">' + escapeHtml(fmtScore(primary.latest)) + '</div>' +
             '<div class="inst-meta">Ort: ' + escapeHtml(fmtScore(primary.avg)) + ' · Aralık: ' + escapeHtml(fmtScore(primary.min)) + ' – ' + escapeHtml(fmtScore(primary.max)) + '</div>' +
           '</div>' +
@@ -411,7 +566,7 @@
         bodyHtml = '<tr><td colspan="' + (yearKeys.length + 6) + '" style="text-align:center;">Aramanıza uygun puan türü bulunamadı.</td></tr>';
       }
       tbody.innerHTML = bodyHtml;
-      tableSub.textContent = exam.label + " — " + yearKeys.length + " sınav yılına göre puan, sıralama aralığı ve yüzdelik dilim karşılaştırması.";
+      tableSub.textContent = (state.isSample ? "[Örnek Netler] " : "") + exam.label + " — " + yearKeys.length + " sınav yılına göre puan, sıralama aralığı ve yüzdelik dilim karşılaştırması.";
     }
 
     function applySample() {
@@ -419,11 +574,30 @@
       if (!exam || !exam.sample) return;
       Object.keys(exam.sample).forEach(function (tk) {
         var pair = exam.sample[tk];
-        setTestPair(tk, pair[0], pair[1]);
+        var spec = cfg.tests[tk];
+        if (!spec) return;
+        var c = clampNum(pair[0], 0, spec.max);
+        var w = clampNum(pair[1], 0, spec.max - c);
+        setRawPair(tk, c, w);
       });
+      state.isSample = true;
       persist();
       renderInputs();
       calculate();
+    }
+
+    function clearCurrentExam(focusFirst) {
+      var exam = examMap[state.exam];
+      if (!exam) return;
+      exam.tests.forEach(function (tk) { setRawPair(tk, 0, 0); });
+      state.isSample = false;
+      persist();
+      renderInputs();
+      calculate();
+      if (focusFirst) {
+        var firstInput = inputsWrap.querySelector('input[data-calc-field="correct"]');
+        if (firstInput) firstInput.focus();
+      }
     }
 
     tabsWrap.addEventListener("click", function (ev) {
@@ -434,6 +608,7 @@
       state.exam = nextExam;
       state.scoreFilter = "";
       if (scoreFilterInput) scoreFilterInput.value = "";
+      state.isSample = matchesSample(nextExam);
       persist();
       renderInputs();
       calculate();
@@ -457,14 +632,10 @@
 
       var cInput = card.querySelector('[data-calc-field="correct"]');
       var wInput = card.querySelector('[data-calc-field="wrong"]');
-      var cVal = clampNum(cInput.value, 0, spec.max);
-      var wVal = clampNum(wInput.value, 0, spec.max - cVal);
-      if (String(cInput.value) !== "" && Number(cInput.value) !== cVal) cInput.value = String(cVal);
-      if (String(wInput.value) !== "" && Number(wInput.value) !== wVal) wInput.value = String(wVal);
-
-      setTestPair(testKey, cVal, wVal);
-      var netEl = card.querySelector("[data-calc-net]");
-      if (netEl) netEl.textContent = fmtNet(cVal - wVal / 4.0);
+      setRawPair(testKey, cInput.value, wInput.value);
+      state.isSample = false;
+      updateSampleUI();
+      syncTestCardValidation(testKey);
       persist();
       calculate();
     });
@@ -479,21 +650,24 @@
     if (sampleBtn) sampleBtn.addEventListener("click", applySample);
     if (clearBtn) {
       clearBtn.addEventListener("click", function () {
-        var exam = examMap[state.exam];
-        exam.tests.forEach(function (tk) { setTestPair(tk, 0, 0); });
-        persist();
-        renderInputs();
-        calculate();
+        clearCurrentExam(false);
+      });
+    }
+    if (sampleClearBtn) {
+      sampleClearBtn.addEventListener("click", function () {
+        clearCurrentExam(true);
       });
     }
     if (submitBtn) submitBtn.addEventListener("click", calculate);
 
-    // İlk açılışta kayıtlı net yoksa kullanıcıya örnek netle canlı önizleme sun
+    // İlk açılışta kayıtlı net yoksa kullanıcıya açıkça işaretli örnek netle önizleme sun
     var hasAnySaved = examMap[state.exam].tests.some(function (tk) {
-      var p = getTestPair(tk);
-      return p.correct > 0 || p.wrong > 0;
+      var entry = state.inputs[tk] || {};
+      var cP = parseRawNumber(entry.correct);
+      var wP = parseRawNumber(entry.wrong);
+      return (!cP.empty && cP.value !== 0) || (!wP.empty && wP.value !== 0);
     });
-    if (!hasAnySaved) {
+    if (!hasAnySaved && !saved.inputs) {
       applySample();
     } else {
       renderInputs();
@@ -508,7 +682,7 @@
     var root = document.getElementById("kf-curr-root");
     if (!root) return;
 
-    var progress = safeJsonParse(localStorage.getItem(PROGRESS_STORAGE_KEY) || "{}", {});
+    var progress = readSavedState(PROGRESS_STORAGE_KEY);
     if (!progress || typeof progress !== "object" || Array.isArray(progress)) progress = {};
 
     var checkboxes = document.querySelectorAll(".topic-checkbox[data-topic-id]");

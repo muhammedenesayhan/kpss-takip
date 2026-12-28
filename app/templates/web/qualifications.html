@@ -1,13 +1,13 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
+<section class="hero-card hero-compact">
   <div class="hero-kicker">KPSS-2026/2 ÖSYM Nitelik Kodları Sözlüğü</div>
-  <h1 class="hero-title">KPSS Nitelik Kodları ve Türkçe Anlamları ({{ quals_page.total }} Kod)</h1>
-  <p class="hero-desc">
-    Öğrenim kodları (<code>2xxx</code> Ortaöğretim, <code>3xxx</code> Ön Lisans, <code>4xxx</code> Lisans) ile özel koşulların (<code>1xxx</code>, <code>6xxx</code>, <code>7xxx</code>) tam anlamlarını ve isteyen kadroları arayın.
+  <h1 class="hero-title">KPSS Nitelik Kodları ({{ quals_page.total }} Kod)</h1>
+  <p class="hero-desc mobile-hide-desc">
+    Öğrenim kodları (<code>2xxx</code>, <code>3xxx</code>, <code>4xxx</code>) ve özel koşulların (<code>1xxx</code>, <code>6xxx</code>, <code>7xxx</code>) anlamlarını arayın.
   </p>
   <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
-    <input type="text" name="q" value="{{ q }}" class="input input-search" placeholder="Kod numarası (ör. 2001, 6225, 7348) veya kelime (şoför, aşçılık) ara..." />
+    <input type="text" name="q" maxlength="120" aria-label="Nitelik kodu veya açıklaması" value="{{ q }}" class="input input-search" placeholder="Kod numarası (ör. 2001, 6225, 7348) veya kelime (şoför, aşçılık) ara..." />
     <select name="level" class="select" data-auto-submit>
       <option value="all" {% if level == 'all' %}selected{% endif %}>Tüm Düzeyler</option>
       <option value="ortaogretim" {% if level == 'ortaogretim' %}selected{% endif %}>Ortaöğretim (2xxx)</option>
@@ -34,6 +34,16 @@
 {{ render_ad_slot(adsense_slot_central, "Kod Sözlüğü Sponsorlu Alanı") }}
 
 <div style="display:flex;flex-direction:column;gap:10px;">
+  {% if not quals_page["items"] %}
+    <section class="card">
+      <h2 class="section-title">Eşleşen nitelik kodu bulunamadı</h2>
+      <p>Filtreleri temizleyin veya başka bir kod deneyin.</p>
+      <div class="cta-row">
+        <a class="btn btn-outline btn-sm" href="/nitelik-kodlari">Tüm kodları gör</a>
+        {% if q %}<a class="btn btn-primary btn-sm" href="/ilanlar?q={{ q | urlencode }}">İlanlarda ara</a>{% endif %}
+      </div>
+    </section>
+  {% endif %}
   {% for item in quals_page["items"] %}
     <article class="card">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;">

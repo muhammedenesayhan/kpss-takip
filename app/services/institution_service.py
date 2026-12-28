@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError
-from app.models import ATTENTION, Listing
+from app.models import ATTENTION, ST_ACTIVE, ST_UPCOMING, Listing
 from app.repositories.bookmark_repository import BookmarkRepository
 from app.repositories.listing_repository import ListingRepository
 from app.schemas.institution import (
@@ -23,19 +23,20 @@ from app.schemas.institution import (
     InstitutionSummaryResponse,
 )
 from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
-from app.services.listing_enrichment import TURKIYE_GENELI_LABEL
+from app.services.institution_names import normalize_institution_name
+from app.services.listing_enrichment import TURKIYE_GENELI_LABEL, listing_quota
 from app.services.listing_service import (
     _PROVINCE_LOWER_MAP,
-    _as_utc,
+    _local_time,
+    effective_status,
     _compute_days_remaining,
-    _matches_tab,
+    filter_listing_rows,
     serialize_listing_summary,
 )
 from app.utils import tr_lower
 
 _QUOTA_INT_RE = re.compile(r"\b(\d{1,6})\b")
 _POSITION_SPLIT_RE = re.compile(r"[,;/|]+")
-_FALLBACK_INSTITUTION_NAME = "Diğer Kamu Kurumları"
 
 _VALID_DOMAIN_RE = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$"
@@ -655,31 +656,6 @@ def resolve_institution_domain_and_logo(
     return domain, logo_url
 
 
-_ABLATIVE_SUFFIX_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
-    ("rektörlüğünden", "Rektörlüğü", "REKTÖRLÜĞÜ"),
-    ("müdürlüğünden", "Müdürlüğü", "MÜDÜRLÜĞÜ"),
-    ("başkanlığından", "Başkanlığı", "BAŞKANLIĞI"),
-    ("bakanlığından", "Bakanlığı", "BAKANLIĞI"),
-    ("komutanlığından", "Komutanlığı", "KOMUTANLIĞI"),
-    ("dekanlığından", "Dekanlığı", "DEKANLIĞI"),
-    ("valiliğinden", "Valiliği", "VALİLİĞİ"),
-    ("kaymakamlığından", "Kaymakamlığı", "KAYMAKAMLIĞI"),
-    ("belediyesinden", "Belediyesi", "BELEDİYESİ"),
-    ("kurumundan", "Kurumu", "KURUMU"),
-    ("enstitüsünden", "Enstitüsü", "ENSTİTÜSÜ"),
-)
-
-
-_CANONICAL_EXACT_NAMES: dict[str, str] = {
-    "hakimler": "Hakimler ve Savcılar Kurulu Başkanlığı",
-    "mersin": "Mersin Büyükşehir Belediyesi",
-    "dikili (izmir) belediye başkanlığı doğu anadolu": "DİKİLİ (İZMİR) BELEDİYE BAŞKANLIĞI",
-    "projesi bölge kalkınma idaresi başkanlığı": "DOĞU ANADOLU PROJESİ BÖLGE KALKINMA İDARESİ BAŞKANLIĞI",
-    "t.c.devlet demiryolları işletmesi genel müdürlüğü": "T.C. DEVLET DEMİRYOLLARI İŞLETMESİ GENEL MÜDÜRLÜĞÜ",
-    "devlet demiryolları taşımacılık a.ş genel müdürlüğü": "TCDD TAŞIMACILIK A.Ş. GENEL MÜDÜRLÜĞÜ",
-    "devlet demiryolları taşımacılık a.ş. genel müdürlüğü": "TCDD TAŞIMACILIK A.Ş. GENEL MÜDÜRLÜĞÜ",
-}
-
 _TR_UPPER_MAP = str.maketrans({"i": "İ", "ı": "I", "ğ": "Ğ", "ü": "Ü", "ş": "Ş", "ö": "Ö", "ç": "Ç"})
 
 
@@ -860,30 +836,6 @@ def resolve_institution_monogram(institution_name: str) -> str:
     return initials if len(initials) >= 2 else tokens[0][:3]
 
 
-def normalize_institution_name(raw: str | None) -> str:
-    cleaned = " ".join((raw or "").split()).strip().rstrip(":-–—").strip()
-    if not cleaned:
-        return _FALLBACK_INSTITUTION_NAME
-
-    low = tr_lower(cleaned)
-    if low in _CANONICAL_EXACT_NAMES:
-        return _CANONICAL_EXACT_NAMES[low]
-
-    cleaned = cleaned.replace("T.C.DEVLET", "T.C. DEVLET")
-    cleaned = re.sub(r"A\.Ş(?!\.)(?=\s|$)", "A.Ş.", cleaned)
-    low = tr_lower(cleaned)
-    if low in _CANONICAL_EXACT_NAMES:
-        return _CANONICAL_EXACT_NAMES[low]
-
-    for ablative_low, title_repl, upper_repl in _ABLATIVE_SUFFIX_REPLACEMENTS:
-        if low.endswith(ablative_low) and len(cleaned) > len(ablative_low):
-            tail = cleaned[-len(ablative_low) :]
-            prefix = cleaned[: -len(ablative_low)]
-            repl = upper_repl if tail.isupper() else title_repl
-            return f"{prefix}{repl}"
-    return cleaned
-
-
 def _parse_quota_number(text: str | None) -> int | None:
     if not text:
         return None
@@ -960,7 +912,7 @@ def _extract_positions_for_listing(
                     listing_id=row.id,
                     position_title=pos_title,
                     listing_title=row.title,
-                    quota=pos_quota or row.total_count,
+                    quota=pos_quota or listing_quota(row),
                     kpss_type=pos_kpss,
                     kpss_codes=list(row.kpss_codes),
                     min_score=pos_min_score,
@@ -968,7 +920,7 @@ def _extract_positions_for_listing(
                     provinces=pos_provinces,
                     locations=pos_loc or row.locations,
                     has_special_conditions=bool(row.has_special_conditions),
-                    status=row.status,
+                    status=effective_status(row, now_utc=now_utc),
                     end_date=row.end_date,
                     days_remaining=days_remaining,
                     verified=bool(row.verified),
@@ -990,7 +942,7 @@ def _extract_positions_for_listing(
                         listing_id=row.id,
                         position_title=part,
                         listing_title=row.title,
-                        quota=row.total_count if len(parts) == 1 else "",
+                        quota=listing_quota(row) if len(parts) == 1 else "",
                         kpss_type=row.kpss_type,
                         kpss_codes=list(row.kpss_codes),
                         min_score=row.min_score,
@@ -998,7 +950,7 @@ def _extract_positions_for_listing(
                         provinces=row_provinces,
                         locations=row.locations,
                         has_special_conditions=bool(row.has_special_conditions),
-                        status=row.status,
+                        status=effective_status(row, now_utc=now_utc),
                         end_date=row.end_date,
                         days_remaining=days_remaining,
                         verified=bool(row.verified),
@@ -1013,7 +965,7 @@ def _extract_positions_for_listing(
             listing_id=row.id,
             position_title=row.title or "Kamu Personeli Alımı",
             listing_title=row.title,
-            quota=row.total_count,
+            quota=listing_quota(row),
             kpss_type=row.kpss_type,
             kpss_codes=list(row.kpss_codes),
             min_score=row.min_score,
@@ -1021,7 +973,7 @@ def _extract_positions_for_listing(
             provinces=row_provinces,
             locations=row.locations,
             has_special_conditions=bool(row.has_special_conditions),
-            status=row.status,
+            status=effective_status(row, now_utc=now_utc),
             end_date=row.end_date,
             days_remaining=days_remaining,
             verified=bool(row.verified),
@@ -1069,13 +1021,13 @@ def _build_institution_summary(
         if row.end_date is not None:
             end_dates.append(row.end_date)
         dr = _compute_days_remaining(row, now_utc=now_utc)
-        if dr is not None:
+        if dr is not None and effective_status(row, now_utc=now_utc) == ST_ACTIVE:
             remaining_list.append(dr)
         if row.has_special_conditions or row.eligibility == ATTENTION:
             has_special = True
         if not row.verified:
             verified_all = False
-        q_num = _parse_quota_number(row.total_count)
+        q_num = _parse_quota_number(listing_quota(row))
         if q_num is not None:
             quota_total += q_num
 
@@ -1092,7 +1044,7 @@ def _build_institution_summary(
         if len(sample_positions) >= 3:
             break
 
-    earliest_end = min(end_dates, key=lambda dt: _as_utc(dt).timestamp()) if end_dates else None
+    earliest_end = min(end_dates, key=lambda dt: _local_time(dt).timestamp()) if end_dates else None
     earliest_days = min(remaining_list) if remaining_list else None
     kpss_order = {"P94": 0, "NONE": 1, "P93": 2, "P3": 3}
     kpss_sorted = sorted(kpss_set, key=lambda c: (kpss_order.get(c, 99), c))
@@ -1105,6 +1057,7 @@ def _build_institution_summary(
     return InstitutionSummaryResponse(
         institution=institution_name,
         listing_count=len(rows),
+        upcoming_only=bool(rows) and all(effective_status(r, now_utc=now_utc) == ST_UPCOMING for r in rows),
         position_count=len(positions),
         total_quota_summary=f"{quota_total} kişi" if quota_total > 0 else "",
         provinces=provinces_sorted,
@@ -1159,84 +1112,6 @@ class InstitutionService:
         self._repo = ListingRepository(db)
         self._bookmarks = BookmarkRepository(db)
 
-    def _filter_rows(
-        self,
-        *,
-        rows: list[Listing],
-        now_utc: datetime,
-        tab: str,
-        city: str | None,
-        include_nationwide: bool,
-        kpss_type: str | None,
-        max_min_score: float | None,
-        include_special: bool,
-        q: str | None,
-    ) -> list[Listing]:
-        city_low: str | None = None
-        city_canonical: str | None = None
-        if city and city.strip():
-            city_low = tr_lower(city.strip())
-            city_canonical = _PROVINCE_LOWER_MAP.get(city_low)
-
-        kpss_code = kpss_type.strip().upper() if kpss_type and kpss_type.strip() else None
-        q_low = tr_lower(q.strip()) if q and q.strip() else None
-
-        filtered: list[Listing] = []
-        for row in rows:
-            if not _matches_tab(row, tab, now_utc=now_utc):
-                continue
-
-            if city_low is not None:
-                provs = row.provinces
-                provs_low = {tr_lower(p) for p in provs}
-                is_nw = TURKIYE_GENELI_LABEL in provs or tr_lower(TURKIYE_GENELI_LABEL) in provs_low
-                matched_city = (
-                    (city_canonical is not None and city_canonical in provs)
-                    or city_low in provs_low
-                    or city_low in tr_lower(row.locations or "")
-                )
-                if not matched_city and not (include_nationwide and is_nw):
-                    continue
-
-            if kpss_code is not None:
-                codes = row.kpss_codes
-                if kpss_code == "NONE":
-                    if "NONE" not in codes and row.kpss_required != "no":
-                        continue
-                elif kpss_code not in codes:
-                    continue
-
-            if max_min_score is not None:
-                if row.min_score_numeric is not None and row.min_score_numeric > max_min_score:
-                    continue
-
-            if not include_special:
-                if row.has_special_conditions or row.eligibility == ATTENTION:
-                    continue
-
-            if q_low is not None:
-                pos_titles = " ".join(
-                    tr_lower(_extract_dict_str(p, ("title", "position", "unvan", "kadro", "name", "pozisyon")))
-                    for p in row.positions
-                    if isinstance(p, dict)
-                )
-                haystack = " ".join(
-                    [
-                        tr_lower(row.institution or ""),
-                        tr_lower(row.title or ""),
-                        tr_lower(row.position_summary or ""),
-                        pos_titles,
-                        tr_lower(row.locations or ""),
-                        " ".join(tr_lower(p) for p in row.provinces),
-                    ]
-                )
-                if q_low not in haystack:
-                    continue
-
-            filtered.append(row)
-
-        return filtered
-
     def list_institutions(
         self,
         *,
@@ -1254,7 +1129,7 @@ class InstitutionService:
     ) -> InstitutionListResponse:
         now_utc = datetime.now(timezone.utc)
         rows = self._repo.list_master_candidates(include_uncertain=include_uncertain)
-        filtered = self._filter_rows(
+        filtered = filter_listing_rows(
             rows=rows,
             now_utc=now_utc,
             tab=tab,
@@ -1300,7 +1175,7 @@ class InstitutionService:
             summaries.sort(
                 key=lambda s: (
                     0 if s.earliest_end_date is not None else 1,
-                    _as_utc(s.earliest_end_date).timestamp() if s.earliest_end_date is not None else float("inf"),
+                    _local_time(s.earliest_end_date).timestamp() if s.earliest_end_date is not None else float("inf"),
                     -s.listing_count,
                     tr_lower(s.institution),
                 )
@@ -1345,7 +1220,7 @@ class InstitutionService:
             raise NotFoundError("Kurum bulunamadı.")
 
         canonical_name = normalize_institution_name(inst_all_rows[0].institution)
-        matched_rows = self._filter_rows(
+        matched_rows = filter_listing_rows(
             rows=inst_all_rows,
             now_utc=now_utc,
             tab=tab,
@@ -1361,7 +1236,7 @@ class InstitutionService:
         matched_rows.sort(
             key=lambda r: (
                 0 if r.end_date is not None else 1,
-                _as_utc(r.end_date).timestamp() if r.end_date is not None else float("inf"),
+                _local_time(r.end_date).timestamp() if r.end_date is not None else float("inf"),
                 -r.id,
             )
         )

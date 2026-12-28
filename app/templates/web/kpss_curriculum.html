@@ -1,10 +1,10 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
-  <div class="hero-kicker">Güncel ÖSYM Müfredatı · {{ curriculum.total_topics }} Alt Konu · Ücretsiz Konu Takip Çizelgesi</div>
-  <h1 class="hero-title">KPSS Konuları, Soru Dağılımları ve Müfredatı</h1>
-  <p class="hero-desc">
-    Genel Yetenek (60), Genel Kültür (60), Eğitim Bilimleri (80) ve A Grubu Alan Bilgisi (9 ders × 40 soru) müfredatını inceleyin. Giriş yapmadan tamamladığınız konuları işaretleyin; ilerlemeniz tarayıcınızda güvenle saklanır.
+<section class="hero-card hero-compact">
+  <div class="hero-kicker">Güncel ÖSYM Müfredatı · {{ curriculum.total_topics }} Alt Konu</div>
+  <h1 class="hero-title">KPSS Konuları ve Takip Çizelgesi</h1>
+  <p class="hero-desc mobile-hide-desc">
+    Tamamladığınız konuları işaretleyin; ilerlemeniz tarayıcınızda güvenle saklanır.
   </p>
 
   <!-- Genel İlerleme Çubuğu -->
@@ -43,7 +43,7 @@
       <div class="section-header">
         <div>
           <h2 class="section-title">{{ grp.label }} — {{ grp.badge }}</h2>
-          <p class="section-sub">{{ grp.description }}</p>
+          <p class="section-sub mobile-hide-desc">{{ grp.description }}</p>
         </div>
         <span class="pill pill-accent">{{ grp.question_total }} Soru</span>
       </div>

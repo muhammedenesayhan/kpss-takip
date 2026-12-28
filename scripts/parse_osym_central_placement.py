@@ -194,6 +194,9 @@ def parse_ortaogretim_qualifications(
         for (_ay, code), bucket in zip(anchors, row_buckets):
             summary_parts = [s for _y, _x, s in sorted(bucket["summary"], key=lambda t: (-t[0], t[1]))]
             summary = _clean(" ".join(summary_parts))
+            # PDF satır merkezleri 2003'ün ilk satırını 2001'e taşıyabiliyor.
+            if code == "2001" and "mezun olmak." in summary:
+                summary = summary.split("mezun olmak.", 1)[0] + "mezun olmak."
             area_code = _clean(" ".join(s for _y, _x, s in bucket["area"]))
             dal_code = _clean(" ".join(s for _y, _x, s in bucket["dal"]))
             raw_prog_name = _clean(
