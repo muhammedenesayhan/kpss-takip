@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.core.exceptions import NotFoundError
 from app.schemas.listing import INDEPENDENT_APP_DISCLAIMER
 from app.services.central_min_scores_service import (
+    KPSS_2026_2_SUMMARY,
     list_central_min_scores,
     parse_optional_score,
 )
@@ -179,6 +180,7 @@ def render_public_home_html(request: Request, db: Session) -> HTMLResponse:
         {
             "central_overview": overview,
             "period_status": period_status,
+            "kpss_2026_2_summary": KPSS_2026_2_SUMMARY,
             "institutions": institutions,
             "active_institutions_total": inst_total,
             "active_listings_count": active_listings_count,
@@ -200,7 +202,8 @@ def public_central_placement(
     no_special: bool = Query(False),
     q: str = Query("", max_length=120),
     department: str = Query("", max_length=80),
-    period: str = Query("all", max_length=16),
+    period: str = Query("2026/2", max_length=16),
+    category: str = Query("all", max_length=16),
     my_score: str = Query("", max_length=16),
     only_eligible: bool = Query(False),
     page: int = Query(1, ge=1, le=500),
@@ -251,6 +254,7 @@ def public_central_placement(
         level=norm_level,
         department=department,
         period=period,
+        category=category,
         q=q,
         my_score=parsed_my_score,
         only_eligible=only_eligible,
@@ -284,6 +288,7 @@ def public_central_placement(
             "q": q,
             "department": min_scores_data["selected_department"],
             "period": min_scores_data["selected_period"],
+            "category": min_scores_data["selected_category"],
             "my_score": normalized_my_score,
             "parsed_my_score": parsed_my_score,
             "only_eligible": only_eligible,
