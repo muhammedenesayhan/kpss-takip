@@ -3,8 +3,9 @@
 <section class="hero-card">
   {% if period_status and period_status.is_period_ended %}
     <div class="pills-row" style="margin-bottom:8px;">
-      <span class="pill pill-warn">Tercih Süreci Sona Erdi · Arşiv Görünümü</span>
-      <span class="pill pill-neutral">{{ period_status.date_range_display }} ({{ period_status.end_time }})</span>
+      <span class="pill pill-pos">Sonuçlar Açıklandı (28 Aralık 2026)</span>
+      <span class="pill pill-warn">Tercih Süreci Sona Erdi</span>
+      <span class="pill pill-neutral">1.519.251 başvuru · 3.778 / 3.778 kadro doldu</span>
     </div>
   {% else %}
     <div class="hero-kicker">{{ overview.period_code }} Merkezi Yerleştirme · {{ overview.start_date }} – {{ overview.end_date }} ({{ overview.end_time }})</div>
@@ -12,13 +13,12 @@
   <h1 class="hero-title">ÖSYM KPSS-2026/2 Merkezi Atama Kadroları ve Nitelik Kodları</h1>
   {% if period_status and period_status.is_period_ended %}
     <div class="info-box archive-banner" style="margin-bottom:14px;">
-      <strong>{{ overview.period_code }} Tercih Süreci Sona Erdi:</strong>
-      Tercih başvuruları <strong>{{ overview.end_date }} ({{ overview.end_time }})</strong> tarihinde kapandı.
-      Bu sayfa <strong>arşiv ve referans</strong> amacıyla açık tutulmaktadır; yerleştirme sonuçlarınızı ÖSYM Sonuç Sistemi'nden takip edebilir veya güncel açık ilanlara ve KPSS araçlarına geçebilirsiniz.
+      <strong>{{ overview.period_code }} Yerleştirme Sonuçları Açıklandı (28 Aralık 2026):</strong>
+      Tercih süreci <strong>{{ overview.end_date }} ({{ overview.end_time }})</strong> tarihinde tamamlandı. Toplam <strong>1.519.251</strong> aday tercih yaptı ve <strong>3.778</strong> kadronun tamamı doldu (boş kontenjan: 0). Tüm <strong>121 bölümün</strong> resmî en küçük/en büyük puanlarını aşağıda inceleyebilirsiniz.
     </div>
     <div class="cta-row">
-      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM Sonuç Sistemi</a>
-      <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-soft">Geçmiş Taban Puanları</a>
+      <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-primary">KPSS-2026/2 Taban Puanları (121 Bölüm)</a>
+      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft">ÖSYM Sonuç Sistemi</a>
       <a href="/ilanlar" class="btn btn-outline">Güncel Açık İlanlar</a>
       <a href="/kpss-puan-hesaplama" class="btn btn-outline">KPSS Puan Hesapla</a>
       <a href="/merkezi-atama/rehber" class="btn btn-outline">Belgeler &amp; Rehber</a>
@@ -48,7 +48,8 @@
 <!-- Eğitim Düzeyi Seçimi -->
 {% set _level_qs %}
   {%- if view_mode == 'min_scores' -%}
-    {%- if period and period != 'all' %}&period={{ period | urlencode }}{% endif -%}
+    {%- if period and period != '2026/2' %}&period={{ period | urlencode }}{% endif -%}
+    {%- if category and category != 'all' %}&category={{ category | urlencode }}{% endif -%}
     {%- if my_score %}&my_score={{ my_score | urlencode }}{% endif -%}
     {%- if only_eligible %}&only_eligible=1{% endif -%}
   {%- else -%}
@@ -80,7 +81,7 @@
      class="tab-chip {% if view_mode == 'positions' %}active{% endif %}">Kadrolar ({{ positions_page.total }})</a>
   <a href="/merkezi-atama?level={{ level }}&view=institutions{% if province %}&province={{ province | urlencode }}{% endif %}{% if code %}&code={{ code | urlencode }}{% endif %}{% if qual_category %}&qual_category={{ qual_category | urlencode }}{% endif %}{% if general_only %}&general_only=1{% endif %}{% if no_special %}&no_special=1{% endif %}{% if q %}&q={{ q | urlencode }}{% endif %}"
      class="tab-chip {% if view_mode == 'institutions' %}active{% endif %}">Kurumlara Göre ({{ institutions_page.total }})</a>
-  <a href="/merkezi-atama?level={{ level }}&view=min_scores{% if period and period != 'all' %}&period={{ period | urlencode }}{% endif %}{% if my_score %}&my_score={{ my_score | urlencode }}{% endif %}{% if only_eligible %}&only_eligible=1{% endif %}"
+  <a href="/merkezi-atama?level={{ level }}&view=min_scores{% if period and period != '2026/2' %}&period={{ period | urlencode }}{% endif %}{% if category and category != 'all' %}&category={{ category | urlencode }}{% endif %}{% if my_score %}&my_score={{ my_score | urlencode }}{% endif %}{% if only_eligible %}&only_eligible=1{% endif %}"
      class="tab-chip {% if view_mode == 'min_scores' %}active{% endif %}">Taban Puanları ({{ min_scores_data.all_level_total }})</a>
   <a href="/nitelik-kodlari?level={{ level }}" class="tab-chip">Kod Sözlüğü ({{ overview.total_qualifications }})</a>
 </div>
@@ -88,7 +89,7 @@
 {% if view_mode == 'min_scores' %}
 <!-- Geçmiş Merkezi Atama Taban Puanları Filtre Paneli -->
 <div class="info-box archive-banner" style="margin-bottom:14px;">
-  <strong>En Son Açıklanan Dönemler ({{ min_scores_data.periods_label }}):</strong>
+  <strong>Resmî Sonuçlar ({{ min_scores_data.summary_2026_2.announcement_date }}):</strong>
   {{ min_scores_data.pending_note }}
   <a href="{{ min_scores_data.results_url }}" target="_blank" rel="noopener noreferrer">ÖSYM Sonuç Sistemi</a>
 </div>
@@ -101,9 +102,18 @@
     <div class="filter-field filter-field-wide">
       <label class="filter-label" for="kf-ms-dept">Bölüm / Unvan Seçin</label>
       <select id="kf-ms-dept" name="department" class="select" data-auto-submit>
-        <option value="">Tüm Bölümler ({{ min_scores_data.all_level_total }})</option>
+        <option value="">Tüm Bölümler ({{ min_scores_data.department_options | length }})</option>
         {% for opt in min_scores_data.department_options %}
           <option value="{{ opt.id }}" {% if department == opt.id %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label class="filter-label" for="kf-ms-cat">Bölüm Alanı</label>
+      <select id="kf-ms-cat" name="category" class="select" data-auto-submit>
+        {% for co in min_scores_data.category_options %}
+          <option value="{{ co.key }}" {% if category == co.key %}selected{% endif %}>{{ co.label }}</option>
         {% endfor %}
       </select>
     </div>
@@ -133,7 +143,7 @@
     </div>
     <div class="cta-row">
       <button type="submit" class="btn btn-primary btn-sm">Taban Puanlarını Filtrele</button>
-      {% if department or (period and period != 'all') or my_score or only_eligible %}
+      {% if department or (period and period != '2026/2') or (category and category != 'all') or my_score or only_eligible %}
         <a href="/merkezi-atama?level={{ level }}&view=min_scores" class="btn btn-outline btn-sm">Sıfırla</a>
       {% endif %}
       <a href="/kpss-puan-hesaplama" class="btn btn-soft btn-sm">Puanımı Hesapla</a>
@@ -143,18 +153,18 @@
 
 <div class="grid-4" style="margin-bottom:14px;">
   <div class="card calc-stat-card">
-    <div class="inst-meta">Görüntülenen Bölüm / Unvan</div>
-    <div class="calc-stat-val">{{ min_scores_data.total }}</div>
-    <div class="inst-meta">Baz dönem: {{ min_scores_data.active_period_label }}</div>
+    <div class="inst-meta">KPSS-2026/2 Yerleşen</div>
+    <div class="calc-stat-val">{{ '{:,}'.format(min_scores_data.summary_2026_2.placed).replace(',', '.') }}</div>
+    <div class="inst-meta">{{ '{:,}'.format(min_scores_data.summary_2026_2.applicants).replace(',', '.') }} başvuru · {{ min_scores_data.summary_2026_2.departments }} bölüm</div>
   </div>
   <div class="card calc-stat-card">
     <div class="inst-meta">En Düşük Taban</div>
-    <div class="calc-stat-val" style="color:var(--accent);">{% if min_scores_data.lowest_min_score is not none %}{{ '%.2f' | format(min_scores_data.lowest_min_score) }}{% else %}—{% endif %}</div>
-    <div class="inst-meta">{{ min_scores_data.active_period_label }} en erişilebilir</div>
+    <div class="calc-stat-val" style="color:var(--accent);">{% if min_scores_data.lowest_min_score_fmt %}{{ min_scores_data.lowest_min_score_fmt }}{% else %}—{% endif %}</div>
+    <div class="inst-meta">{{ min_scores_data.active_period_label }} · {{ min_scores_data.total }} kayıt</div>
   </div>
   <div class="card calc-stat-card">
     <div class="inst-meta">En Yüksek Taban</div>
-    <div class="calc-stat-val">{% if min_scores_data.highest_min_score is not none %}{{ '%.2f' | format(min_scores_data.highest_min_score) }}{% else %}—{% endif %}</div>
+    <div class="calc-stat-val">{% if min_scores_data.highest_min_score_fmt %}{{ min_scores_data.highest_min_score_fmt }}{% else %}—{% endif %}</div>
     <div class="inst-meta">{{ min_scores_data.active_period_label }} en rekabetçi</div>
   </div>
   <div class="card calc-stat-card">
@@ -175,7 +185,9 @@
             <div class="pills-row" style="margin-bottom:6px;">
               <a href="/nitelik-kodu/{{ item.qual_code }}" class="qual-code-tag" title="{{ item.qual_code }} nitelik kodu detayı">{{ item.qual_code }}</a>
               <span class="pill pill-accent">KPSS {{ item.kpss_type }}</span>
-              <span class="pill pill-neutral">{{ item.active_period_label }}</span>
+              <span class="pill pill-pos">{{ item.quota }} Kadro</span>
+              <span class="pill pill-neutral">{{ item.province_count }} İl</span>
+              <span class="pill pill-neutral">{{ item.category_label }}</span>
               {% if item.match_status == 'eligible' %}
                 <span class="pill pill-pos">Puanınız Yeterli (+{{ '%.2f' | format(item.score_diff) }})</span>
               {% elif item.match_status == 'close' %}
@@ -185,25 +197,27 @@
               {% endif %}
             </div>
             <h2 class="pos-card-title">{{ item.department }}</h2>
-            <div class="pos-card-sub"><strong>Unvan:</strong> {{ item.title }} · <strong>Örnek Kurumlar:</strong> {{ item.sample_institutions }}</div>
+            <div class="pos-card-sub"><strong>Unvan:</strong> {{ item.title }}</div>
           </div>
           <div class="min-score-badge-box">
-            <div class="min-score-label">{{ item.active_period_label }} Taban</div>
-            <div class="min-score-val">{{ '%.2f' | format(item.min_score) }}</div>
-            <div class="min-score-range">Tavan: {{ '%.2f' | format(item.max_score) }}</div>
+            <div class="min-score-label">{{ item.active_period_label }} En Küçük</div>
+            <div class="min-score-val">{{ item.min_score_fmt }}</div>
+            <div class="min-score-range">En Büyük: {{ item.max_score_fmt }}</div>
           </div>
         </div>
+        {% if item.history_list | length > 1 %}
         <div class="min-score-history-wrap">
-          <div class="min-score-history-label">Yıllara Göre Taban Puanları (2023–2026)</div>
+          <div class="min-score-history-label">Yıllara Göre Taban Puanları</div>
           <div class="min-score-history-grid">
             {% for h in item.history_list %}
               <div class="min-score-hist-cell{% if h.is_selected %} is-active{% endif %}">
                 <div class="min-score-hist-period">{{ h.period }}</div>
-                <div class="min-score-hist-val">{{ '%.2f' | format(h.min) }}</div>
+                <div class="min-score-hist-val">{{ h.min_fmt }}</div>
               </div>
             {% endfor %}
           </div>
         </div>
+        {% endif %}
         {% if item.note %}
           <p class="inst-meta" style="margin-top:10px;line-height:1.45;">{{ item.note }}</p>
         {% endif %}

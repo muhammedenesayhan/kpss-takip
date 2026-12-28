@@ -27,18 +27,20 @@
       <div class="pills-row" style="margin-bottom:6px;">
         <h2 class="section-title">{{ central_overview.period_code }} ÖSYM Merkezi Yerleştirme Kılavuzu</h2>
         {% if period_status and period_status.is_period_ended %}
-          <span class="pill pill-warn">Sona Erdi · Arşiv</span>
+          <span class="pill pill-pos">Sonuçlar Açıklandı (28.12.2026)</span>
+          <span class="pill pill-warn">Sona Erdi</span>
         {% endif %}
       </div>
       <p class="section-sub">
-        Tercih Tarihleri: <strong>{{ central_overview.start_date }} – {{ central_overview.end_date }} ({{ central_overview.end_time }})</strong> · En fazla {{ central_overview.max_preferences }} tercih · Toplam <strong>{{ central_overview.total_quota }} kontenjan</strong>
+        <strong>1.519.251 başvuru · 3.778 / 3.778 kadro doldu (0 boş kontenjan)</strong> · 121 bölümün resmî en küçük/en büyük puanları yayımlandı.
       </p>
     </div>
     <div class="cta-row">
+      <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">KPSS-2026/2 Taban Puanları</a>
       {% if period_status and period_status.is_period_ended %}
-        <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">ÖSYM Sonuç Sistemi</a>
+        <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">ÖSYM Sonuç Sistemi</a>
       {% endif %}
-      <a href="/merkezi-atama/rehber" class="btn btn-soft btn-sm">Gerekli Belgeler</a>
+      <a href="/merkezi-atama/rehber" class="btn btn-outline btn-sm">Gerekli Belgeler</a>
       <a href="{{ central_overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">ÖSYM AİS</a>
     </div>
   </div>
