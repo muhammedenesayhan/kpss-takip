@@ -1,0 +1,3272 @@
+{
+  "summary": {
+    "period_code": "KPSS-2026/2",
+    "announcement_date": "28 Aralık 2026",
+    "source": "ÖSYM (28.12.2026)",
+    "results_url": "https://sonuc.osym.gov.tr",
+    "total_applicants": 1519251,
+    "total_quotas": 3778,
+    "total_placed": 3778,
+    "empty_quotas": 0,
+    "total_departments": 121,
+    "by_level": {
+      "ortaogretim": {
+        "applicants": 683040,
+        "placed": 568,
+        "departments": 19,
+        "lowest_score": 70.27064,
+        "lowest_label": "Hasta ve yaşlı hizmetleri (Trakya Üni. / Edirne)"
+      },
+      "onlisans": {
+        "applicants": 407057,
+        "placed": 1030,
+        "departments": 45,
+        "lowest_score": 70.32664,
+        "lowest_label": "Şoför (otobüs kaptanlığı) (MGK / Ankara)"
+      },
+      "lisans": {
+        "applicants": 429154,
+        "placed": 2180,
+        "departments": 57,
+        "lowest_score": 68.5028,
+        "lowest_label": "Sağlık fizikçisi (Pamukkale Üni. / Denizli)"
+      }
+    }
+  },
+  "records": [
+    {
+      "id": "p94-2085-hasta-yasli",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "saglik",
+      "qual_code": "2085",
+      "department": "Hasta ve yaşlı hizmetleri",
+      "title": "Destek / Sağlık Personeli",
+      "quota": 55,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 70.27064,
+          "max": 83.49724
+        },
+        "2026/1": {
+          "min": 79.4,
+          "max": 87.8
+        },
+        "2025/2": {
+          "min": 78.8,
+          "max": 87.1
+        },
+        "2025/1": {
+          "min": 78.1,
+          "max": 86.4
+        },
+        "2024/2": {
+          "min": 77.35,
+          "max": 85.7
+        },
+        "2024/1": {
+          "min": 76.6,
+          "max": 85.0
+        },
+        "2023/2": {
+          "min": 75.9,
+          "max": 84.3
+        }
+      },
+      "note": "KPSS-2026/2 ortaöğretim düzeyinde en düşük kapatan bölüm (Trakya Üni. / Edirne)."
+    },
+    {
+      "id": "p94-2085-hemsire",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "saglik",
+      "qual_code": "2085",
+      "department": "Hemşire",
+      "title": "Hemşire Yardımcısı / Sağlık Teknisyeni",
+      "quota": 33,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 79.86114,
+          "max": 87.95769
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p94-2097-veteriner",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "saglik",
+      "qual_code": "2097",
+      "department": "Veteriner sağlık",
+      "title": "Veteriner Sağlık Teknisyeni",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 90.19007,
+          "max": 90.19007
+        },
+        "2026/1": {
+          "min": 73.4,
+          "max": 82.9
+        },
+        "2025/2": {
+          "min": 72.7,
+          "max": 82.4
+        },
+        "2025/1": {
+          "min": 71.99,
+          "max": 81.2
+        },
+        "2024/2": {
+          "min": 71.4,
+          "max": 80.5
+        },
+        "2024/1": {
+          "min": 70.85,
+          "max": 79.9
+        },
+        "2023/2": {
+          "min": 70.1,
+          "max": 79.1
+        }
+      },
+      "note": "Tek kontenjan nedeniyle KPSS-2026/2 döneminde 90,19 ile kapattı."
+    },
+    {
+      "id": "p94-2001-her-lise",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2001",
+      "department": "Her lise mezunu",
+      "title": "Destek Personeli, Hizmetli, Şoför, Güvenlik",
+      "quota": 329,
+      "province_count": 36,
+      "history": {
+        "2026/2": {
+          "min": 87.94529,
+          "max": 99.45278
+        },
+        "2026/1": {
+          "min": 85.1,
+          "max": 93.45
+        },
+        "2025/2": {
+          "min": 84.4,
+          "max": 92.8
+        },
+        "2025/1": {
+          "min": 83.75,
+          "max": 92.1
+        },
+        "2024/2": {
+          "min": 82.9,
+          "max": 91.4
+        },
+        "2024/1": {
+          "min": 81.95,
+          "max": 90.6
+        },
+        "2023/2": {
+          "min": 81.2,
+          "max": 89.9
+        }
+      },
+      "note": "Tüm lise mezunlarının başvurabildiği genel 2001 kodlu kadrolar."
+    },
+    {
+      "id": "p94-2061-rayli-sistemler",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2061",
+      "department": "Raylı sistemler",
+      "title": "Teknisyen / Vagon Teknisyeni",
+      "quota": 54,
+      "province_count": 27,
+      "history": {
+        "2026/2": {
+          "min": 78.19126,
+          "max": 88.13597
+        },
+        "2026/1": {
+          "min": 78.9,
+          "max": 88.7
+        },
+        "2025/2": {
+          "min": 78.2,
+          "max": 88.0
+        },
+        "2025/1": {
+          "min": 77.6,
+          "max": 87.3
+        },
+        "2024/2": {
+          "min": 76.85,
+          "max": 86.5
+        },
+        "2024/1": {
+          "min": 76.1,
+          "max": 85.9
+        },
+        "2023/2": {
+          "min": 75.4,
+          "max": 85.2
+        }
+      },
+      "note": "TCDD ve demiryolu teşkilatlarında 27 ilde alım yapıldı."
+    },
+    {
+      "id": "p94-2023-elektrik",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2023",
+      "department": "Elektrik-elektronik",
+      "title": "Teknisyen",
+      "quota": 27,
+      "province_count": 15,
+      "history": {
+        "2026/2": {
+          "min": 85.82954,
+          "max": 95.03294
+        },
+        "2026/1": {
+          "min": 80.15,
+          "max": 89.4
+        },
+        "2025/2": {
+          "min": 79.45,
+          "max": 88.7
+        },
+        "2025/1": {
+          "min": 78.8,
+          "max": 88.1
+        },
+        "2024/2": {
+          "min": 78.1,
+          "max": 87.4
+        },
+        "2024/1": {
+          "min": 77.4,
+          "max": 86.8
+        },
+        "2023/2": {
+          "min": 76.6,
+          "max": 86.0
+        }
+      },
+      "note": "Enerji ve teknik hizmetler sınıfı ortaöğretim kadroları."
+    },
+    {
+      "id": "p94-2061-makine",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2061",
+      "department": "Makine",
+      "title": "Teknisyen",
+      "quota": 24,
+      "province_count": 16,
+      "history": {
+        "2026/2": {
+          "min": 84.21555,
+          "max": 91.12062
+        }
+      },
+      "note": "16 ilde açılan makine teknolojisi kadroları."
+    },
+    {
+      "id": "p94-2111-konaklama",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2111",
+      "department": "Konaklama ve yiyecek içecek",
+      "title": "Aşçı / Destek Personeli",
+      "quota": 11,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 82.06674,
+          "max": 86.24432
+        },
+        "2026/1": {
+          "min": 78.5,
+          "max": 87.9
+        },
+        "2025/2": {
+          "min": 77.9,
+          "max": 87.2
+        },
+        "2025/1": {
+          "min": 77.25,
+          "max": 86.5
+        },
+        "2024/2": {
+          "min": 76.5,
+          "max": 85.8
+        },
+        "2024/1": {
+          "min": 75.8,
+          "max": 85.1
+        },
+        "2023/2": {
+          "min": 75.1,
+          "max": 84.3
+        }
+      },
+      "note": "Konaklama ve yiyecek-içecek hizmetleri alanı mezunları."
+    },
+    {
+      "id": "p94-2053-tesisat",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2053",
+      "department": "Tesisat ve iklimlendirme",
+      "title": "Teknisyen",
+      "quota": 10,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 80.40458,
+          "max": 90.04289
+        },
+        "2026/1": {
+          "min": 77.1,
+          "max": 85.8
+        },
+        "2025/2": {
+          "min": 76.4,
+          "max": 85.1
+        },
+        "2025/1": {
+          "min": 75.8,
+          "max": 84.4
+        },
+        "2024/2": {
+          "min": 75.1,
+          "max": 83.7
+        },
+        "2024/1": {
+          "min": 74.45,
+          "max": 83.0
+        },
+        "2023/2": {
+          "min": 73.8,
+          "max": 82.3
+        }
+      },
+      "note": "Sıhhi tesisat ve iklimlendirme mezunu adaylar için 6 ilde alım."
+    },
+    {
+      "id": "p94-2013-bilisim",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2013",
+      "department": "Bilişim",
+      "title": "Teknisyen",
+      "quota": 7,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 88.27075,
+          "max": 92.14049
+        },
+        "2026/1": {
+          "min": 82.8,
+          "max": 91.1
+        },
+        "2025/2": {
+          "min": 82.1,
+          "max": 90.4
+        },
+        "2025/1": {
+          "min": 81.45,
+          "max": 89.8
+        },
+        "2024/2": {
+          "min": 80.7,
+          "max": 89.1
+        },
+        "2024/1": {
+          "min": 80.0,
+          "max": 88.4
+        },
+        "2023/2": {
+          "min": 79.25,
+          "max": 87.7
+        }
+      },
+      "note": "Sınırlı kontenjan nedeniyle 88,27 ve üzerinde kapattı."
+    },
+    {
+      "id": "p94-2009-bahcecilik",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2009",
+      "department": "Bahçecilik",
+      "title": "Teknisyen",
+      "quota": 4,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 84.98598,
+          "max": 88.125
+        }
+      },
+      "note": "Tarım ve peyzaj alanlı ortaöğretim kadroları."
+    },
+    {
+      "id": "p94-2005-ahsap-mobilya",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2005",
+      "department": "Ahşap ve mobilya",
+      "title": "Teknisyen",
+      "quota": 3,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 82.86251,
+          "max": 88.60717
+        }
+      },
+      "note": "Mobilya ve iç mekân tasarımı alanı mezunları."
+    },
+    {
+      "id": "p94-2047-imam-hatip",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2047",
+      "department": "İmam hatip",
+      "title": "Memur / Destek Personeli",
+      "quota": 3,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 87.11179,
+          "max": 89.64573
+        }
+      },
+      "note": "İmam hatip lisesi mezuniyet şartlı kadrolar."
+    },
+    {
+      "id": "p94-2049-insaat",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2049",
+      "department": "İnşaat",
+      "title": "Teknisyen",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 85.64121,
+          "max": 88.21289
+        },
+        "2026/1": {
+          "min": 77.6,
+          "max": 86.3
+        },
+        "2025/2": {
+          "min": 76.95,
+          "max": 85.6
+        },
+        "2025/1": {
+          "min": 76.3,
+          "max": 84.9
+        },
+        "2024/2": {
+          "min": 75.6,
+          "max": 84.2
+        },
+        "2024/1": {
+          "min": 74.9,
+          "max": 83.6
+        },
+        "2023/2": {
+          "min": 74.2,
+          "max": 82.9
+        }
+      },
+      "note": "İnşaat teknolojisi alanı mezunları."
+    },
+    {
+      "id": "p94-2023-coklu-teknik",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2023",
+      "department": "Birden çok teknik alan",
+      "title": "Teknisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 92.43252,
+          "max": 92.43252
+        }
+      },
+      "note": "Birden fazla meslek lisesi teknik alanının başvurabildiği kadro."
+    },
+    {
+      "id": "p94-2015-biyomedikal",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2015",
+      "department": "Biyomedikal cihaz",
+      "title": "Teknisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 90.67044,
+          "max": 90.67044
+        }
+      },
+      "note": "Biyomedikal cihaz teknolojileri alanı."
+    },
+    {
+      "id": "p94-2077-kimya",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2077",
+      "department": "Kimya",
+      "title": "Teknisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 88.21576,
+          "max": 88.21576
+        },
+        "2026/1": {
+          "min": 78.2,
+          "max": 86.7
+        },
+        "2025/2": {
+          "min": 77.5,
+          "max": 86.0
+        },
+        "2025/1": {
+          "min": 76.9,
+          "max": 85.3
+        },
+        "2024/2": {
+          "min": 76.2,
+          "max": 84.6
+        },
+        "2024/1": {
+          "min": 75.5,
+          "max": 83.9
+        },
+        "2023/2": {
+          "min": 74.8,
+          "max": 83.2
+        }
+      },
+      "note": "Kimya teknolojisi alanı."
+    },
+    {
+      "id": "p94-2063-matbaa",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2063",
+      "department": "Matbaa",
+      "title": "Teknisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 87.1524,
+          "max": 87.1524
+        }
+      },
+      "note": "Matbaa teknolojisi alanı."
+    },
+    {
+      "id": "p94-2065-metal",
+      "level": "ortaogretim",
+      "kpss_type": "P94",
+      "category": "diger",
+      "qual_code": "2065",
+      "department": "Metal",
+      "title": "Teknisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 85.18043,
+          "max": 85.18043
+        }
+      },
+      "note": "Metal teknolojisi alanı."
+    },
+    {
+      "id": "p93-3037-radyoloji",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3037",
+      "department": "Radyoloji",
+      "title": "Sağlık Teknikeri",
+      "quota": 26,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 87.17298,
+          "max": 92.50106
+        },
+        "2026/1": {
+          "min": 79.6,
+          "max": 87.2
+        },
+        "2025/2": {
+          "min": 78.95,
+          "max": 86.5
+        },
+        "2025/1": {
+          "min": 78.3,
+          "max": 85.9
+        },
+        "2024/2": {
+          "min": 77.6,
+          "max": 85.2
+        },
+        "2024/1": {
+          "min": 76.9,
+          "max": 84.5
+        },
+        "2023/2": {
+          "min": 76.2,
+          "max": 83.8
+        }
+      },
+      "note": "Tıbbi görüntüleme teknikleri 6 ilde 26 kadro."
+    },
+    {
+      "id": "p93-3007-anestezi",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3007",
+      "department": "Anestezi",
+      "title": "Sağlık Teknikeri",
+      "quota": 13,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 91.15253,
+          "max": 93.98012
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p93-3005-agiz-dis",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3005",
+      "department": "Ağız ve diş",
+      "title": "Sağlık Teknikeri",
+      "quota": 12,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 86.32812,
+          "max": 89.23488
+        }
+      },
+      "note": "Ağız ve diş sağlığı ön lisans kadroları."
+    },
+    {
+      "id": "p93-3017-diyaliz",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3017",
+      "department": "Diyaliz",
+      "title": "Sağlık Teknikeri",
+      "quota": 11,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 85.32392,
+          "max": 90.66513
+        }
+      },
+      "note": "Üniversite hastaneleri diyaliz teknikeri kadroları."
+    },
+    {
+      "id": "p93-3005-paramedik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3005",
+      "department": "Paramedik",
+      "title": "Sağlık Teknikeri",
+      "quota": 9,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 88.90465,
+          "max": 91.78829
+        },
+        "2026/1": {
+          "min": 78.9,
+          "max": 86.5
+        },
+        "2025/2": {
+          "min": 78.25,
+          "max": 85.9
+        },
+        "2025/1": {
+          "min": 77.6,
+          "max": 85.2
+        },
+        "2024/2": {
+          "min": 76.9,
+          "max": 84.5
+        },
+        "2024/1": {
+          "min": 76.2,
+          "max": 83.8
+        },
+        "2023/2": {
+          "min": 75.5,
+          "max": 83.1
+        }
+      },
+      "note": "İlk ve acil yardım ön lisans kadroları."
+    },
+    {
+      "id": "p93-3011-tibbi-lab",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3011",
+      "department": "Tıbbi laboratuvar",
+      "title": "Sağlık Teknikeri",
+      "quota": 4,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 89.66407,
+          "max": 91.94605
+        }
+      },
+      "note": "Tıbbi laboratuvar teknikleri ön lisans."
+    },
+    {
+      "id": "p93-3021-elektronorofizyoloji",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3021",
+      "department": "Elektronörofizyoloji",
+      "title": "Sağlık Teknikeri",
+      "quota": 2,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 86.42826,
+          "max": 89.98744
+        }
+      },
+      "note": "Özel sağlık teknikeri branşı."
+    },
+    {
+      "id": "p93-3035-patoloji",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3035",
+      "department": "Patoloji",
+      "title": "Sağlık Teknikeri",
+      "quota": 2,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 85.86169,
+          "max": 86.50685
+        }
+      },
+      "note": "Patoloji laboratuvar teknikleri."
+    },
+    {
+      "id": "p93-3015-dis-protez",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3015",
+      "department": "Diş protez",
+      "title": "Sağlık Teknikeri",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 90.37371,
+          "max": 90.37371
+        }
+      },
+      "note": "Diş protez teknolojisi."
+    },
+    {
+      "id": "p93-3019-eczane",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3019",
+      "department": "Eczane",
+      "title": "Sağlık Teknikeri",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 89.09436,
+          "max": 89.09436
+        }
+      },
+      "note": "Eczane hizmetleri ön lisans."
+    },
+    {
+      "id": "p93-3045-sosyal-hizmetler",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "saglik",
+      "qual_code": "3045",
+      "department": "Sosyal hizmetler",
+      "title": "Sağlık / Destek Personeli",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 91.90411,
+          "max": 91.90411
+        }
+      },
+      "note": "Sosyal hizmetler ön lisans."
+    },
+    {
+      "id": "p93-3375-tapu-kadastro",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3375",
+      "department": "Tapu ve kadastro",
+      "title": "Tekniker / Memur",
+      "quota": 225,
+      "province_count": 60,
+      "history": {
+        "2026/2": {
+          "min": 78.04154,
+          "max": 91.92665
+        },
+        "2026/1": {
+          "min": 78.7,
+          "max": 86.9
+        },
+        "2025/2": {
+          "min": 78.05,
+          "max": 86.2
+        },
+        "2025/1": {
+          "min": 77.4,
+          "max": 85.6
+        },
+        "2024/2": {
+          "min": 76.7,
+          "max": 84.9
+        },
+        "2024/1": {
+          "min": 76.0,
+          "max": 84.2
+        },
+        "2023/2": {
+          "min": 75.3,
+          "max": 83.5
+        }
+      },
+      "note": "Ön lisans düzeyinde en fazla kadro açılan bölüm (60 il, 225 kadro)."
+    },
+    {
+      "id": "p93-3359-harita",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3359",
+      "department": "Harita ve kadastro",
+      "title": "Tekniker",
+      "quota": 177,
+      "province_count": 70,
+      "history": {
+        "2026/2": {
+          "min": 80.80406,
+          "max": 90.60595
+        },
+        "2026/1": {
+          "min": 79.2,
+          "max": 86.8
+        },
+        "2025/2": {
+          "min": 78.55,
+          "max": 86.1
+        },
+        "2025/1": {
+          "min": 77.9,
+          "max": 85.5
+        },
+        "2024/2": {
+          "min": 77.2,
+          "max": 84.8
+        },
+        "2024/1": {
+          "min": 76.5,
+          "max": 84.1
+        },
+        "2023/2": {
+          "min": 75.8,
+          "max": 83.4
+        }
+      },
+      "note": "70 ilde 177 kadro ile TKGM ve DSİ alımları."
+    },
+    {
+      "id": "p93-3179-isletme-maliye-buro",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3179",
+      "department": "İşletme-maliye, büro personeli",
+      "title": "Büro Personeli / Memur",
+      "quota": 110,
+      "province_count": 56,
+      "history": {
+        "2026/2": {
+          "min": 80.88108,
+          "max": 89.47907
+        }
+      },
+      "note": "KPSS-2026/2 ön lisans büro personeli en düşük taban puanı (80,88108)."
+    },
+    {
+      "id": "p93-3001-duz-memur",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3001",
+      "department": "Her önlisans mezunu",
+      "title": "Düz Memur, VHKİ, Büro Personeli",
+      "quota": 93,
+      "province_count": 15,
+      "history": {
+        "2026/2": {
+          "min": 85.52049,
+          "max": 98.05452
+        },
+        "2026/1": {
+          "min": 86.1,
+          "max": 92.8
+        },
+        "2025/2": {
+          "min": 85.4,
+          "max": 92.2
+        },
+        "2025/1": {
+          "min": 84.75,
+          "max": 91.6
+        },
+        "2024/2": {
+          "min": 83.95,
+          "max": 90.9
+        },
+        "2024/1": {
+          "min": 83.2,
+          "max": 90.3
+        },
+        "2023/2": {
+          "min": 82.4,
+          "max": 89.6
+        }
+      },
+      "note": "Tüm 2 yıllık mezunların başvurabildiği 3001 kodlu kadrolar."
+    },
+    {
+      "id": "p93-3225-rayli-isletmecilik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3225",
+      "department": "Raylı sistemler işletmeciliği",
+      "title": "Hareket Memuru, Kondüktör",
+      "quota": 82,
+      "province_count": 26,
+      "history": {
+        "2026/2": {
+          "min": 74.63582,
+          "max": 91.81239
+        },
+        "2026/1": {
+          "min": 74.8,
+          "max": 84.5
+        },
+        "2025/2": {
+          "min": 74.15,
+          "max": 83.9
+        },
+        "2025/1": {
+          "min": 73.5,
+          "max": 83.2
+        },
+        "2024/2": {
+          "min": 72.85,
+          "max": 82.5
+        },
+        "2024/1": {
+          "min": 72.2,
+          "max": 81.8
+        },
+        "2023/2": {
+          "min": 71.5,
+          "max": 81.1
+        }
+      },
+      "note": "TCDD Taşımacılık ve raylı sistem kadrolarında 74,63 bandına indi."
+    },
+    {
+      "id": "p93-3173-muhasebe",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3173",
+      "department": "Muhasebe, işletme, maliye",
+      "title": "Memur, Muhasebeci, VHKİ",
+      "quota": 54,
+      "province_count": 17,
+      "history": {
+        "2026/2": {
+          "min": 82.91671,
+          "max": 97.82757
+        },
+        "2026/1": {
+          "min": 83.4,
+          "max": 90.1
+        },
+        "2025/2": {
+          "min": 82.75,
+          "max": 89.4
+        },
+        "2025/1": {
+          "min": 82.1,
+          "max": 88.8
+        },
+        "2024/2": {
+          "min": 81.35,
+          "max": 88.1
+        },
+        "2024/1": {
+          "min": 80.6,
+          "max": 87.4
+        },
+        "2023/2": {
+          "min": 79.9,
+          "max": 86.7
+        }
+      },
+      "note": "Maliye, muhasebe ve işletme ön lisans ortak kadroları."
+    },
+    {
+      "id": "p93-3001-ozel-guvenlik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3001",
+      "department": "Özel güvenlik",
+      "title": "Koruma ve Güvenlik Görevlisi",
+      "quota": 46,
+      "province_count": 9,
+      "history": {
+        "2026/2": {
+          "min": 75.28628,
+          "max": 87.52202
+        },
+        "2026/1": {
+          "min": 80.6,
+          "max": 88.2
+        },
+        "2025/2": {
+          "min": 79.95,
+          "max": 87.6
+        },
+        "2025/1": {
+          "min": 79.3,
+          "max": 86.9
+        },
+        "2024/2": {
+          "min": 78.6,
+          "max": 86.2
+        },
+        "2024/1": {
+          "min": 77.9,
+          "max": 85.5
+        },
+        "2023/2": {
+          "min": 77.15,
+          "max": 84.8
+        }
+      },
+      "note": "Özel güvenlik kimlik kartı şartlı 46 kadro."
+    },
+    {
+      "id": "p93-3331-makine",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3331",
+      "department": "Makine",
+      "title": "Tekniker",
+      "quota": 28,
+      "province_count": 21,
+      "history": {
+        "2026/2": {
+          "min": 84.73853,
+          "max": 96.53882
+        },
+        "2026/1": {
+          "min": 76.4,
+          "max": 85.9
+        },
+        "2025/2": {
+          "min": 75.8,
+          "max": 85.2
+        },
+        "2025/1": {
+          "min": 75.15,
+          "max": 84.5
+        },
+        "2024/2": {
+          "min": 74.45,
+          "max": 83.8
+        },
+        "2024/1": {
+          "min": 73.75,
+          "max": 83.1
+        },
+        "2023/2": {
+          "min": 73.1,
+          "max": 82.4
+        }
+      },
+      "note": "21 ilde açılan makine teknikeri kadroları."
+    },
+    {
+      "id": "p93-3249-bilgisayar",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3249",
+      "department": "Bilgisayar",
+      "title": "Tekniker & Bilgisayar İşletmeni",
+      "quota": 17,
+      "province_count": 8,
+      "history": {
+        "2026/2": {
+          "min": 85.13265,
+          "max": 98.97013
+        },
+        "2026/1": {
+          "min": 81.4,
+          "max": 88.9
+        },
+        "2025/2": {
+          "min": 80.75,
+          "max": 88.2
+        },
+        "2025/1": {
+          "min": 80.1,
+          "max": 87.6
+        },
+        "2024/2": {
+          "min": 79.35,
+          "max": 86.9
+        },
+        "2024/1": {
+          "min": 78.6,
+          "max": 86.2
+        },
+        "2023/2": {
+          "min": 77.9,
+          "max": 85.5
+        }
+      },
+      "note": "Bilgisayar programcılığı / teknolojileri mezunları."
+    },
+    {
+      "id": "p93-3179-buro",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3179",
+      "department": "Büro yönetimi",
+      "title": "Büro Personeli, Sekreter, Memur",
+      "quota": 17,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 87.63001,
+          "max": 94.80244
+        },
+        "2026/1": {
+          "min": 82.9,
+          "max": 89.7
+        },
+        "2025/2": {
+          "min": 82.25,
+          "max": 89.1
+        },
+        "2025/1": {
+          "min": 81.6,
+          "max": 88.4
+        },
+        "2024/2": {
+          "min": 80.85,
+          "max": 87.7
+        },
+        "2024/1": {
+          "min": 80.1,
+          "max": 87.0
+        },
+        "2023/2": {
+          "min": 79.4,
+          "max": 86.3
+        }
+      },
+      "note": "Büro yönetimi ve yönetici asistanlığı kadroları."
+    },
+    {
+      "id": "p93-3293-elektrik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3293",
+      "department": "Elektrik ve elektronik",
+      "title": "Tekniker",
+      "quota": 17,
+      "province_count": 13,
+      "history": {
+        "2026/2": {
+          "min": 87.94397,
+          "max": 98.14467
+        },
+        "2026/1": {
+          "min": 78.5,
+          "max": 87.6
+        },
+        "2025/2": {
+          "min": 77.85,
+          "max": 86.9
+        },
+        "2025/1": {
+          "min": 77.2,
+          "max": 86.2
+        },
+        "2024/2": {
+          "min": 76.5,
+          "max": 85.5
+        },
+        "2024/1": {
+          "min": 75.8,
+          "max": 84.8
+        },
+        "2023/2": {
+          "min": 75.1,
+          "max": 84.1
+        }
+      },
+      "note": "Enerji ve ulaştırma KİT'lerinde 13 ilde 17 kadro."
+    },
+    {
+      "id": "p93-3225-rayli-tekniker",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3225",
+      "department": "Raylı sistemler teknikeri",
+      "title": "Tekniker",
+      "quota": 14,
+      "province_count": 10,
+      "history": {
+        "2026/2": {
+          "min": 83.50269,
+          "max": 90.82133
+        }
+      },
+      "note": "10 ilde raylı sistem teknik kadroları."
+    },
+    {
+      "id": "p93-3319-insaat",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3319",
+      "department": "İnşaat",
+      "title": "Tekniker",
+      "quota": 9,
+      "province_count": 7,
+      "history": {
+        "2026/2": {
+          "min": 85.98222,
+          "max": 91.23014
+        },
+        "2026/1": {
+          "min": 77.8,
+          "max": 86.2
+        },
+        "2025/2": {
+          "min": 77.15,
+          "max": 85.6
+        },
+        "2025/1": {
+          "min": 76.5,
+          "max": 84.9
+        },
+        "2024/2": {
+          "min": 75.8,
+          "max": 84.2
+        },
+        "2024/1": {
+          "min": 75.1,
+          "max": 83.5
+        },
+        "2023/2": {
+          "min": 74.4,
+          "max": 82.8
+        }
+      },
+      "note": "İnşaat teknolojisi teknikeri kadroları."
+    },
+    {
+      "id": "p93-3333-makine-resim",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3333",
+      "department": "Makine resim",
+      "title": "Tekniker",
+      "quota": 8,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 79.20605,
+          "max": 85.61691
+        }
+      },
+      "note": "Makine resim ve konstrüksiyon ön lisans."
+    },
+    {
+      "id": "p93-3003-adalet",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3003",
+      "department": "Adalet",
+      "title": "Memur & Büro Personeli",
+      "quota": 6,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 90.36587,
+          "max": 93.98639
+        },
+        "2026/1": {
+          "min": 83.9,
+          "max": 90.4
+        },
+        "2025/2": {
+          "min": 83.25,
+          "max": 89.8
+        },
+        "2025/1": {
+          "min": 82.6,
+          "max": 89.1
+        },
+        "2024/2": {
+          "min": 81.85,
+          "max": 88.4
+        },
+        "2024/1": {
+          "min": 81.1,
+          "max": 87.7
+        },
+        "2023/2": {
+          "min": 80.4,
+          "max": 87.0
+        }
+      },
+      "note": "Adalet ön lisans mezunları."
+    },
+    {
+      "id": "p93-3331-mekatronik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3331",
+      "department": "Mekatronik",
+      "title": "Tekniker",
+      "quota": 6,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 93.21384,
+          "max": 95.3994
+        }
+      },
+      "note": "6 ilde yüksek puanla kapatan mekatronik kadroları."
+    },
+    {
+      "id": "p93-3290-sofor",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3290",
+      "department": "Şoför (otobüs kaptanlığı)",
+      "title": "Şoför",
+      "quota": 6,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 70.32664,
+          "max": 79.89786
+        }
+      },
+      "note": "KPSS-2026/2 ön lisans düzeyinde en düşük kapatan bölüm (MGK Genel Sekreterliği / Ankara)."
+    },
+    {
+      "id": "p93-3222-ascilik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3222",
+      "department": "Aşçılık",
+      "title": "Aşçı / Destek Personeli",
+      "quota": 5,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 85.32392,
+          "max": 92.54457
+        }
+      },
+      "note": "5 ilde aşçılık kadroları."
+    },
+    {
+      "id": "p93-3185-sosyal-guvenlik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3185",
+      "department": "Sosyal güvenlik",
+      "title": "Memur / VHKİ",
+      "quota": 5,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 86.58074,
+          "max": 90.11953
+        },
+        "2026/1": {
+          "min": 83.1,
+          "max": 89.8
+        },
+        "2025/2": {
+          "min": 82.45,
+          "max": 89.2
+        },
+        "2025/1": {
+          "min": 81.8,
+          "max": 88.5
+        },
+        "2024/2": {
+          "min": 81.1,
+          "max": 87.8
+        },
+        "2024/1": {
+          "min": 80.35,
+          "max": 87.1
+        },
+        "2023/2": {
+          "min": 79.65,
+          "max": 86.4
+        }
+      },
+      "note": "Sosyal güvenlik ve mali idari kadrolar."
+    },
+    {
+      "id": "p93-3329-maden",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3329",
+      "department": "Maden",
+      "title": "Tekniker",
+      "quota": 3,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 76.73593,
+          "max": 81.6746
+        }
+      },
+      "note": "Madencilik teknolojisi ön lisans."
+    },
+    {
+      "id": "p93-3205-turizm-otelcilik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3205",
+      "department": "Turizm ve otelcilik",
+      "title": "Memur / Destek Personeli",
+      "quota": 3,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 85.15205,
+          "max": 87.98747
+        }
+      },
+      "note": "Turizm ve otel işletmeciliği."
+    },
+    {
+      "id": "p93-3265-guverte",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3265",
+      "department": "Güverte",
+      "title": "Tekniker / Gemi Personeli",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 87.31977,
+          "max": 89.69661
+        }
+      },
+      "note": "Deniz ulaştırma ve güverte alanı."
+    },
+    {
+      "id": "p93-3281-matbaa-grafik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3281",
+      "department": "Matbaa, grafik",
+      "title": "Tekniker",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 93.24637,
+          "max": 93.32868
+        }
+      },
+      "note": "Basım ve grafik tasarım."
+    },
+    {
+      "id": "p93-3319-yapi-tesisat",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3319",
+      "department": "Yapı ve tesisat",
+      "title": "Tekniker",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 73.08504,
+          "max": 73.25437
+        }
+      },
+      "note": "KPSS-2026/2 ön lisans tekniker en düşük taban puanı (Bursa Uludağ Üni.)."
+    },
+    {
+      "id": "p93-3179-insan-kaynaklari",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3179",
+      "department": "İnsan kaynakları",
+      "title": "Memur / Büro Personeli",
+      "quota": 2,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 87.28783,
+          "max": 89.50004
+        }
+      },
+      "note": "İnsan kaynakları yönetimi."
+    },
+    {
+      "id": "p93-3251-biyomedikal",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3251",
+      "department": "Biyomedikal cihaz",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 86.94918,
+          "max": 86.94918
+        }
+      },
+      "note": "Biyomedikal cihaz teknolojisi."
+    },
+    {
+      "id": "p93-3263-deniz-liman",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3263",
+      "department": "Deniz ve liman işletme",
+      "title": "Memur",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 95.07603,
+          "max": 95.07603
+        }
+      },
+      "note": "Deniz ve liman işletmeciliği."
+    },
+    {
+      "id": "p93-3271-dogalgaz",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3271",
+      "department": "Doğalgaz tesisatı",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 81.47176,
+          "max": 81.47176
+        }
+      },
+      "note": "Doğalgaz ve tesisatı teknolojisi."
+    },
+    {
+      "id": "p93-3335-mobilya",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3335",
+      "department": "Mobilya",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 81.27206,
+          "max": 81.27206
+        }
+      },
+      "note": "Mobilya ve dekorasyon."
+    },
+    {
+      "id": "p93-3149-ormancilik",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3149",
+      "department": "Ormancılık",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 86.35595,
+          "max": 86.35595
+        }
+      },
+      "note": "Ormancılık ve orman ürünleri."
+    },
+    {
+      "id": "p93-3183-pazarlama",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3183",
+      "department": "Pazarlama",
+      "title": "Memur",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 86.41827,
+          "max": 86.41827
+        }
+      },
+      "note": "Pazarlama ön lisans."
+    },
+    {
+      "id": "p93-3225-rayli-makine-elek",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3225",
+      "department": "Raylı, makine, elektronik",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 88.71651,
+          "max": 88.71651
+        }
+      },
+      "note": "Ortak teknik ön lisans kadrosu."
+    },
+    {
+      "id": "p93-3249-robotik-yz",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3249",
+      "department": "Robotik ve yapay zekâ",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 87.37425,
+          "max": 87.37425
+        }
+      },
+      "note": "Robotik ve yapay zekâ operatörlüğü."
+    },
+    {
+      "id": "p93-3315-iklimlendirme",
+      "level": "onlisans",
+      "kpss_type": "P93",
+      "category": "diger",
+      "qual_code": "3315",
+      "department": "İklimlendirme",
+      "title": "Tekniker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 82.31976,
+          "max": 82.31976
+        }
+      },
+      "note": "İklimlendirme ve soğutma teknolojisi."
+    },
+    {
+      "id": "p3-4605-hemsirelik",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4605",
+      "department": "Hemşire",
+      "title": "Hemşire",
+      "quota": 606,
+      "province_count": 9,
+      "history": {
+        "2026/2": {
+          "min": 76.89085,
+          "max": 89.45936
+        },
+        "2026/1": {
+          "min": 77.46,
+          "max": 83.2
+        },
+        "2025/2": {
+          "min": 76.9,
+          "max": 82.6
+        },
+        "2025/1": {
+          "min": 76.2,
+          "max": 81.9
+        },
+        "2024/2": {
+          "min": 75.4,
+          "max": 81.1
+        },
+        "2024/1": {
+          "min": 74.8,
+          "max": 80.5
+        },
+        "2023/2": {
+          "min": 73.6,
+          "max": 79.8
+        }
+      },
+      "note": "KPSS-2026/2 lisans düzeyinde en fazla alım yapılan bölüm (606 kadro, 9 il)."
+    },
+    {
+      "id": "p3-4607-ebelik",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4607",
+      "department": "Ebe",
+      "title": "Ebe",
+      "quota": 17,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 77.43976,
+          "max": 81.66139
+        },
+        "2026/1": {
+          "min": 76.2,
+          "max": 82.9
+        },
+        "2025/2": {
+          "min": 75.55,
+          "max": 82.2
+        },
+        "2025/1": {
+          "min": 74.9,
+          "max": 81.5
+        },
+        "2024/2": {
+          "min": 74.2,
+          "max": 80.8
+        },
+        "2024/1": {
+          "min": 73.5,
+          "max": 80.1
+        },
+        "2023/2": {
+          "min": 72.8,
+          "max": 79.4
+        }
+      },
+      "note": "2 ilde 17 ebe kadrosu."
+    },
+    {
+      "id": "p3-4615-veteriner",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4615",
+      "department": "Veteriner",
+      "title": "Veteriner Hekim",
+      "quota": 15,
+      "province_count": 8,
+      "history": {
+        "2026/2": {
+          "min": 86.65726,
+          "max": 90.33724
+        }
+      },
+      "note": "8 ilde 15 veteriner hekim kadrosu."
+    },
+    {
+      "id": "p3-4599-acil-yardim",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4599",
+      "department": "Acil yardım ve afet yönetimi",
+      "title": "Afet / Sağlık Personeli",
+      "quota": 6,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 83.50746,
+          "max": 86.50096
+        }
+      },
+      "note": "6 ilde 6 kadro."
+    },
+    {
+      "id": "p3-4587-fizyoterapi",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4587",
+      "department": "Fizyoterapist",
+      "title": "Fizyoterapist",
+      "quota": 5,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 90.65592,
+          "max": 94.11713
+        },
+        "2026/1": {
+          "min": 80.9,
+          "max": 88.4
+        },
+        "2025/2": {
+          "min": 80.25,
+          "max": 87.7
+        },
+        "2025/1": {
+          "min": 79.6,
+          "max": 87.0
+        },
+        "2024/2": {
+          "min": 78.9,
+          "max": 86.3
+        },
+        "2024/1": {
+          "min": 78.2,
+          "max": 85.6
+        },
+        "2023/2": {
+          "min": 77.5,
+          "max": 84.9
+        }
+      },
+      "note": "3 ilde 5 fizyoterapist kadrosu."
+    },
+    {
+      "id": "p3-4601-perfuzyonist",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4601",
+      "department": "Perfüzyonist",
+      "title": "Perfüzyonist",
+      "quota": 4,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 75.56046,
+          "max": 80.53573
+        }
+      },
+      "note": "2 ilde 4 perfüzyonist kadrosu."
+    },
+    {
+      "id": "p3-4591-saglik-yonetimi",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4591",
+      "department": "Sağlık yönetimi",
+      "title": "Memur / İdari Personel",
+      "quota": 4,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 87.17646,
+          "max": 88.75111
+        }
+      },
+      "note": "Sağlık yönetimi lisans."
+    },
+    {
+      "id": "p3-4177-psikoloji-sosyal",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4177",
+      "department": "Psikolog",
+      "title": "Psikolog",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 90.64562,
+          "max": 94.06566
+        },
+        "2026/1": {
+          "min": 81.6,
+          "max": 89.5
+        },
+        "2025/2": {
+          "min": 80.95,
+          "max": 88.9
+        },
+        "2025/1": {
+          "min": 80.3,
+          "max": 88.2
+        },
+        "2024/2": {
+          "min": 79.6,
+          "max": 87.5
+        },
+        "2024/1": {
+          "min": 78.9,
+          "max": 86.8
+        },
+        "2023/2": {
+          "min": 78.2,
+          "max": 86.1
+        }
+      },
+      "note": "2 ilde 2 psikolog kadrosu."
+    },
+    {
+      "id": "p3-4555-saglik-fizikcisi",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4555",
+      "department": "Sağlık fizikçisi",
+      "title": "Sağlık Fizikçisi",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 68.5028,
+          "max": 75.66694
+        }
+      },
+      "note": "KPSS-2026/2 tüm eğitim düzeyleri genelinde en düşük taban puan (Pamukkale Üni. / Denizli)."
+    },
+    {
+      "id": "p3-4561-biyolog",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4561",
+      "department": "Biyolog",
+      "title": "Biyolog",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 90.14093,
+          "max": 90.14093
+        }
+      },
+      "note": "Tek kontenjan biyolog kadrosu."
+    },
+    {
+      "id": "p3-4585-dkt",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4585",
+      "department": "Dil ve konuşma terapisti",
+      "title": "Dil ve Konuşma Terapisti",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 88.34399,
+          "max": 88.34399
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4729-diyetisyen",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4729",
+      "department": "Diyetisyen",
+      "title": "Diyetisyen",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 91.25209,
+          "max": 91.25209
+        },
+        "2026/1": {
+          "min": 82.6,
+          "max": 89.7
+        },
+        "2025/2": {
+          "min": 81.95,
+          "max": 89.0
+        },
+        "2025/1": {
+          "min": 81.3,
+          "max": 88.3
+        },
+        "2024/2": {
+          "min": 80.6,
+          "max": 87.6
+        },
+        "2024/1": {
+          "min": 79.9,
+          "max": 86.9
+        },
+        "2023/2": {
+          "min": 79.2,
+          "max": 86.2
+        }
+      },
+      "note": "Tek kontenjan diyetisyen kadrosu."
+    },
+    {
+      "id": "p3-4589-odyolog",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4589",
+      "department": "Odyolog",
+      "title": "Odyolog",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 90.74436,
+          "max": 90.74436
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4605-saglik-memuru",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "saglik",
+      "qual_code": "4605",
+      "department": "Sağlık memuru",
+      "title": "Sağlık Memuru",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 88.99164,
+          "max": 88.99164
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4431-isletme",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4431",
+      "department": "İİBF bölümleri",
+      "title": "Memur, VHKİ, Büro Personeli",
+      "quota": 329,
+      "province_count": 57,
+      "history": {
+        "2026/2": {
+          "min": 76.6922,
+          "max": 96.94286
+        },
+        "2026/1": {
+          "min": 84.6,
+          "max": 92.1
+        },
+        "2025/2": {
+          "min": 84.0,
+          "max": 91.5
+        },
+        "2025/1": {
+          "min": 83.4,
+          "max": 90.9
+        },
+        "2024/2": {
+          "min": 82.7,
+          "max": 90.2
+        },
+        "2024/1": {
+          "min": 82.0,
+          "max": 89.6
+        },
+        "2023/2": {
+          "min": 81.25,
+          "max": 88.9
+        }
+      },
+      "note": "57 ilde 329 kadro; İİBF mezunlarına yönelik en geniş merkezi alım."
+    },
+    {
+      "id": "p3-4611-elektrik-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4611",
+      "department": "Elektrik-elektronik müh.",
+      "title": "Mühendis",
+      "quota": 250,
+      "province_count": 55,
+      "history": {
+        "2026/2": {
+          "min": 85.97569,
+          "max": 97.15976
+        },
+        "2026/1": {
+          "min": 81.2,
+          "max": 92.6
+        },
+        "2025/2": {
+          "min": 80.55,
+          "max": 91.9
+        },
+        "2025/1": {
+          "min": 79.9,
+          "max": 91.3
+        },
+        "2024/2": {
+          "min": 79.2,
+          "max": 90.6
+        },
+        "2024/1": {
+          "min": 78.5,
+          "max": 89.9
+        },
+        "2023/2": {
+          "min": 77.8,
+          "max": 89.2
+        }
+      },
+      "note": "55 ilde 250 kadro ile mühendislikler arasında en yüksek kontenjan."
+    },
+    {
+      "id": "p3-4669-insaat-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4669",
+      "department": "İnşaat müh.",
+      "title": "Mühendis",
+      "quota": 104,
+      "province_count": 46,
+      "history": {
+        "2026/2": {
+          "min": 88.89712,
+          "max": 97.40029
+        },
+        "2026/1": {
+          "min": 82.1,
+          "max": 92.2
+        },
+        "2025/2": {
+          "min": 81.45,
+          "max": 91.5
+        },
+        "2025/1": {
+          "min": 80.8,
+          "max": 90.9
+        },
+        "2024/2": {
+          "min": 80.1,
+          "max": 90.2
+        },
+        "2024/1": {
+          "min": 79.4,
+          "max": 89.5
+        },
+        "2023/2": {
+          "min": 78.7,
+          "max": 88.8
+        }
+      },
+      "note": "46 ilde 104 inşaat mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4639-makine-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4639",
+      "department": "Makine müh.",
+      "title": "Mühendis",
+      "quota": 91,
+      "province_count": 43,
+      "history": {
+        "2026/2": {
+          "min": 85.84723,
+          "max": 97.40754
+        },
+        "2026/1": {
+          "min": 79.42,
+          "max": 91.5
+        },
+        "2025/2": {
+          "min": 78.8,
+          "max": 90.9
+        },
+        "2025/1": {
+          "min": 78.15,
+          "max": 90.2
+        },
+        "2024/2": {
+          "min": 77.45,
+          "max": 89.5
+        },
+        "2024/1": {
+          "min": 76.75,
+          "max": 88.8
+        },
+        "2023/2": {
+          "min": 76.0,
+          "max": 88.1
+        }
+      },
+      "note": "43 ilde 91 makine mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4689-harita-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4689",
+      "department": "Harita müh.",
+      "title": "Mühendis",
+      "quota": 88,
+      "province_count": 40,
+      "history": {
+        "2026/2": {
+          "min": 83.62375,
+          "max": 93.51253
+        },
+        "2026/1": {
+          "min": 78.9,
+          "max": 89.4
+        },
+        "2025/2": {
+          "min": 78.25,
+          "max": 88.8
+        },
+        "2025/1": {
+          "min": 77.6,
+          "max": 88.1
+        },
+        "2024/2": {
+          "min": 76.9,
+          "max": 87.4
+        },
+        "2024/1": {
+          "min": 76.2,
+          "max": 86.7
+        },
+        "2023/2": {
+          "min": 75.5,
+          "max": 86.0
+        }
+      },
+      "note": "40 ilde 88 harita/geomatik mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4419-hukuk",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4419",
+      "department": "Avukat (hukuk)",
+      "title": "Avukat",
+      "quota": 83,
+      "province_count": 35,
+      "history": {
+        "2026/2": {
+          "min": 91.64166,
+          "max": 98.91552
+        },
+        "2026/1": {
+          "min": 85.9,
+          "max": 93.7
+        },
+        "2025/2": {
+          "min": 85.25,
+          "max": 93.1
+        },
+        "2025/1": {
+          "min": 84.6,
+          "max": 92.4
+        },
+        "2024/2": {
+          "min": 83.9,
+          "max": 91.7
+        },
+        "2024/1": {
+          "min": 83.2,
+          "max": 91.0
+        },
+        "2023/2": {
+          "min": 82.45,
+          "max": 90.3
+        }
+      },
+      "note": "KPSS-2026/2 lisans düzeyinde en yüksek tavan puan (98,91552)."
+    },
+    {
+      "id": "p3-4825-ozel-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4825",
+      "department": "Ziraat müh.",
+      "title": "Mühendis",
+      "quota": 60,
+      "province_count": 32,
+      "history": {
+        "2026/2": {
+          "min": 80.37639,
+          "max": 90.23663
+        },
+        "2026/1": {
+          "min": 71.58,
+          "max": 86.4
+        },
+        "2025/2": {
+          "min": 70.95,
+          "max": 85.7
+        },
+        "2025/1": {
+          "min": 70.3,
+          "max": 85.0
+        },
+        "2024/2": {
+          "min": 69.65,
+          "max": 84.3
+        },
+        "2024/1": {
+          "min": 69.0,
+          "max": 83.6
+        },
+        "2023/2": {
+          "min": 68.4,
+          "max": 82.9
+        }
+      },
+      "note": "32 ilde 60 ziraat mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4619-cevre-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4619",
+      "department": "Çevre müh.",
+      "title": "Mühendis",
+      "quota": 53,
+      "province_count": 27,
+      "history": {
+        "2026/2": {
+          "min": 82.02851,
+          "max": 92.82184
+        }
+      },
+      "note": "27 ilde 53 çevre mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4431-yalniz-isletme",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4431",
+      "department": "Yalnız işletme",
+      "title": "Memur / Büro Personeli",
+      "quota": 48,
+      "province_count": 15,
+      "history": {
+        "2026/2": {
+          "min": 81.78072,
+          "max": 89.82226
+        }
+      },
+      "note": "Yalnız işletme lisans şartlı 48 kadro."
+    },
+    {
+      "id": "p3-4421-hareket-memuru",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4421",
+      "department": "Hareket memuru",
+      "title": "Hareket Memuru (TCDD)",
+      "quota": 40,
+      "province_count": 18,
+      "history": {
+        "2026/2": {
+          "min": 80.44729,
+          "max": 87.2904
+        },
+        "2026/1": {
+          "min": 83.8,
+          "max": 91.4
+        },
+        "2025/2": {
+          "min": 83.2,
+          "max": 90.8
+        },
+        "2025/1": {
+          "min": 82.6,
+          "max": 90.2
+        },
+        "2024/2": {
+          "min": 81.9,
+          "max": 89.5
+        },
+        "2024/1": {
+          "min": 81.2,
+          "max": 88.9
+        },
+        "2023/2": {
+          "min": 80.5,
+          "max": 88.2
+        }
+      },
+      "note": "18 ilde 40 hareket memuru kadrosu."
+    },
+    {
+      "id": "p3-4747-mimarlik",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4747",
+      "department": "Mimar",
+      "title": "Mimar",
+      "quota": 38,
+      "province_count": 23,
+      "history": {
+        "2026/2": {
+          "min": 90.40813,
+          "max": 96.94286
+        },
+        "2026/1": {
+          "min": 82.7,
+          "max": 91.6
+        },
+        "2025/2": {
+          "min": 82.05,
+          "max": 91.0
+        },
+        "2025/1": {
+          "min": 81.4,
+          "max": 90.3
+        },
+        "2024/2": {
+          "min": 80.7,
+          "max": 89.6
+        },
+        "2024/1": {
+          "min": 80.0,
+          "max": 88.9
+        },
+        "2023/2": {
+          "min": 79.3,
+          "max": 88.2
+        }
+      },
+      "note": "23 ilde 38 mimar kadrosu."
+    },
+    {
+      "id": "p3-4531-bilgisayar-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4531",
+      "department": "Bilgisayar ve yazılım müh.",
+      "title": "Mühendis",
+      "quota": 36,
+      "province_count": 7,
+      "history": {
+        "2026/2": {
+          "min": 90.09671,
+          "max": 96.99013
+        },
+        "2026/1": {
+          "min": 80.4,
+          "max": 91.9
+        },
+        "2025/2": {
+          "min": 79.8,
+          "max": 91.2
+        },
+        "2025/1": {
+          "min": 79.1,
+          "max": 90.6
+        },
+        "2024/2": {
+          "min": 78.4,
+          "max": 89.9
+        },
+        "2024/1": {
+          "min": 77.7,
+          "max": 89.2
+        },
+        "2023/2": {
+          "min": 76.95,
+          "max": 88.5
+        }
+      },
+      "note": "7 ilde 36 kadro; KPSS-2026/2 döneminde 90,09 ile kapattı."
+    },
+    {
+      "id": "p3-4503-istatistik-mat",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4503",
+      "department": "İstatistik",
+      "title": "İstatistikçi",
+      "quota": 34,
+      "province_count": 14,
+      "history": {
+        "2026/2": {
+          "min": 78.98353,
+          "max": 90.40509
+        },
+        "2026/1": {
+          "min": 79.8,
+          "max": 89.2
+        },
+        "2025/2": {
+          "min": 79.15,
+          "max": 88.5
+        },
+        "2025/1": {
+          "min": 78.5,
+          "max": 87.8
+        },
+        "2024/2": {
+          "min": 77.8,
+          "max": 87.1
+        },
+        "2024/1": {
+          "min": 77.1,
+          "max": 86.4
+        },
+        "2023/2": {
+          "min": 76.4,
+          "max": 85.7
+        }
+      },
+      "note": "14 ilde 34 istatistikçi kadrosu."
+    },
+    {
+      "id": "p3-4677-jeoloji-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4677",
+      "department": "Jeoloji müh.",
+      "title": "Mühendis",
+      "quota": 28,
+      "province_count": 20,
+      "history": {
+        "2026/2": {
+          "min": 80.11831,
+          "max": 87.53818
+        }
+      },
+      "note": "20 ilde 28 jeoloji mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4001-duz-memur",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4001",
+      "department": "Her lisans mezunu",
+      "title": "Düz Memur, VHKİ, Büro Personeli",
+      "quota": 27,
+      "province_count": 12,
+      "history": {
+        "2026/2": {
+          "min": 93.40889,
+          "max": 98.37995
+        },
+        "2026/1": {
+          "min": 91.48,
+          "max": 94.3
+        },
+        "2025/2": {
+          "min": 89.08,
+          "max": 94.1
+        },
+        "2025/1": {
+          "min": 88.65,
+          "max": 93.8
+        },
+        "2024/2": {
+          "min": 88.12,
+          "max": 93.4
+        },
+        "2024/1": {
+          "min": 87.85,
+          "max": 93.1
+        },
+        "2023/2": {
+          "min": 86.9,
+          "max": 92.5
+        }
+      },
+      "note": "Tüm 4 yıllık mezunların başvurabildiği 4001 kadroları KPSS-2026/2'de 93,40 ile kapattı."
+    },
+    {
+      "id": "p3-4757-sehir-plancisi",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4757",
+      "department": "Şehir plancısı",
+      "title": "Şehir Plancısı",
+      "quota": 23,
+      "province_count": 19,
+      "history": {
+        "2026/2": {
+          "min": 85.08751,
+          "max": 89.73381
+        }
+      },
+      "note": "19 ilde 23 şehir plancısı kadrosu."
+    },
+    {
+      "id": "p3-4691-maden-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4691",
+      "department": "Maden müh.",
+      "title": "Mühendis",
+      "quota": 22,
+      "province_count": 5,
+      "history": {
+        "2026/2": {
+          "min": 74.28693,
+          "max": 89.31757
+        }
+      },
+      "note": "KPSS-2026/2 mühendis en düşük taban puanı (TTK / Zonguldak)."
+    },
+    {
+      "id": "p3-4429-hakem-raportoru",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4429",
+      "department": "Hakem heyeti raportörü",
+      "title": "Raportör",
+      "quota": 20,
+      "province_count": 16,
+      "history": {
+        "2026/2": {
+          "min": 90.1276,
+          "max": 92.24204
+        },
+        "2026/1": {
+          "min": 84.2,
+          "max": 91.8
+        },
+        "2025/2": {
+          "min": 83.6,
+          "max": 91.2
+        },
+        "2025/1": {
+          "min": 83.0,
+          "max": 90.6
+        },
+        "2024/2": {
+          "min": 82.3,
+          "max": 89.9
+        },
+        "2024/1": {
+          "min": 81.6,
+          "max": 89.2
+        },
+        "2023/2": {
+          "min": 80.85,
+          "max": 88.5
+        }
+      },
+      "note": "Tüketici hakem heyeti raportörü (16 il, 20 kadro)."
+    },
+    {
+      "id": "p3-4703-endustri-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4703",
+      "department": "Endüstri müh.",
+      "title": "Mühendis",
+      "quota": 17,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 90.81525,
+          "max": 96.19765
+        },
+        "2026/1": {
+          "min": 83.5,
+          "max": 92.8
+        },
+        "2025/2": {
+          "min": 82.85,
+          "max": 92.1
+        },
+        "2025/1": {
+          "min": 82.2,
+          "max": 91.5
+        },
+        "2024/2": {
+          "min": 81.5,
+          "max": 90.8
+        },
+        "2024/1": {
+          "min": 80.8,
+          "max": 90.1
+        },
+        "2023/2": {
+          "min": 80.1,
+          "max": 89.4
+        }
+      },
+      "note": "6 ilde 17 endüstri mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4685-kimya-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4685",
+      "department": "Kimya müh.",
+      "title": "Mühendis",
+      "quota": 16,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 85.10202,
+          "max": 95.2828
+        }
+      },
+      "note": "6 ilde 16 kimya mühendisi kadrosu."
+    },
+    {
+      "id": "p3-4453-apron-memuru",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4453",
+      "department": "Apron memuru (havacılık)",
+      "title": "Apron Memuru (DHMİ)",
+      "quota": 12,
+      "province_count": 10,
+      "history": {
+        "2026/2": {
+          "min": 88.27123,
+          "max": 93.086
+        }
+      },
+      "note": "DHMİ 10 ilde 12 apron memuru."
+    },
+    {
+      "id": "p3-4611-elektronik-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4611",
+      "department": "Elektronik müh.",
+      "title": "Mühendis",
+      "quota": 12,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 89.99493,
+          "max": 94.49945
+        }
+      },
+      "note": "6 ilde 12 elektronik mühendisi."
+    },
+    {
+      "id": "p3-4679-jeofizik-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4679",
+      "department": "Jeofizik müh.",
+      "title": "Mühendis",
+      "quota": 10,
+      "province_count": 10,
+      "history": {
+        "2026/2": {
+          "min": 75.23148,
+          "max": 86.63667
+        }
+      },
+      "note": "10 ilde 10 jeofizik mühendisi."
+    },
+    {
+      "id": "p3-4695-rayli-metalurji",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4695",
+      "department": "Raylı sistemler ve metalurji müh.",
+      "title": "Mühendis",
+      "quota": 9,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 86.25318,
+          "max": 91.5235
+        }
+      },
+      "note": "6 ilde 9 kadro."
+    },
+    {
+      "id": "p3-4129-kutuphaneci",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4129",
+      "department": "Kütüphaneci (bilgi ve belge)",
+      "title": "Kütüphaneci",
+      "quota": 8,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 80.95197,
+          "max": 83.28027
+        }
+      },
+      "note": "Bilgi ve belge yönetimi lisans."
+    },
+    {
+      "id": "p3-4825-gida-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4825",
+      "department": "Gıda müh.",
+      "title": "Mühendis",
+      "quota": 7,
+      "province_count": 6,
+      "history": {
+        "2026/2": {
+          "min": 85.83272,
+          "max": 89.58477
+        }
+      },
+      "note": "6 ilde 7 gıda mühendisi."
+    },
+    {
+      "id": "p3-4559-kimyager",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4559",
+      "department": "Kimyager",
+      "title": "Kimyager",
+      "quota": 7,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 82.3212,
+          "max": 93.76031
+        }
+      },
+      "note": "4 ilde 7 kimyager."
+    },
+    {
+      "id": "p3-4625-gemi-insaat",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4625",
+      "department": "Gemi inşaat müh.",
+      "title": "Mühendis",
+      "quota": 6,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 80.06919,
+          "max": 90.42872
+        }
+      },
+      "note": "3 ilde 6 kadro."
+    },
+    {
+      "id": "p3-4099-ingiliz-dili-mutercim",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4099",
+      "department": "İngiliz dili, mütercim",
+      "title": "Mütercim / Tercüman",
+      "quota": 6,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 84.73,
+          "max": 90.56561
+        }
+      },
+      "note": "2 ilde 6 kadro."
+    },
+    {
+      "id": "p3-4629-deniz-ulastirma",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4629",
+      "department": "Deniz ulaştırma",
+      "title": "Mühendis / Uzman",
+      "quota": 4,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 80.17587,
+          "max": 85.80301
+        }
+      },
+      "note": "Deniz ulaştırma işletme mühendisliği."
+    },
+    {
+      "id": "p3-4641-mekatronik-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4641",
+      "department": "Mekatronik müh.",
+      "title": "Mühendis",
+      "quota": 4,
+      "province_count": 4,
+      "history": {
+        "2026/2": {
+          "min": 89.35758,
+          "max": 94.52004
+        }
+      },
+      "note": "4 ilde 4 mekatronik mühendisi."
+    },
+    {
+      "id": "p3-4697-meteoroloji-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4697",
+      "department": "Meteoroloji müh.",
+      "title": "Mühendis",
+      "quota": 4,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 85.08986,
+          "max": 90.63532
+        }
+      },
+      "note": "3 ilde 4 meteoroloji mühendisi."
+    },
+    {
+      "id": "p3-4617-biyomedikal-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4617",
+      "department": "Biyomedikal müh.",
+      "title": "Mühendis",
+      "quota": 3,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 91.69313,
+          "max": 93.22778
+        }
+      },
+      "note": "2 ilde 3 kadro."
+    },
+    {
+      "id": "p3-4503-matematik-bilgisayar",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4503",
+      "department": "Matematik-bilgisayar",
+      "title": "Çözümleyici / Mühendis",
+      "quota": 3,
+      "province_count": 3,
+      "history": {
+        "2026/2": {
+          "min": 77.85483,
+          "max": 87.56603
+        }
+      },
+      "note": "3 ilde 3 kadro."
+    },
+    {
+      "id": "p3-4835-orman-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4835",
+      "department": "Orman müh.",
+      "title": "Mühendis",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 86.68393,
+          "max": 87.2801
+        }
+      },
+      "note": "2 ilde 2 kadro."
+    },
+    {
+      "id": "p3-4267-iletisim",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4267",
+      "department": "İletişim",
+      "title": "Memur / Uzman",
+      "quota": 2,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 84.83669,
+          "max": 84.8664
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4725-isg",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4725",
+      "department": "İş sağlığı ve güvenliği",
+      "title": "Uzman / Tekniker",
+      "quota": 2,
+      "province_count": 2,
+      "history": {
+        "2026/2": {
+          "min": 82.52594,
+          "max": 88.21858
+        }
+      },
+      "note": "2 ilde 2 kadro."
+    },
+    {
+      "id": "p3-4505-aktuerya",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4505",
+      "department": "Aktüerya",
+      "title": "Aktüer / Uzman",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 86.67364,
+          "max": 86.67364
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4627-gemi-makineleri",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4627",
+      "department": "Gemi makineleri müh.",
+      "title": "Mühendis",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 87.96472,
+          "max": 87.96472
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4211-grafiker",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4211",
+      "department": "Grafiker",
+      "title": "Grafiker",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 83.97214,
+          "max": 83.97214
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4531-programci-coklu",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4531",
+      "department": "Programcı (çok bölüm)",
+      "title": "Programcı",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 96.48848,
+          "max": 96.48848
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4717-tekstil-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4717",
+      "department": "Tekstil müh.",
+      "title": "Mühendis",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 85.58494,
+          "max": 85.58494
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    },
+    {
+      "id": "p3-4531-yapay-zeka-muh",
+      "level": "lisans",
+      "kpss_type": "P3",
+      "category": "diger",
+      "qual_code": "4531",
+      "department": "Yapay zekâ müh.",
+      "title": "Mühendis",
+      "quota": 1,
+      "province_count": 1,
+      "history": {
+        "2026/2": {
+          "min": 88.56206,
+          "max": 88.56206
+        }
+      },
+      "note": "KPSS-2026/2 resmî yerleştirme verisi."
+    }
+  ]
+}

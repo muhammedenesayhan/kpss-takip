@@ -230,7 +230,7 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
             assert "kf_kpss_progress_v1" in r_js.text
             r_sw = client.get("/sw.js")
             assert r_sw.status_code == 200
-            assert "kamu-firsat-web-v7" in r_sw.text
+            assert "kamu-firsat-web-v8" in r_sw.text
             assert "/static/js/kpss_tools.js" in r_sw.text
 
             # 4a) Sadeleştirilmiş alt bilgi (footer): Android APK ve Veri Silme kaldırıldı; Gizlilik & KVKK korundu
@@ -268,26 +268,45 @@ def test_stage6_3_ssr_routes_archive_calculator_curriculum_and_seo(
                 "ekpss_p3",
             }
 
-            # 4c) Merkezi Atama Taban Puanları sekmesi (2023-2026 dönem & bölüm seçici listeleri)
+            # 4c) Merkezi Atama Taban Puanları sekmesi (Resmî KPSS-2026/2 + 2023/2–2026/1 geçmiş + alan filtresi)
+            r_ms_def = client.get("/merkezi-atama?view=min_scores&level=lisans", headers={"Accept": "text/html"})
+            assert r_ms_def.status_code == 200
+            assert "KPSS-2026/2" in r_ms_def.text
+            assert "68.50280" in r_ms_def.text
+            assert "93.40889" in r_ms_def.text
+            assert "28 Aralık 2026" in r_ms_def.text
+            assert "1.519.251" in r_ms_def.text
+            assert 'id="kf-ms-dept" name="department"' in r_ms_def.text
+            assert 'id="kf-ms-period" name="period"' in r_ms_def.text
+            assert 'id="kf-ms-cat" name="category"' in r_ms_def.text
+            assert 'id="kf-ms-q"' not in r_ms_def.text
+            assert "sonuc.osym.gov.tr" in r_ms_def.text
+            assert "onclick=" not in r_ms_def.text.lower()
+            assert "onchange=" not in r_ms_def.text.lower()
+            assert "onerror=" not in r_ms_def.text.lower()
+
+            r_ms_saglik = client.get(
+                "/merkezi-atama?view=min_scores&level=lisans&category=saglik",
+                headers={"Accept": "text/html"},
+            )
+            assert r_ms_saglik.status_code == 200
+            assert "68.50280" in r_ms_saglik.text
+            assert "76.89085" in r_ms_saglik.text
+            assert 'href="/nitelik-kodu/4001"' not in r_ms_saglik.text
+
             r_ms = client.get("/merkezi-atama?view=min_scores&level=lisans&period=2024/2", headers={"Accept": "text/html"})
             assert r_ms.status_code == 200
             assert "4001" in r_ms.text
             assert "KPSS-2024/2" in r_ms.text
             assert "2023/2" in r_ms.text
-            assert 'id="kf-ms-dept" name="department"' in r_ms.text
-            assert 'id="kf-ms-period" name="period"' in r_ms.text
-            assert 'id="kf-ms-q"' not in r_ms.text
-            assert "sonuc.osym.gov.tr" in r_ms.text
-            assert "onclick=" not in r_ms.text.lower()
-            assert "onchange=" not in r_ms.text.lower()
-            assert "onerror=" not in r_ms.text.lower()
 
             r_ms_dept = client.get(
                 "/merkezi-atama?view=min_scores&level=lisans&department=p3-4531-bilgisayar-muh",
                 headers={"Accept": "text/html"},
             )
             assert r_ms_dept.status_code == 200
-            assert "Bilgisayar Mühendisliği" in r_ms_dept.text
+            assert "Bilgisayar ve yazılım müh." in r_ms_dept.text
+            assert "90.09671" in r_ms_dept.text
             assert 'href="/nitelik-kodu/4531"' in r_ms_dept.text
             assert 'href="/nitelik-kodu/4001"' not in r_ms_dept.text
 
@@ -373,20 +392,39 @@ def test_kpss_estimated_ranking_monotonicity_and_bounds():
 
 
 def test_central_min_scores_service_coverage_and_filtering():
-    assert len(CENTRAL_MIN_SCORE_RECORDS) >= 45
-    levels = {r["level"] for r in CENTRAL_MIN_SCORE_RECORDS}
-    assert levels == {"ortaogretim", "onlisans", "lisans"}
+    assert len(CENTRAL_MIN_SCORE_RECORDS) == 121
+    by_lvl_counts = {"ortaogretim": 0, "onlisans": 0, "lisans": 0}
+    by_lvl_quotas = {"ortaogretim": 0, "onlisans": 0, "lisans": 0}
     seen_ids: set[str] = set()
+    by_id = {}
     for rec in CENTRAL_MIN_SCORE_RECORDS:
         assert rec["id"] not in seen_ids
         seen_ids.add(rec["id"])
+        by_id[rec["id"]] = rec
+        by_lvl_counts[rec["level"]] += 1
+        by_lvl_quotas[rec["level"]] += int(rec["quota"])
         assert 0.0 < rec["min_score"] <= rec["max_score"] <= 100.0
         assert rec["qual_code"].isdigit()
-        assert rec["period"]
-        assert set(rec["history"].keys()) == set(PERIOD_KEYS)
-        for pk in PERIOD_KEYS:
-            h = rec["history"][pk]
+        assert rec["period"] == "KPSS-2026/2"
+        assert "2026/2" in rec["history"]
+        for pk, h in rec["history"].items():
+            assert pk in PERIOD_KEYS
             assert 0.0 < h["min"] <= h["max"] <= 100.0
+
+    assert by_lvl_counts == {"ortaogretim": 19, "onlisans": 45, "lisans": 57}
+    assert by_lvl_quotas == {"ortaogretim": 568, "onlisans": 1030, "lisans": 2180}
+    assert sum(by_lvl_quotas.values()) == 3778
+
+    # Resmî KPSS-2026/2 5 ondalık taban puan doğrulaması
+    assert by_id["p3-4555-saglik-fizikcisi"]["min_score"] == 68.50280
+    assert by_id["p3-4605-hemsirelik"]["min_score"] == 76.89085
+    assert by_id["p3-4001-duz-memur"]["min_score"] == 93.40889
+    assert by_id["p3-4531-bilgisayar-muh"]["min_score"] == 90.09671
+    assert by_id["p93-3290-sofor"]["min_score"] == 70.32664
+    assert by_id["p93-3001-duz-memur"]["min_score"] == 85.52049
+    assert by_id["p93-3375-tapu-kadastro"]["min_score"] == 78.04154
+    assert by_id["p94-2085-hasta-yasli"]["min_score"] == 70.27064
+    assert by_id["p94-2001-her-lise"]["min_score"] == 87.94529
 
     assert parse_optional_score("84,50") == 84.5
     assert parse_optional_score("100") == 100.0
@@ -396,10 +434,14 @@ def test_central_min_scores_service_coverage_and_filtering():
     assert parse_optional_score("") is None
 
     all_res = list_central_min_scores(level="all")
-    assert all_res["total"] == len(CENTRAL_MIN_SCORE_RECORDS)
-    assert all_res["lowest_min_score"] is not None
+    assert all_res["total"] == 121
+    assert all_res["lowest_min_score_fmt"] == "68.50280"
     assert all_res["highest_min_score"] is not None
-    assert len(all_res["department_options"]) == len(CENTRAL_MIN_SCORE_RECORDS)
+    assert len(all_res["department_options"]) == 121
+
+    saglik_lisans = list_central_min_scores(level="lisans", category="saglik")
+    assert saglik_lisans["total"] == 14
+    assert all(it["category"] == "saglik" for it in saglik_lisans["items"])
 
     p24 = list_central_min_scores(level="lisans", period="2024/2")
     assert p24["selected_period"] == "2024/2"
