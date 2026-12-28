@@ -13,6 +13,7 @@ class InstitutionSummaryResponse(BaseModel):
 
     institution: str
     listing_count: int = Field(..., ge=0)
+    upcoming_only: bool = Field(default=False, exclude=True)
     position_count: int = Field(..., ge=0)
     total_quota_summary: str = ""
     provinces: list[str] = Field(default_factory=list)

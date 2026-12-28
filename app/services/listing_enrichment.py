@@ -25,6 +25,33 @@ from app.utils import BELIRTILMEMIS, PROVINCES_81, extract_provinces, tr_lower
 
 TURKIYE_GENELI_LABEL = "TÜRKİYE GENELİ"
 
+# Sadece açıkça personel sayısını bildiren başlıklar. Yıl, KPSS puanı ve ilan
+# numarası gibi bağımsız sayılar veya aralıklar kontenjan olarak yorumlanmaz.
+_TITLE_QUOTA = re.compile(
+    r"(?<![\w.,/–\-])(?P<number>[1-9]\d{0,2}[. ]\d{3}|[1-9]\d{0,5})\s+"
+    r"(?:(?:sözleşmeli|sürekli|geçici|kadrolu|silahlı|özel)\s+)*"
+    r"(?:güvenlik görevlisi|personel|işçi|memur|zabıta memuru|büro personeli)"
+    r"\s+(?:alacak|alımı|alım ilanı|alınacaktır|istihdamı)\b"
+)
+
+
+def listing_quota(row: Listing) -> str:
+    """Kayıtlı değer önceliklidir. Yalnızca tek ve açık bir başlık sayısını kullan."""
+    raw = (row.total_count or "").strip()
+    if tr_lower(raw) not in {"", "-", tr_lower(BELIRTILMEMIS), "belirtilmemiş"}:
+        return raw
+    title = " ".join(tr_lower(row.title).split())
+    matches = list(_TITLE_QUOTA.finditer(title))
+    if len(matches) != 1:
+        return raw
+    match = matches[0]
+    prefix = title[:match.start()].rstrip()
+    if re.search(r"(?:\d[\s.,–/-]*|kpss(?: p\d+)?|puan|no[:.]?)$", prefix):
+        return raw
+    number = int(match["number"].replace(".", "").replace(" ", ""))
+    return raw if 1900 <= number <= 2100 else str(number)
+
+
 _PROVINCE_BY_LOWER: dict[str, str] = {tr_lower(p): p for p in PROVINCES_81}
 _PROVINCE_ALIASES: dict[str, str] = {
     "afyon": "Afyonkarahisar",

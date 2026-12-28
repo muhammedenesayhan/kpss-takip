@@ -1,15 +1,15 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
-  <div class="hero-kicker">Tüm Resmî Puan Türleri · 2020–2026 Karşılaştırmalı · Girişsiz &amp; Ücretsiz</div>
-  <h1 class="hero-title">KPSS Puan Hesaplama Sistemi</h1>
-  <p class="hero-desc">
-    Doğru ve yanlış sayılarınızı girin; <strong>P94</strong> (Ortaöğretim), <strong>P93</strong> (Ön Lisans), <strong>P1–P3</strong> (Lisans B), <strong>P10</strong> (Eğitim Bilimleri), <strong>P121</strong> (17 ÖABT branşı), <strong>P4–P48</strong> (tüm A Grubu) ve <strong>EKPSS</strong> puanlarınızla birlikte <strong>tahminî sıralama ve yüzdelik diliminizi</strong> geçmiş sınav yıllarıyla anında karşılaştırın.
+<section class="hero-card hero-compact">
+  <div class="hero-kicker">Tüm Puan Türleri · 2020–2026 Karşılaştırmalı</div>
+  <h1 class="hero-title">KPSS Puan Hesaplama</h1>
+  <p class="hero-desc mobile-hide-desc">
+    Doğru ve yanlış sayılarınızı girin; P94, P93, P1–P48, P10, P121 ve EKPSS puanlarınızla tahminî sıralamanızı hesaplayın.
   </p>
   <div class="cta-row">
-    <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">Geçmiş Taban Puanları</a>
-    <a href="/kpss-konulari" class="btn btn-soft btn-sm">KPSS Konuları &amp; Müfredatı</a>
-    <a href="/ilanlar" class="btn btn-outline btn-sm">Güncel Kamu İlanları</a>
+    <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">Taban Puanları</a>
+    <a href="/kpss-konulari" class="btn btn-soft btn-sm">KPSS Konuları</a>
+    <a href="/ilanlar" class="btn btn-outline btn-sm">Güncel İlanlar</a>
   </div>
 </section>
 
@@ -30,13 +30,23 @@
 <section class="section-block card" id="kf-calc-root" data-initial-exam="{{ initial_exam }}">
   <div class="section-header" style="margin-bottom:10px;">
     <div>
-      <h2 class="section-title" id="kf-calc-exam-title">Ortaöğretim (P94)</h2>
+      <div class="calc-title-row">
+        <h2 class="section-title" id="kf-calc-exam-title">Ortaöğretim (P94)</h2>
+        <span id="kf-calc-sample-badge" class="pill pill-warn" hidden>Örnek Netler</span>
+      </div>
       <p class="section-sub" id="kf-calc-exam-desc">Doğru ve yanlış sayılarınızı girin; netiniz ve geçmiş yıl puanlarınız anlık hesaplanır.</p>
     </div>
     <div class="cta-row">
       <button type="button" class="btn btn-soft btn-sm" id="kf-calc-sample-btn">Örnek Net Doldur</button>
       <button type="button" class="btn btn-outline btn-sm" id="kf-calc-clear-btn">Temizle</button>
     </div>
+  </div>
+
+  <div id="kf-calc-sample-banner" class="info-box sample-notice-banner" hidden role="status">
+    <div class="sample-notice-text">
+      <strong>Örnek netlerle önizleme:</strong> Aşağıdaki sayılar örnek amaçlıdır. Kendi doğru ve yanlış sayılarınızı girerek kendi tahmininizi hesaplayabilirsiniz.
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" id="kf-calc-sample-clear-btn">Sıfırla ve Kendi Netimi Gir</button>
   </div>
 
   <!-- ÖABT Branş Seçici (yalnızca ÖABT sekmesinde görünür) -->
@@ -59,7 +69,7 @@
 </section>
 
 <!-- Uyarı Alanı (0.5 net kuralı / sınır uyarısı) -->
-<div id="kf-calc-warning" class="info-box archive-banner" hidden style="margin-bottom:16px;"></div>
+<div id="kf-calc-warning" class="info-box archive-banner" hidden role="alert" aria-live="assertive" style="margin-bottom:16px;"></div>
 
 <!-- Sonuç Özeti Kartları -->
 <section class="section-block" id="kf-calc-results" hidden>

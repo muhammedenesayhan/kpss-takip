@@ -1,6 +1,6 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
+<section class="hero-card hero-compact">
   {% if period_status and period_status.is_period_ended %}
     <div class="pills-row" style="margin-bottom:8px;">
       <span class="pill pill-warn">Tercih Süreci Sona Erdi · Arşiv Rehberi</span>
@@ -9,16 +9,16 @@
     <div class="hero-kicker">{{ overview.period_code }} Başvuru ve Tercih Kılavuzu</div>
   {% endif %}
   <h1 class="hero-title">Merkezi Atama İçin Gerekli Belgeler ve Başvuru Rehberi</h1>
-  <p class="hero-desc">
+  <p class="hero-desc mobile-hide-desc">
     {{ overview.exam_dates_summary or '2026 KPSS Ortaöğretim (P94), Ön Lisans (P93) ve Lisans (P3) puanlarıyla yapılan merkezi yerleştirmede adayların bilmesi gereken tüm belgeler ve kurallar.' }}
   </p>
   <div class="cta-row">
-    <a href="/merkezi-atama" class="btn btn-outline">← Kadrolara Dön</a>
+    <a href="/merkezi-atama" class="btn btn-outline btn-sm">← Kadrolara Dön</a>
     {% if period_status and period_status.is_period_ended %}
-      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM Sonuç Sistemi</a>
-      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">ÖSYM AİS</a>
+      <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">Taban Puanları</a>
+      <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">ÖSYM Sonuç Sistemi</a>
     {% else %}
-      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">ÖSYM AİS'e Git</a>
+      <a href="{{ overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">ÖSYM AİS'e Git</a>
     {% endif %}
   </div>
 </section>
