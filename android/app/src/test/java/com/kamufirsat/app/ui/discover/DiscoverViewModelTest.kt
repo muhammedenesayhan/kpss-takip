@@ -28,6 +28,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -193,6 +195,7 @@ class DiscoverViewModelTest {
 
     @Test
     fun offlineModeFallsBackToRoomCacheWithoutCrashing() = runBlocking {
+        val today = LocalDate.now(ZoneId.of("Europe/Istanbul"))
         listingDao.upsertAll(
             listOf(
                 ListingEntity(
@@ -207,7 +210,7 @@ class DiscoverViewModelTest {
                     minScoreNumeric = 70.0,
                     status = "aktif",
                     eligibility = "eligible",
-                    endDate = "2026-12-28",
+                    endDate = today.plusDays(10).toString(),
                 ),
                 ListingEntity(
                     id = 2,
@@ -221,7 +224,7 @@ class DiscoverViewModelTest {
                     kpssRequired = "no",
                     status = "aktif",
                     eligibility = "eligible",
-                    endDate = "2026-12-20",
+                    endDate = today.plusDays(2).toString(),
                 ),
             ),
         )
