@@ -32,8 +32,9 @@ from app.schemas.listing import (
     MetaResponse,
     MetaSourcesSummaryResponse,
 )
-from app.services.listing_enrichment import TURKIYE_GENELI_LABEL
-from app.utils import PROVINCES_81, tr_lower
+from app.services.institution_names import normalize_institution_name
+from app.services.listing_enrichment import TURKIYE_GENELI_LABEL, listing_quota
+from app.utils import PROVINCES_81, tr_ascii_key, tr_lower
 
 _ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
 _ACTIVE_STATUSES = frozenset({ST_ACTIVE, ST_UPCOMING})
@@ -55,37 +56,46 @@ def _effective_updated_at(row: Listing) -> datetime | None:
     return _as_utc(row.updated_at) or _as_utc(row.last_seen_at) or _as_utc(row.first_seen_at)
 
 
+def _local_time(value: datetime) -> datetime:
+    """Kaynaklardaki saat dilimsiz başvuru tarihleri Türkiye saatidir."""
+    return value.astimezone(_ISTANBUL_TZ) if value.tzinfo else value.replace(tzinfo=_ISTANBUL_TZ)
+
+
+def effective_status(row: Listing, *, now_utc: datetime) -> str:
+    """Tarama aralarında değişen tarihleri, iptal ve kaldırma bilgisini ezmeden uygula."""
+    if row.status not in _ACTIVE_STATUSES:
+        return row.status
+    if row.end_date and _local_time(row.end_date) < now_utc:
+        return ST_EXPIRED
+    if row.start_date:
+        return ST_UPCOMING if _local_time(row.start_date) > now_utc else ST_ACTIVE
+    return row.status
+
+
 def _compute_days_remaining(row: Listing, *, now_utc: datetime) -> int | None:
-    if row.status not in _ACTIVE_STATUSES or row.end_date is None:
+    if row.end_date is None or effective_status(row, now_utc=now_utc) not in _ACTIVE_STATUSES:
         return None
-    today_tr = now_utc.astimezone(_ISTANBUL_TZ).date()
-    end_d = row.end_date.date()
-    delta = (end_d - today_tr).days
-    return delta if delta >= 0 else 0
+    return (_local_time(row.end_date).date() - now_utc.astimezone(_ISTANBUL_TZ).date()).days
 
 
 def _matches_tab(row: Listing, tab: str, *, now_utc: datetime) -> bool:
     if tab == "all":
         return True
+    status = effective_status(row, now_utc=now_utc)
     if tab == "past":
-        return row.status in _PAST_STATUSES
-    if row.status not in _ACTIVE_STATUSES:
+        return status in _PAST_STATUSES
+    if status not in _ACTIVE_STATUSES:
         return False
-    if tab == "active":
-        return True
+    if tab == "open":
+        return status == ST_ACTIVE
+    if tab == "upcoming":
+        return status == ST_UPCOMING
     if tab == "new":
         first_seen = _as_utc(row.first_seen_at)
         return first_seen is not None and first_seen >= (now_utc - timedelta(hours=48))
-    if tab == "approaching":
-        if row.end_date is None:
-            return False
+    if tab in {"approaching", "urgent"}:
         days = _compute_days_remaining(row, now_utc=now_utc)
-        return days is not None and 0 <= days <= 3
-    if tab == "urgent":
-        if row.end_date is None:
-            return False
-        days = _compute_days_remaining(row, now_utc=now_utc)
-        return days is not None and 0 <= days <= 1
+        return status == ST_ACTIVE and days is not None and days <= (3 if tab == "approaching" else 1)
     if tab == "nokpss":
         return ("NONE" in row.kpss_codes) or (row.kpss_required == "no")
     if tab == "attention":
@@ -108,7 +118,7 @@ def serialize_listing_summary(
         institution=row.institution,
         title=row.title,
         position_summary=row.position_summary,
-        total_count=row.total_count,
+        total_count=listing_quota(row),
         locations=row.locations,
         provinces=row.provinces,
         kpss_type=row.kpss_type,
@@ -118,7 +128,7 @@ def serialize_listing_summary(
         min_score_numeric=row.min_score_numeric,
         kpss_required=row.kpss_required,
         has_special_conditions=bool(row.has_special_conditions),
-        status=row.status,
+        status=effective_status(row, now_utc=ref_now),
         eligibility=row.eligibility,
         eligibility_label=row.eligibility_label,
         verified=bool(row.verified),
@@ -131,6 +141,99 @@ def serialize_listing_summary(
         updated_at=_as_utc(row.updated_at),
         is_bookmarked=is_bookmarked,
     )
+
+
+def filter_listing_rows(
+    *,
+    rows: list[Listing],
+    now_utc: datetime,
+    tab: str,
+    city: str | None,
+    include_nationwide: bool,
+    kpss_type: str | None,
+    max_min_score: float | None,
+    include_special: bool,
+    q: str | None,
+    institution: str | None = None,
+    exact_institution: bool = False,
+    updated_since: datetime | None = None,
+) -> list[Listing]:
+    """Liste ve kurum görünümlerinin aynı adayları seçmesini sağlar."""
+    city_low: str | None = None
+    city_canonical: str | None = None
+    if city and city.strip():
+        city_low = tr_lower(city.strip())
+        city_canonical = _PROVINCE_LOWER_MAP.get(city_low)
+
+    inst_low = tr_lower(institution.strip()) if institution and institution.strip() else None
+    if exact_institution and inst_low:
+        inst_low = tr_lower(normalize_institution_name(institution))
+    kpss_code = kpss_type.strip().upper() if kpss_type and kpss_type.strip() else None
+    q_low = tr_ascii_key(q) or tr_lower((q or "").strip())
+    since_utc = _as_utc(updated_since)
+
+    filtered: list[Listing] = []
+    for row in rows:
+        if not _matches_tab(row, tab, now_utc=now_utc):
+            continue
+
+        if city_low is not None:
+            provs = row.provinces
+            provs_low = {tr_lower(p) for p in provs}
+            is_nationwide = TURKIYE_GENELI_LABEL in provs or tr_lower(TURKIYE_GENELI_LABEL) in provs_low
+            matched_city = (
+                (city_canonical is not None and city_canonical in provs)
+                or city_low in provs_low
+                or city_low in tr_lower(row.locations or "")
+            )
+            if not matched_city:
+                if not (include_nationwide and is_nationwide):
+                    continue
+
+        if inst_low is not None:
+            canonical = tr_lower(normalize_institution_name(row.institution))
+            if exact_institution:
+                if inst_low != canonical:
+                    continue
+            elif inst_low not in canonical and inst_low not in tr_lower(row.institution):
+                continue
+
+        if kpss_code is not None:
+            codes = row.kpss_codes
+            if kpss_code == "NONE":
+                if "NONE" not in codes and row.kpss_required != "no":
+                    continue
+            elif kpss_code not in codes:
+                continue
+
+        if max_min_score is not None and row.kpss_required != "no" and "NONE" not in row.kpss_codes:
+            if row.min_score_numeric is not None and row.min_score_numeric > max_min_score:
+                continue
+
+        if not include_special:
+            if row.has_special_conditions or row.eligibility == ATTENTION:
+                continue
+
+        if q_low:
+            fields = [
+                row.title, row.institution, normalize_institution_name(row.institution),
+                row.position_summary, row.locations, *row.provinces,
+            ]
+            for position in row.positions:
+                if isinstance(position, dict):
+                    fields.extend(str(position.get(key) or "") for key in
+                                  ("title", "position", "unvan", "kadro", "name", "pozisyon"))
+            if not any(q_low in tr_ascii_key(field) or q_low in tr_lower(field) for field in fields):
+                continue
+
+        if since_utc is not None:
+            eff_upd = _effective_updated_at(row)
+            if eff_upd is None or eff_upd < since_utc:
+                continue
+
+        filtered.append(row)
+
+    return filtered
 
 
 class ListingService:
@@ -147,6 +250,7 @@ class ListingService:
         city: str | None = None,
         include_nationwide: bool = True,
         institution: str | None = None,
+        exact_institution: bool = False,
         kpss_type: str | None = None,
         max_min_score: float | None = None,
         include_special: bool = True,
@@ -161,75 +265,17 @@ class ListingService:
         now_utc = datetime.now(timezone.utc)
         rows = self._repo.list_master_candidates(include_uncertain=include_uncertain)
 
-        city_low: str | None = None
-        city_canonical: str | None = None
-        if city and city.strip():
-            city_low = tr_lower(city.strip())
-            city_canonical = _PROVINCE_LOWER_MAP.get(city_low)
+        filtered = filter_listing_rows(
+            rows=rows, now_utc=now_utc, tab=tab, city=city, include_nationwide=include_nationwide,
+            kpss_type=kpss_type, max_min_score=max_min_score, include_special=include_special,
+            institution=institution, exact_institution=exact_institution, q=q, updated_since=updated_since,
+        )
 
-        inst_low = tr_lower(institution.strip()) if institution and institution.strip() else None
-        kpss_code = kpss_type.strip().upper() if kpss_type and kpss_type.strip() else None
-        q_low = tr_lower(q.strip()) if q and q.strip() else None
-        since_utc = _as_utc(updated_since)
-
-        filtered: list[Listing] = []
-        for row in rows:
-            if not _matches_tab(row, tab, now_utc=now_utc):
-                continue
-
-            if city_low is not None:
-                provs = row.provinces
-                provs_low = {tr_lower(p) for p in provs}
-                is_nationwide = TURKIYE_GENELI_LABEL in provs or tr_lower(TURKIYE_GENELI_LABEL) in provs_low
-                matched_city = (
-                    (city_canonical is not None and city_canonical in provs)
-                    or city_low in provs_low
-                    or city_low in tr_lower(row.locations or "")
-                )
-                if not matched_city:
-                    if not (include_nationwide and is_nationwide):
-                        continue
-
-            if inst_low is not None and inst_low not in tr_lower(row.institution or ""):
-                continue
-
-            if kpss_code is not None:
-                codes = row.kpss_codes
-                if kpss_code == "NONE":
-                    if "NONE" not in codes and row.kpss_required != "no":
-                        continue
-                elif kpss_code not in codes:
-                    continue
-
-            if max_min_score is not None:
-                if row.min_score_numeric is not None and row.min_score_numeric > max_min_score:
-                    continue
-
-            if not include_special:
-                if row.has_special_conditions or row.eligibility == ATTENTION:
-                    continue
-
-            if q_low is not None:
-                haystack = " ".join(
-                    [
-                        tr_lower(row.title or ""),
-                        tr_lower(row.institution or ""),
-                        tr_lower(row.position_summary or ""),
-                        tr_lower(row.locations or ""),
-                        " ".join(tr_lower(p) for p in row.provinces),
-                    ]
-                )
-                if q_low not in haystack:
-                    continue
-
-            if since_utc is not None:
-                eff_upd = _effective_updated_at(row)
-                if eff_upd is None or eff_upd < since_utc:
-                    continue
-
-            filtered.append(row)
-
-        if sort == "newest":
+        if sort == "deadline_desc":
+            filtered.sort(key=lambda r: (
+                _local_time(r.end_date).timestamp() if r.end_date else float("-inf"), r.id
+            ), reverse=True)
+        elif sort == "newest":
             filtered.sort(
                 key=lambda r: (
                     _as_utc(r.first_seen_at).timestamp() if r.first_seen_at else 0.0,
@@ -250,7 +296,7 @@ class ListingService:
             filtered.sort(
                 key=lambda r: (
                     r.end_date is None,
-                    r.end_date if r.end_date is not None else datetime.max,
+                    _local_time(r.end_date).timestamp() if r.end_date else float("inf"),
                     -(_as_utc(r.first_seen_at).timestamp() if r.first_seen_at else 0.0),
                     -r.id,
                 )
@@ -286,6 +332,19 @@ class ListingService:
             server_time_utc=now_utc,
             disclaimer=INDEPENDENT_APP_DISCLAIMER,
         )
+
+    def tab_counts(
+        self, tabs: dict[str, str], *, institution: str, city: str, q: str,
+        kpss_type: str, max_min_score: float | None,
+    ) -> dict[str, int]:
+        """Sekme sayılarını seçili filtrelerle, sayfalamadan önce hesapla."""
+        now = datetime.now(timezone.utc)
+        rows = filter_listing_rows(
+            rows=self._repo.list_master_candidates(), now_utc=now, tab="all",
+            institution=institution, exact_institution=True, city=city, include_nationwide=True,
+            q=q, kpss_type=kpss_type, max_min_score=max_min_score, include_special=True,
+        )
+        return {tab: sum(_matches_tab(row, tab, now_utc=now) for row in rows) for tab in tabs}
 
     def get_listing_detail(
         self,
@@ -343,7 +402,7 @@ class ListingService:
         inst_set = {
             (r.institution or "").strip()
             for r in rows
-            if r.status in _ACTIVE_STATUSES and (r.institution or "").strip()
+            if effective_status(r, now_utc=now_utc) in _ACTIVE_STATUSES and (r.institution or "").strip()
         }
         institutions = sorted(inst_set, key=tr_lower)
 

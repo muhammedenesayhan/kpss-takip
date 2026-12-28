@@ -1,13 +1,13 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
+<section class="hero-card hero-compact">
   <div class="pills-row" style="margin-bottom:8px;">
     <span class="qual-code-tag" style="font-size:0.95rem;padding:4px 10px;">{{ qual.code }}</span>
     <span class="pill pill-neutral">{{ category_labels.get(qual.category, 'Özel Şart') }}</span>
     <span class="pill pill-pos">{{ positions_total }} KPSS-2026/2 Kadrosu</span>
   </div>
-  <h1 class="hero-title">{{ qual.code }} Nitelik Kodu Nedir? — KPSS-2026/2 Anlamı ve Şartları</h1>
-  <p class="hero-desc" style="font-size:1.02rem;color:var(--text);">{{ qual.summary }}</p>
+  <h1 class="hero-title">{{ qual.code }} Nitelik Kodu Nedir?</h1>
+  <p class="hero-desc" style="color:var(--text);">{{ qual.summary }}</p>
 
   {% if qual.required_document_hint %}
     <div class="info-box" style="margin-bottom:12px;">
@@ -46,7 +46,9 @@
 <section class="section-block">
   <h2 class="section-title" style="margin-bottom:10px;">{{ qual.code }} Kodunu İsteyen KPSS-2026/2 Kadroları ({{ positions_total }})</h2>
   {% if positions %}
-    <div class="cards-stack">
+    <div class="cards-stack"
+         data-period-ended="{{ '1' if (period_status is not defined or (period_status and period_status.is_period_ended)) else '0' }}"
+         data-results-url="{{ period_status.results_url if (period_status is defined and period_status and period_status.results_url) else 'https://sonuc.osym.gov.tr' }}">
       {% for pos in positions %}
         <article class="card card-interactive pos-card" data-central-pos-json='{{ pos.model_dump(mode="json") | tojson | forceescape }}'>
           <div class="pos-card-top">
@@ -74,7 +76,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="card">KPSS-2026/2 kılavuzunda bu kodu isteyen aktif kadro bulunmamaktadır.</div>
+    <div class="card">KPSS-2026/2 kılavuzunda bu kodu isteyen kadro bulunmamaktadır.</div>
   {% endif %}
 </section>
 {% endblock %}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kamu-firsat-web-v8";
+const CACHE_NAME = "kamu-firsat-web-v9";
 const STATIC_ASSETS = [
   "/static/css/kamufirsat.css",
   "/static/js/app.js",
@@ -20,7 +20,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        keys.filter((k) => k.startsWith("kamu-firsat-web-") && k !== CACHE_NAME).map((k) => caches.delete(k))
       )
     )
   );

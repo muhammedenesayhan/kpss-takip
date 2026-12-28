@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -450,7 +450,7 @@ def test_production_cors_and_admin_password_fail_closed(monkeypatch):
 
         # verify_admin doğrudan çağrılsa bile üretimde boş şifreye izin vermemeli (503)
         with pytest.raises(HTTPException) as exc_info:
-            verify_admin(credentials=None)
+            verify_admin(request=Request({"type": "http", "headers": []}), credentials=None)
         assert exc_info.value.status_code == 503
 
         # Geçerli güçlü ADMIN_PASSWORD + geçerli CORS ile açılmalı

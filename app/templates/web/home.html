@@ -1,138 +1,173 @@
 {% extends "web/web_base.html" %}
 {% block content %}
-<section class="hero-card">
-  <div class="hero-kicker">KPSS-2026/2 Merkezi Atama &amp; Günlük Resmî Kamu İlanları · Ücretsiz &amp; Girişsiz</div>
-  <h1 class="hero-title">Kamu Fırsat — KPSS Ortaöğretim, Ön Lisans, Lisans İlanları ve Merkezi Atama</h1>
-  <p class="hero-desc">
-    Türkiye'nin 81 ilindeki doğrulanmış resmî kamu kurum ilanlarını, <strong>{{ central_overview.period_code }}</strong> merkezi yerleştirme kadrolarını, bütün nitelik kodlarının Türkçe açıklamalarını ve başvuru için gerekli belgeleri giriş yapmadan anında inceleyin.
+<section class="hero-card hero-home">
+  <div class="hero-kicker">Kamu İlanları · Ücretsiz &amp; Girişsiz</div>
+  <h1 class="hero-title">Kamu Personeli İlanları ve KPSS Rehberi</h1>
+  <p class="hero-desc hero-desc-home">
+    Kurum, meslek ya da şehir adıyla ilan bulun. Nitelik kodunu yazarak ilgili kadrolara ulaşın.
   </p>
 
-  <div class="cta-row" style="margin-bottom:14px;">
-    <a href="/ilanlar" class="btn btn-primary">Güncel Kamu İlanları ({{ active_listings_count }})</a>
-    <a href="/kpss-puan-hesaplama" class="btn btn-soft">KPSS Puan Hesaplama</a>
-    <a href="/kpss-konulari" class="btn btn-outline">KPSS Konuları &amp; Müfredatı</a>
-    <a href="/merkezi-atama" class="btn btn-outline">Merkezi Atama{% if period_status and period_status.is_period_ended %} (Arşiv){% endif %}</a>
-  </div>
-
-  <form action="/nitelik-kodlari" method="get" class="filter-bar" style="margin-bottom:0;">
-    <input type="text" name="q" class="input input-search" placeholder="ÖSYM nitelik kodu (ör. 2001, 6225, 7348) veya kurum/unvan ara..." aria-label="Nitelik kodu veya kelime ara" />
-    <button type="submit" class="btn btn-primary">Kod Ara</button>
+  <form action="/ara" method="get" role="search" class="home-search-form" aria-label="Kamu Fırsat arama">
+    <label for="kf-home-q" class="sr-only">Kurum, meslek, şehir veya nitelik kodu ara</label>
+    <div class="home-search-box">
+      <svg class="home-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input id="kf-home-q"
+             type="search"
+             name="q"
+             class="input home-search-input"
+             placeholder="Kurum, meslek, il veya kod"
+             maxlength="120"
+             autocomplete="off" />
+      <button type="submit" class="btn btn-primary home-search-btn">Ara</button>
+    </div>
   </form>
+
+  <div class="tab-strip quick-links-strip" aria-label="Hızlı bağlantılar">
+    <a href="/ilanlar" class="tab-chip active">
+      <span>Güncel İlanlar</span>
+      <span class="pill pill-neutral tab-count">{{ active_listings_count }}</span>
+    </a>
+    <a href="/ilanlar?tab=nokpss" class="tab-chip">KPSS Şartsız</a>
+    <a href="/ilanlar?tab=approaching" class="tab-chip">Son 3 Gün</a>
+    <a href="/merkezi-atama?view=min_scores" class="tab-chip">Taban Puanları</a>
+    <a href="/kpss-puan-hesaplama" class="tab-chip">Puan Hesapla</a>
+  </div>
 </section>
 
-<!-- KPSS-2026/2 Merkezi Atama Vitrini -->
-<section class="section-block card">
+<!-- Güncel Fırsatlar -->
+<section class="section-block">
   <div class="section-header">
     <div>
-      <div class="pills-row" style="margin-bottom:6px;">
-        <h2 class="section-title">{{ central_overview.period_code }} ÖSYM Merkezi Yerleştirme Kılavuzu</h2>
-        {% if period_status and period_status.is_period_ended %}
-          <span class="pill pill-pos">Sonuçlar Açıklandı (28.12.2026)</span>
-          <span class="pill pill-warn">Sona Erdi</span>
-        {% endif %}
-      </div>
-      <p class="section-sub">
-        <strong>1.519.251 başvuru · 3.778 / 3.778 kadro doldu (0 boş kontenjan)</strong> · 121 bölümün resmî en küçük/en büyük puanları yayımlandı.
-      </p>
+      <h2 class="section-title">Güncel Fırsatlar</h2>
+      <p class="section-sub">{{ active_institutions_total }} kurumda {{ active_listings_count }} güncel ilan</p>
     </div>
     <div class="cta-row">
-      <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">KPSS-2026/2 Taban Puanları</a>
-      {% if period_status and period_status.is_period_ended %}
-        <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">ÖSYM Sonuç Sistemi</a>
-      {% endif %}
-      <a href="/merkezi-atama/rehber" class="btn btn-outline btn-sm">Gerekli Belgeler</a>
-      <a href="{{ central_overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">ÖSYM AİS</a>
+      <a href="/ilanlar" class="btn btn-soft btn-sm">Tüm İlanlar</a>
+      <a href="/kurumlar" class="btn btn-outline btn-sm">Kurumlar →</a>
     </div>
-  </div>
-
-  <div class="grid-3">
-    {% for lv in central_overview.levels %}
-    <a href="/merkezi-atama?level={{ lv.code }}" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:8px;">
-        <span class="pill pill-accent">{{ lv.kpss_score_type }}</span>
-        <span class="pill pill-pos">{{ lv.total_quota }} Kontenjan</span>
-        <span class="pill pill-neutral">Genel Kod: {{ lv.general_code }}</span>
-      </div>
-      <div style="font-size:1.05rem;font-weight:700;">{{ lv.label }} ({{ lv.table_name }})</div>
-      <div class="inst-meta">{{ lv.position_count }} farklı kadro · {{ lv.institution_count }} kamu kurumu</div>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-
-{{ render_ad_slot(adsense_slot_home, "Ana Sayfa Sponsorlu Alanı") }}
-
-<!-- Hızlı Erişim -->
-<section class="section-block">
-  <div class="grid-4">
-    <a href="/kpss-puan-hesaplama" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-accent">Tüm Puan Türleri</span></div>
-      <strong>KPSS Puan Hesaplama</strong>
-      <div class="inst-meta">P94, P93, P1–P48, P10, P121 &amp; EKPSS geçmiş yıl karşılaştırması</div>
-    </a>
-    <a href="/kpss-konulari" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-pos">Müfredat &amp; Takip</span></div>
-      <strong>KPSS Konuları ve Soru Dağılımı</strong>
-      <div class="inst-meta">GY, GK, Eğitim Bilimleri &amp; A Grubu konu takip çizelgesi</div>
-    </a>
-    <a href="/ilanlar?tab=nokpss" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-pos">KPSS Şartsız</span></div>
-      <strong>KPSS'siz Kamu Alımları</strong>
-      <div class="inst-meta">Puan şartı aranmayan resmî ilanlar</div>
-    </a>
-    <a href="/ilanlar?tab=approaching" class="card card-interactive" style="text-decoration:none;color:inherit;">
-      <div class="pills-row" style="margin-bottom:6px;"><span class="pill pill-warn">Son 3 Gün</span></div>
-      <strong>Başvurusu Bitmek Üzere</strong>
-      <div class="inst-meta">Kapanış tarihi yaklaşan alımlar</div>
-    </a>
-  </div>
-</section>
-
-<!-- Güncel Kamu Kurumları -->
-<section class="section-block">
-  <div class="section-header">
-    <div>
-      <h2 class="section-title">Güncel Kamu Personeli Alımı Yapan Kurumlar</h2>
-      <p class="section-sub">Kariyer Kapısı, İŞKUR ve Resmî Gazete üzerinden doğrulanan aktif ilanlar ({{ active_institutions_total }} kurum)</p>
-    </div>
-    <a href="/kurumlar" class="btn btn-outline btn-sm">Tüm Kurumları Gör →</a>
   </div>
 
   {% if institutions %}
   <div class="grid-3">
     {% for inst in institutions %}
-    <a href="/ilanlar?view=listings&institution={{ inst.institution | urlencode }}" class="card card-interactive" style="text-decoration:none;color:inherit;">
+    <a href="/ilanlar?view=listings&institution={{ inst.institution | urlencode }}" class="card card-interactive inst-card">
       <div class="inst-head">
         {{ render_inst_logo(inst.institution, inst.logo_url, category=inst.institution_category | default('public'), monogram=monogram_for(inst.institution)) }}
-        <div style="min-width:0;flex:1;">
+        <div class="inst-head-body">
           <h3 class="inst-title">{{ inst.institution }}</h3>
-          <p class="inst-meta">
-            {{ inst.listing_count }} ilan
-            {% if inst.total_quota_summary %} · {{ inst.total_quota_summary }}{% endif %}
-            · {{ inst.provinces[:2] | join(', ') }}{% if inst.province_count > 2 %} +{{ inst.province_count - 2 }} il{% endif %}
+          <p class="inst-stats">
+            {{ inst.listing_count }} ilan{% if inst.total_quota_summary %} · {{ inst.total_quota_summary }}{% endif %}
           </p>
         </div>
       </div>
-      <div class="pills-row" style="margin-top:10px;">
+      <div class="pills-row inst-card-pills">
         {% for code in inst.kpss_codes %}
           <span class="pill pill-accent">{{ 'KPSS Şartsız' if code == 'NONE' else code }}</span>
         {% endfor %}
-        {% if inst.days_remaining is not none %}
+        {% if inst.upcoming_only %}
+          <span class="pill pill-warn">Başvuru yakında</span>
+        {% elif inst.days_remaining is not none %}
           <span class="pill {% if inst.days_remaining <= 1 %}pill-urgent{% elif inst.days_remaining <= 3 %}pill-warn{% else %}pill-pos{% endif %}">
             {{ 'Bugün Son' if inst.days_remaining == 0 else 'Son ' ~ inst.days_remaining ~ ' gün' }}
           </span>
         {% endif %}
+        {% if inst.provinces %}
+          <span class="pill pill-neutral">
+            {{ inst.provinces[:2] | join(', ') }}{% if inst.province_count > 2 %} +{{ inst.province_count - 2 }} il{% endif %}
+          </span>
+        {% endif %}
       </div>
       {% if inst.sample_positions %}
-        <div class="inst-meta" style="margin-top:8px;">{{ inst.sample_positions[:2] | join(' · ') }}</div>
+        <p class="card-summary-line">{{ inst.sample_positions[:2] | join(' · ') }}</p>
       {% endif %}
     </a>
     {% endfor %}
   </div>
   {% else %}
   <div class="card">
-    <p style="margin:0;">Şu anda listelenen aktif ilan bulunmamaktadır. KPSS-2026/2 merkezi yerleştirme kadrolarını incelemek için <a href="/merkezi-atama">Merkezi Atama</a> sayfasına geçebilirsiniz.</p>
+    <p style="margin:0;">Şu anda listelenen güncel ilan bulunmamaktadır. <a href="/merkezi-atama">Atama arşivini</a> ve <a href="/kpss-puan-hesaplama">KPSS araçlarını</a> inceleyebilirsiniz.</p>
   </div>
   {% endif %}
+</section>
+
+{{ render_ad_slot(adsense_slot_home, "Ana Sayfa Sponsorlu Alanı") }}
+
+<!-- Kompakt Arşiv -->
+<section class="section-block card archive-compact-card">
+  <div class="archive-compact-head">
+    <div style="min-width:0;flex:1 1 260px;">
+      <div class="pills-row" style="margin-bottom:4px;">
+        <h2 class="section-title">{{ central_overview.period_code }} Merkezi Atama</h2>
+        {% if period_status and period_status.is_period_ended %}
+          <span class="pill pill-pos">Sonuçlar Açıklandı</span>
+          <span class="pill pill-neutral">Tercih Süreci Sona Erdi</span>
+        {% endif %}
+      </div>
+      <p class="section-sub">
+        {% if period_status and period_status.is_period_ended %}
+          3.778 kadro doldu · 121 bölümün resmî taban puanları ve nitelik kodları arşivde.
+        {% else %}
+          Ortaöğretim, Ön Lisans ve Lisans kadroları ile nitelik kodları.
+        {% endif %}
+      </p>
+    </div>
+    <div class="cta-row">
+      <a href="/merkezi-atama?view=min_scores" class="btn btn-primary btn-sm">Taban Puanları</a>
+      {% if period_status and period_status.is_period_ended %}
+        <a href="{{ period_status.results_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">ÖSYM Sonuç</a>
+        <a href="/merkezi-atama" class="btn btn-outline btn-sm">Arşiv</a>
+      {% else %}
+        <a href="/merkezi-atama" class="btn btn-soft btn-sm">Kadrolar</a>
+        <a href="{{ central_overview.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">ÖSYM AİS</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="archive-levels-grid">
+    {% for lv in central_overview.levels %}
+    <a href="/merkezi-atama?level={{ lv.code }}" class="archive-level-tile">
+      <div class="archive-level-top">
+        <strong>{{ lv.label }}</strong>
+        <span class="pill pill-accent">{{ lv.kpss_score_type }}</span>
+      </div>
+      <div class="inst-meta">{{ lv.total_quota }} kontenjan · {{ lv.position_count }} kadro · {{ lv.institution_count }} kurum</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- KPSS Araçları -->
+<section class="section-block">
+  <div class="section-header">
+    <div>
+      <h2 class="section-title">KPSS Araçları</h2>
+      <p class="section-sub">Puan hesaplama, müfredat takibi ve nitelik kodları</p>
+    </div>
+  </div>
+  <div class="grid-4 tools-grid">
+    <a href="/kpss-puan-hesaplama" class="card card-interactive tool-card">
+      <span class="pill pill-accent">P94 · P93 · P1–P48</span>
+      <strong class="tool-card-title">KPSS Puan Hesapla</strong>
+      <span class="inst-meta">Geçmiş yıl puan ve sıralama tahmini</span>
+    </a>
+    <a href="/kpss-konulari" class="card card-interactive tool-card">
+      <span class="pill pill-pos">Müfredat</span>
+      <strong class="tool-card-title">KPSS Konuları</strong>
+      <span class="inst-meta">Soru dağılımı ve konu takip çizelgesi</span>
+    </a>
+    <a href="/nitelik-kodlari" class="card card-interactive tool-card">
+      <span class="pill pill-neutral">Kod Sözlüğü</span>
+      <strong class="tool-card-title">Nitelik Kodları</strong>
+      <span class="inst-meta">2xxx–7xxx kod anlamları ve şartlar</span>
+    </a>
+    <a href="/merkezi-atama/rehber" class="card card-interactive tool-card">
+      <span class="pill pill-neutral">Rehber</span>
+      <strong class="tool-card-title">Atama Belgeleri</strong>
+      <span class="inst-meta">Gerekli belgeler ve kılavuz kuralları</span>
+    </a>
+  </div>
 </section>
 {% endblock %}

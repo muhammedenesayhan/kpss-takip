@@ -1501,7 +1501,7 @@ button, input, select {
   display: none;
   padding: 6px 8px;
 }
-@media (max-width: 719px) {
+@media (max-width: 1440px) {
   .header-desktop-controls {
     display: none;
   }
@@ -1718,7 +1718,7 @@ button, input, select {
   min-width: 112px;
   text-align: right;
   background: var(--accent-soft);
-  border: 1px solid rgba(185, 28, 28, 0.22);
+  border: 1px solid var(--accent-border);
   border-radius: 12px;
   padding: 8px 12px;
 }
@@ -1819,4 +1819,470 @@ button, input, select {
   .min-score-history-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* =====================================================================
+ * Stage 6.7: Search-First Home, Compact Tabs, Readable Cards & Validation
+ * ===================================================================== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 12px;
+  z-index: 120;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-lg);
+}
+.skip-link:focus {
+  top: 10px;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Search-Focused Homepage Hero */
+.hero-home {
+  padding: 18px;
+}
+@media (min-width: 760px) {
+  .hero-home {
+    padding: 24px 28px;
+  }
+}
+.hero-home .hero-kicker {
+  margin-bottom: 8px;
+}
+.hero-home .hero-title {
+  margin-bottom: 6px;
+}
+.hero-desc-home {
+  margin-bottom: 14px;
+  font-size: 0.94rem;
+}
+
+.home-search-form {
+  margin-bottom: 12px;
+}
+.home-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.home-search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.home-search-icon {
+  position: absolute;
+  left: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.home-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 10px 10px 10px 38px;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.home-search-input:focus {
+  outline: none;
+  border-color: transparent;
+}
+.home-search-btn {
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 9px 18px;
+  border-radius: 10px;
+}
+
+.quick-links-strip {
+  margin-bottom: 0;
+}
+
+/* Compact Tab Heroes */
+.hero-compact {
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+@media (min-width: 760px) {
+  .hero-compact {
+    padding: 20px 24px;
+  }
+}
+.hero-compact .hero-kicker {
+  margin-bottom: 7px;
+  font-size: 0.74rem;
+}
+.hero-compact .hero-title {
+  margin-bottom: 6px;
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+}
+.hero-compact .hero-desc {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+.hero-compact .tab-strip {
+  margin-top: 10px;
+}
+
+/* Readable Institution & Listing Cards */
+.inst-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.inst-card:hover {
+  text-decoration: none;
+}
+.inst-head-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.inst-card .inst-title {
+  font-size: 0.99rem;
+  line-height: 1.32;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.inst-stats {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+.inst-card-pills {
+  margin-top: 11px;
+}
+.pos-card-meta-bar {
+  margin-top: 10px;
+}
+.card-summary-line {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.pos-card {
+  padding: 16px;
+}
+.pos-card-title {
+  font-size: 1.02rem;
+  line-height: 1.35;
+}
+
+/* Compact Archive Section */
+.archive-compact-card {
+  padding: 16px;
+}
+.archive-compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.archive-levels-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+@media (min-width: 720px) {
+  .archive-levels-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.archive-level-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.archive-level-tile:hover {
+  border-color: var(--accent);
+  background: var(--surface);
+  text-decoration: none;
+}
+.archive-level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.94rem;
+}
+
+.compact-note-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+.compact-note-bar a {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* KPSS Tools Grid */
+.tools-grid {
+  gap: 10px;
+}
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.tool-card:hover {
+  text-decoration: none;
+}
+.tool-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+/* Calculator Sample Banner & Non-Silent Overflow Validation */
+.calc-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.calc-sample-pill {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  vertical-align: middle;
+}
+.sample-notice-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--text);
+}
+.sample-notice-text {
+  flex: 1 1 240px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.calc-test-card.is-invalid {
+  border-color: var(--urgent);
+  background: var(--urgent-soft);
+}
+.calc-test-card.is-invalid .input {
+  border-color: var(--urgent);
+  background: var(--surface);
+}
+.calc-test-card.is-invalid .calc-net-box {
+  background: var(--surface);
+  border-color: var(--urgent);
+  color: var(--urgent);
+}
+.calc-field-error {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--urgent);
+}
+.calc-warning-error {
+  background: var(--urgent-soft);
+  border-color: var(--urgent);
+  color: var(--urgent);
+  font-weight: 600;
+}
+
+/* Mobile Compact Polish (< 640px) */
+@media (max-width: 639px) {
+  .mobile-hide-desc {
+    display: none;
+  }
+  .hero-home {
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .hero-home .hero-title {
+    font-size: 1.18rem;
+  }
+  .hero-desc-home {
+    font-size: 0.84rem;
+    margin-bottom: 10px;
+  }
+  .home-search-input {
+    font-size: 16px;
+    padding: 9px 8px 9px 36px;
+  }
+  .home-search-icon {
+    left: 14px;
+  }
+  .home-search-btn {
+    padding: 8px 14px;
+    font-size: 0.86rem;
+    min-height: 40px;
+  }
+  .hero-compact {
+    padding: 13px 14px;
+    margin-bottom: 12px;
+  }
+  .hero-compact .hero-title {
+    font-size: 1.16rem;
+  }
+  .hero-compact .cta-row .btn {
+    flex: 1 1 auto;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+  .section-block {
+    margin-bottom: 18px;
+  }
+  .section-header {
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .section-title {
+    font-size: 1.08rem;
+  }
+  .inst-card,
+  .pos-card,
+  .archive-compact-card {
+    padding: 13px;
+  }
+  .pos-card-top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .pos-card-heading {
+    min-width: 0;
+  }
+  .pos-quota-pill {
+    margin-left: 0;
+    font-size: 0.72rem;
+    padding: 3px 7px;
+  }
+  .tools-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tool-card {
+    padding: 12px;
+  }
+  .tool-card .inst-meta {
+    font-size: 0.76rem;
+    line-height: 1.35;
+  }
+  .sample-notice-banner .btn {
+    width: 100%;
+  }
+  .meta-table th {
+    width: 40%;
+    font-size: 0.82rem;
+  }
+  .meta-table td {
+    font-size: 0.84rem;
+    word-break: break-word;
+  }
+}
+
+/* Dar ekranlarda filtreler ve uzun kurum adları */
+.source-disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.source-disclosure p {
+  margin: 6px 0;
+  max-width: 90ch;
+}
+.applied-filters .tab-chip {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.applied-filters .tab-chip span {
+  font-size: 1.1rem;
+}
+@media (min-width: 1020px) {
+  .listings-filter .filter-grid {
+    grid-template-columns: minmax(0, 1.65fr) 1fr 1.2fr minmax(110px, 0.7fr) 1fr;
+  }
+}
+@media (min-width: 860px) and (max-width: 1080px) {
+  .brand-sub, .fav-label-full { display: none; }
+  .fav-label-short { display: inline; }
+  .main-nav { gap: 1px; }
+  .main-nav .nav-link { padding: 8px 6px; font-size: 0.82rem; }
+}
+@media (max-width: 639px) {
+  .hero-home .hero-desc-home { display: none; }
+  .hero-home .home-search-form { margin-top: 12px; }
+  .filter-panel .mobile-filter-toggle-row .btn { min-height: 40px; }
+  .source-disclosure summary { padding: 4px 0; }
+  .source-disclosure p { font-size: 0.87rem; line-height: 1.5; }
 }

@@ -7,10 +7,10 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -36,8 +36,10 @@ from app.services.institution_service import (
     resolve_institution_category,
     resolve_institution_domain_and_logo,
 )
-from app.services.listing_service import ListingService
-from app.utils import PROVINCES_81
+from app.models import ST_ACTIVE, ST_UPCOMING
+from app.services.listing_service import ListingService, _local_time
+from app.services.institution_names import normalize_institution_name
+from app.utils import BELIRTILMEMIS, PROVINCES_81, tr_lower
 
 WEB_ROOT_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = WEB_ROOT_DIR / "templates"
@@ -106,7 +108,8 @@ def _safe_http_url(raw: str | None) -> str:
         parsed = urlparse(value)
     except ValueError:
         return ""
-    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+    if (parsed.scheme.lower() in {"http", "https"} and parsed.hostname
+            and "@" not in parsed.netloc and "\\" not in value and not re.search(r"\s", value)):
         return value
     return ""
 
@@ -212,6 +215,8 @@ def public_central_placement(
     if norm_level not in {"ortaogretim", "onlisans", "lisans", "all"}:
         norm_level = "ortaogretim"
     raw_view = (view or "").strip().lower()
+    if raw_view == "min_scores" and "level" not in request.query_params:
+        norm_level = "all"
     norm_view = raw_view if raw_view in {"positions", "institutions", "min_scores"} else "positions"
     norm_qual_cat = (qual_category or "").strip().lower()
     if norm_qual_cat not in _CATEGORY_LABELS:
@@ -431,6 +436,7 @@ def public_qualification_detail(request: Request, code: str) -> HTMLResponse:
         )
         return templates.TemplateResponse(request, "web/public_not_found.html", ctx, status_code=404)
 
+    overview = svc.get_overview()
     qual = svc._hydrate_qualification(clean_code)
     pos_page = svc.list_positions(code=clean_code, page=1, page_size=50)
     ctx = _common_web_context(
@@ -445,9 +451,101 @@ def public_qualification_detail(request: Request, code: str) -> HTMLResponse:
             "qual": qual,
             "positions": pos_page.items,
             "positions_total": pos_page.total,
+            "period_status": compute_central_period_status(overview.start_date, overview.end_date, overview.end_time),
         }
     )
     return templates.TemplateResponse(request, "web/qualification_detail.html", ctx)
+
+
+@public_router.get("/ara")
+def public_search(q: str = Query("", max_length=120)) -> RedirectResponse:
+    """Kurum/meslek aramasını, nitelik kodunu ve ÖSYM tercih kodunu ayır."""
+    term = " ".join(q.split())
+    if re.fullmatch(r"[0-9]{4}", term):
+        target = "/nitelik-kodlari?" + urlencode({"q": term})
+    elif re.fullmatch(r"[0-9]{9}", term):
+        target = "/merkezi-atama?" + urlencode({"level": "all", "view": "positions", "q": term})
+    else:
+        target = "/ilanlar" + ("?" + urlencode({"view": "listings", "q": term}) if term else "")
+    return RedirectResponse(target, status_code=303)
+
+
+def _is_homepage(url: str) -> bool:
+    """Genel kurum/portal bağlantısı, tek bir ilanın belgesi gibi sunulmamalı."""
+    if not url:
+        return False
+    parsed = urlparse(url)
+    path = re.sub(r"^(tr|en)/", "", parsed.path.strip("/").lower())
+    params = {key.lower() for key in parse_qs(parsed.query)}
+    if params.intersection({"id", "ilanid", "ilan_id", "ilan_no", "ilanno", "duyuruid"}):
+        return False
+    return path in {
+        "", "tr", "en", "anasayfa", "index.html", "index.php", "default.aspx", "duyurular",
+        "ilanlar", "isealimilanlari", "istihdam/acikisilanara.aspx",
+    }
+
+
+def _direct_source(url: str) -> bool:
+    safe_url = _safe_http_url(url)
+    return bool(safe_url) and not _is_homepage(safe_url)
+
+
+def _source_label(source: str) -> str:
+    return {
+        "news_discovery": "Haber taraması",
+        "resmigazete": "Resmî Gazete",
+        "kariyerkapisi": "Kariyer Kapısı",
+        "iskur": "İŞKUR",
+        "ilan_gov_tr": "ilan.gov.tr",
+    }.get(source, "Kamu ilanı")
+
+
+def _listing_title(item) -> str:
+    title = item.title.strip()
+    summary = item.position_summary.strip()
+    if summary and summary != BELIRTILMEMIS and (
+        tr_lower(title).endswith("çeşitli ilan") or "üniversitemiz bünyesinde" in tr_lower(title)
+    ):
+        return summary
+    return title or summary or "Personel alımı"
+
+
+def _quota_label(value: str) -> str:
+    value = value.strip()
+    if tr_lower(value) in {"", "-", tr_lower(BELIRTILMEMIS), "belirtilmemiş"}:
+        return ""
+    return f"{value} kişi" if value.isdecimal() else value
+
+
+templates.env.globals.update(
+    listing_title=_listing_title,
+    quota_label=_quota_label,
+    institution_name=normalize_institution_name,
+    direct_source=_direct_source,
+    local_time=_local_time,
+    ST_ACTIVE=ST_ACTIVE,
+    ST_UPCOMING=ST_UPCOMING,
+    unspecified=BELIRTILMEMIS,
+)
+
+
+_LIST_LIMITS = {
+    "q": 120, "tab": 24, "view": 24, "city": 64, "institution": 500,
+    "kpss_type": 16, "sort": 24, "score": 16,
+}
+
+
+def _list_url(**params) -> str:
+    """Dönüş yalnızca listeye ve doğrulanmış filtrelerle yapılır."""
+    values = {}
+    for key, limit in _LIST_LIMITS.items():
+        value = params.get(key)
+        if value and len(value) <= limit:
+            values[key] = value
+    page = str(params.get("page", ""))
+    if re.fullmatch(r"[0-9]{1,3}", page) and 1 <= int(page) <= 500:
+        values["page"] = page
+    return "/ilanlar" + ("?" + urlencode(values) if values else "")
 
 
 def _render_listings_page(
@@ -462,40 +560,52 @@ def _render_listings_page(
     q: str,
     page: int,
     canonical_path: str,
+    sort: str,
+    score: str,
 ) -> HTMLResponse:
-    valid_tabs = {"active", "approaching", "urgent", "nokpss", "new", "attention", "past"}
-    norm_tab = tab if tab in valid_tabs else "active"
-    norm_view = "listings" if view_mode == "listings" or bool(institution.strip()) else "institutions"
-
-    meta = ListingService(db).get_meta()
-    counts = meta.counts
-    tab_items = [
-        ("active", "Aktif", counts.active),
-        ("approaching", "Son 3 Gün", counts.approaching),
-        ("urgent", "Son 1 Gün", counts.urgent),
-        ("nokpss", "KPSS Şartsız", counts.nokpss),
-        ("new", "Yeni", counts.new),
-        ("attention", "Özel Şartlı", counts.attention),
-        ("past", "Geçmiş", counts.past),
-    ]
-
+    tabs = {
+        "active": "Güncel", "open": "Başvuru açık", "upcoming": "Yakında",
+        "approaching": "Son 3 Gün", "urgent": "Son 1 Gün", "nokpss": "KPSS Şartsız",
+        "new": "Yeni", "attention": "Özel Şartlı", "past": "Geçmiş",
+    }
+    norm_tab = tab if tab in tabs else "active"
+    norm_view = "institutions" if view_mode == "institutions" and not institution.strip() else "listings"
+    sort_options = {"deadline_asc": "Son tarih yakın"}
+    if norm_view == "listings":
+        sort_options.update(newest="En yeni", updated_desc="Son güncellenen")
+    else:
+        sort_options.update(name_asc="Kurum adı", listing_count_desc="En çok ilan")
+    if norm_tab == "past" and norm_view == "listings":
+        sort_options["deadline_desc"] = "Son kapananlar"
+        if not sort:
+            sort = "deadline_desc"
+    sort = sort if sort in sort_options else "deadline_asc"
+    q = q.strip()
+    score_value = parse_optional_score(score)
+    invalid_score = bool(score.strip()) and (score_value is None or not 0 < score_value <= 100)
+    if invalid_score:
+        score_value = None
+    score = str(score_value).removesuffix(".0") if score_value is not None else ""
+    filters = dict(city=city, kpss_type=kpss_type, q=q, max_min_score=score_value)
+    service = ListingService(db)
+    counts = service.tab_counts(tabs, institution=institution, **filters)
+    tab_items = [(key, label, counts[key]) for key, label in tabs.items()]
     institutions_page = InstitutionService(db).list_institutions(
-        tab=norm_tab,
-        city=city or None,
-        kpss_type=kpss_type or None,
-        q=q or None,
-        page=1,
-        limit=60,
+        tab=norm_tab, **filters, sort=sort if norm_view == "institutions" else "deadline_asc",
+        page=page if norm_view == "institutions" else 1, limit=20,
     )
-    listings_page = ListingService(db).list_listings(
-        tab=norm_tab,
-        city=city or None,
-        institution=institution or None,
-        kpss_type=kpss_type or None,
-        q=q or None,
-        page=page,
-        limit=20,
+    listings_page = service.list_listings(
+        tab=norm_tab, **filters, sort=sort if norm_view == "listings" else "deadline_asc",
+        institution=institution, exact_institution=True,
+        page=page if norm_view == "listings" else 1, limit=20,
     )
+    state = dict(tab=norm_tab, view=norm_view, city=city, institution=institution,
+                 kpss_type=kpss_type, q=q, score=score, sort=sort)
+
+    def list_url(**changes) -> str:
+        return _list_url(**{**state, **changes})
+
+    detail_query = list_url(page=page).partition("?")[2]
 
     inst_visual_cache: dict[str, dict[str, str]] = {}
     listing_visuals: dict[int, dict[str, str]] = {}
@@ -533,6 +643,13 @@ def _render_listings_page(
             "institutions_page": institutions_page,
             "listings_page": listings_page,
             "listing_visuals": listing_visuals,
+            "list_url": list_url,
+            "detail_query": detail_query,
+            "sort": sort,
+            "sort_options": sort_options,
+            "score": score,
+            "invalid_score": invalid_score,
+            "results": institutions_page if norm_view == "institutions" else listings_page,
         }
     )
     return templates.TemplateResponse(request, "web/listings.html", ctx)
@@ -542,11 +659,13 @@ def _render_listings_page(
 def public_listings(
     request: Request,
     tab: str = Query("active", max_length=24),
-    view: str = Query("institutions", max_length=24),
+    view: str = Query("listings", max_length=24),
     city: str = Query("", max_length=64),
-    institution: str = Query("", max_length=160),
+    institution: str = Query("", max_length=500),
     kpss_type: str = Query("", max_length=16),
     q: str = Query("", max_length=120),
+    sort: str = Query("", max_length=24),
+    score: str = Query("", max_length=16),
     page: int = Query(1, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
@@ -560,6 +679,8 @@ def public_listings(
         kpss_type=kpss_type,
         q=q,
         page=page,
+        sort=sort,
+        score=score,
         canonical_path="/ilanlar",
     )
 
@@ -571,6 +692,8 @@ def public_institutions(
     city: str = Query("", max_length=64),
     kpss_type: str = Query("", max_length=16),
     q: str = Query("", max_length=120),
+    sort: str = Query("", max_length=24),
+    score: str = Query("", max_length=16),
     page: int = Query(1, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
@@ -584,6 +707,8 @@ def public_institutions(
         kpss_type=kpss_type,
         q=q,
         page=page,
+        sort=sort,
+        score=score,
         canonical_path="/kurumlar",
     )
 
@@ -615,10 +740,14 @@ def public_listing_detail(
     safe_official_url = _safe_http_url(listing.official_url)
     safe_apply_url = _safe_http_url(listing.apply_url)
 
+    source_home = _is_homepage(safe_official_url)
+    if listing.status != ST_ACTIVE:
+        safe_apply_url = ""
+
     job_posting_ld = {
         "@context": "https://schema.org",
         "@type": "JobPosting",
-        "title": listing.title,
+        "title": _listing_title(listing),
         "description": listing.position_summary or listing.special_conditions or listing.title,
         "hiringOrganization": {
             "@type": "Organization",
@@ -636,8 +765,8 @@ def public_listing_detail(
     if listing.published_date:
         job_posting_ld["datePosted"] = listing.published_date.isoformat()
     if listing.end_date:
-        job_posting_ld["validThrough"] = listing.end_date.date().isoformat()
-    if safe_official_url:
+        job_posting_ld["validThrough"] = _local_time(listing.end_date).date().isoformat()
+    if safe_official_url and not source_home:
         job_posting_ld["url"] = safe_official_url
 
     ctx = _common_web_context(
@@ -654,6 +783,10 @@ def public_listing_detail(
             "logo_url": logo_url,
             "safe_official_url": safe_official_url,
             "safe_apply_url": safe_apply_url,
+            "source_home": source_home,
+            "apply_home": _is_homepage(safe_apply_url),
+            "source_label": _source_label(listing.source),
+            "back_url": _list_url(**dict(request.query_params)),
             "job_posting_ld": job_posting_ld,
         }
     )
